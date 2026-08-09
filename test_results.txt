@@ -1,4 +1,4 @@
-BunnyQuest ROM Tests  PASS=413/413  FAIL=0
+BunnyQuest ROM Tests  PASS=416/416  FAIL=0
 ==================================================
 [PASS] T1.1 ROM size = 32768  (32768)
 [PASS] T1.2 Entry = NOP; JP
@@ -64,6 +64,8 @@ BunnyQuest ROM Tests  PASS=413/413  FAIL=0
 [PASS] T6.9 Collectible OAM on-screen (Y>15)  (Y=56)
 [PASS] T6.10 Collectible tile = carrot/star/flower  (tile=0x08)
 [PASS] T6.11 Collectible palette = type+1  (attr=0x02)
+[PASS] T6.12 Finite-mode KeyItem (type 2) rendered via TL_TREASURE_BIG, not TL_CARROT  (oam=(72, 92, 182, 1) tile=0xB6)
+[PASS] T6.13 Finite-mode KeyItem's mirrored right-column OAM entry present, X-flipped  (oam=(72, 100, 182, 33) expected=(72,100,0xB6,X-flip set))
 [PASS] T7.1 RIGHT increases X  (80->100)
 [PASS] T7.2 RIGHT sets DIR=0
 [PASS] T7.3 LEFT decreases X  (100->80)
@@ -294,7 +296,8 @@ BunnyQuest ROM Tests  PASS=413/413  FAIL=0
 [PASS] T26.a2 Reached PLAYING in Infinite Mode (GS=2, GAME_MODE=1)  (GS=2 mode=1 seed=10)
 [PASS] T26.a3 INF_TREASURE_HERE cached == 1 at the region's own materialization (IP-1101's predicate via inf_ensure_window's center cell)  (cache=1)
 [PASS] T26.a4 Spawn: COLL_COUNT == 1 and COLL_DATA[0] == (biome's table x, y, type 2, active 1) — exactly one item, the treasure  (count=1 entry=(144, 88, 2, 1) expected=(144, 88, 2, 1))
-[PASS] T26.a4b Render: the treasure is a live OAM sprite at the spawn position (update_oam's existing type-2 path, TL_CARROT)  (oam=(104, 152, 4, 3) expected=(104,152,0x04,*))
+[PASS] T26.a4b Render: the treasure is a live OAM sprite at the spawn position, rendered ~2x larger via TL_TREASURE_BIG (treasure-collection polish, was TL_CARROT)  (oam=(104, 152, 182, 1) expected=(104,152,0xB6,*))
+[PASS] T26.a4c Render: the enlarged treasure's mirrored right-column OAM entry is present, X-flipped  (oam=(104, 160, 182, 33) expected=(104,160,0xB6,X-flip set))
 [PASS] T26.a5 Pre-collection baseline: RUNNING_TREASURE_COUNT == 0, SCORE == 0, CARROTS_COUNT == 0  (rtc=0 score=0 carrots=0)
 [PASS] T26.a6 Collection: RUNNING_TREASURE_COUNT increments by exactly 1, INF_TREASURE_HERE clears, item deactivates  (rtc=1 cache=0 active=0)
 [PASS] T26.a7 No finite-mode counter touched: SCORE/CARROTS_COUNT(=KEYITEM_COUNT) unchanged, KEYITEM_FLAGS[0] untouched  (score=0 carrots=0 kif0=0)
@@ -320,11 +323,11 @@ BunnyQuest ROM Tests  PASS=413/413  FAIL=0
 [PASS] T27.e Regression: every existing T15 (generated-world save persistence) check still passes unmodified under the new SAVE_VERSION_VAL  (failed=[] total_checked=17)
 [PASS] T27.f Indefinite resumability: a loaded Infinite Mode run survives every reachable input branch (movement, SAVE round trips, SELECT-menu round trips) without ending -- lands back in PLAYING, GAME_MODE still 1  (gs_after_load=2 gs_final=2 game_mode=1)
 [PASS] T27.g In-session re-entry: collected treasure does not respawn on ordinary navigation back (no save/load boundary crossed) -- INF_TREASURE_HERE stays 0, RUNNING_TREASURE_COUNT does not double-increment  (rtc_pre=1 col=0 treasure_here=0 rtc_back=1)
-[PASS] T28.a0 Static: music_tbl patch resolves inside ROM and the nine table entries are distinct, ordered track addresses  (tbl=0x345D entries=['0x2e00', '0x2eb5', '0x2f6a', '0x301f', '0x30d4', '0x3189', '0x323e', '0x32f3', '0x33a8'])
+[PASS] T28.a0 Static: music_tbl patch resolves inside ROM and the nine table entries are distinct, ordered track addresses  (tbl=0x34AE entries=['0x2e51', '0x2f06', '0x2fbb', '0x3070', '0x3125', '0x31da', '0x328f', '0x3344', '0x33f9'])
 [PASS] T28.a Selection: each of the nine biome-ids repoints MUSIC_BASE to its own music_table entry with MUSIC_PTR playing inside that track (finite path, FR-7110)  (bad=[])
-[PASS] T28.b Selection via Infinite Mode window path: biome 7 (Desert) repoints MUSIC_BASE to music_table[7], MUSIC_PTR playing inside that track  (ptr=0x32F6 base=0x32F3 expected=0x32F3)
+[PASS] T28.b Selection via Infinite Mode window path: biome 7 (Desert) repoints MUSIC_BASE to music_table[7], MUSIC_PTR playing inside that track  (ptr=0x3347 base=0x3344 expected=0x3344)
 [PASS] T28.c Fallback: every one of the eleven non-PLAYING states resets MUSIC_BASE to music_table[2] (the main theme), MUSIC_PTR playing inside it  (bad=[])
-[PASS] T28.d Loop restart: a sub-theme reaching its terminal 0xFF restarts from its own MUSIC_BASE start (Village), never the main theme (the music_tick fix)  (ptr=0x318C base=0x3189 start=0x3189 ff=0x323D)
+[PASS] T28.d Loop restart: a sub-theme reaching its terminal 0xFF restarts from its own MUSIC_BASE start (Village), never the main theme (the music_tick fix)  (ptr=0x31DD base=0x31DA start=0x31DA ff=0x328E)
 [PASS] T28.e Timing: the sub-theme repoint lands with the redraw itself (within FR-7110's one-frame budget of the screen appearing)  (frames=2)
 [PASS] T29.a Determinism: materializing the same region twice produces byte-identical mob slots  (r1=(0, [(48, 72, 0, 1, 0), (24, 56, 0, 1, 0), (56, 88, 0, 1, 0), (32, 72, 0, 1, 0), (72, 64, 0, 1, 0), (128, 88, 0, 1, 0)]) r2=(0, [(48, 72, 0, 1, 0), (24, 56, 0, 1, 0), (56, 88, 0, 1, 0), (32, 72, 0, 1, 0), (72, 64, 0, 1, 0), (128, 88, 0, 1, 0)]))
 [PASS] T29.b Oracle-vs-SM83 lockstep: worldgen.materialize_mobs matches inf_materialize_mobs exactly  (mismatches=[])

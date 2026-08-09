@@ -18,10 +18,11 @@ HN = 28   # half
 WN = 56   # whole
 RST = (0, EN)   # rest (no trigger)
 
-# C major
-C4 = freq(261.63); D4 = freq(293.66); E4 = freq(329.63); F4 = freq(349.23)
-G4 = freq(392.00); A4 = freq(440.00); B4 = freq(493.88)
-C5 = freq(523.25); D5 = freq(587.33); E5 = freq(659.25); F5 = freq(698.46); G5 = freq(783.99)
+# C major, dropped one octave (half the reference hz of each note) so the
+# theme reads lower/warmer overall; names kept as-is for minimal diff.
+C4 = freq(261.63 / 2); D4 = freq(293.66 / 2); E4 = freq(329.63 / 2); F4 = freq(349.23 / 2)
+G4 = freq(392.00 / 2); A4 = freq(440.00 / 2); B4 = freq(493.88 / 2)
+C5 = freq(523.25 / 2); D5 = freq(587.33 / 2); E5 = freq(659.25 / 2); F5 = freq(698.46 / 2); G5 = freq(783.99 / 2)
 
 # Bunny Quest theme — bouncy adventure march, 4 phrases of 4 bars
 SONG = [
@@ -69,9 +70,9 @@ def music_data():
 # it was derived from, so transposition can shift the actual pitch
 # rather than approximately inverting freq()'s own rounding.
 _NOTE_HZ = {
-    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23,
-    G4: 392.00, A4: 440.00, B4: 493.88,
-    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99,
+    C4: 261.63 / 2, D4: 293.66 / 2, E4: 329.63 / 2, F4: 349.23 / 2,
+    G4: 392.00 / 2, A4: 440.00 / 2, B4: 493.88 / 2,
+    C5: 523.25 / 2, D5: 587.33 / 2, E5: 659.25 / 2, F5: 698.46 / 2, G5: 783.99 / 2,
 }
 
 # (semitone_shift, duration_scale) per non-Grass biome-family identity --
