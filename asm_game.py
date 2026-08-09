@@ -16,6 +16,7 @@ from tiles import (TL_CARROT, TL_STAR, TL_FLOWER_OBJ,
                    TL_ARROW_U, TL_ARROW_D, TL_ARROW_L, TL_ARROW_R,
                    TL_BLOCKED_U, TL_BLOCKED_D, TL_BLOCKED_L, TL_BLOCKED_R,
                    TL_BG_BLANK, TILE_DATA_TILES, TL_MOB, TL_PROJECTILE,
+                   TL_TREASURE_BIG,
                    char_to_tile)
 
 # ── WRAM addresses ─────────────────────────────────────────
@@ -387,6 +388,21 @@ MOB_CONTACT_FLAGS  = 0xC6E3  # 1 byte -- one bit per MOB_DATA slot index (0-5), 
                               # MOB_DATA field -- avoids widening MOB_DATA's own
                               # 5-byte-per-slot stride for a single extra bit.
 
+# Treasure-collection polish: a one-shot channel-2 SFX ("fanfare") plus the
+# big-treasure OAM's own cached anchor position. First unclaimed bytes past
+# MOB_CONTACT_FLAGS's own end (0xC6E3).
+FANFARE_CTR     = 0xC6E4  # 1 byte -- frames until the next fanfare note; 0 = inactive
+                           # (mirrors MUSIC_CTR's own step-and-play convention, but
+                           # gates on zero instead of always looping). Boot-cleared.
+FANFARE_PTR_LO  = 0xC6E5  # 1 byte -- low byte of the cursor into fanfare_data.
+FANFARE_PTR_HI  = 0xC6E6  # 1 byte -- high byte of the cursor into fanfare_data.
+TREASURE_OAM_Y  = 0xC6E7  # 1 byte -- this frame's big-treasure OAM Y anchor (already
+                           # +16-adjusted), 0 = no active treasure this frame. Written
+                           # by update_oam's own type-2 branch, consumed later in the
+                           # same call (never boot-cleared -- write-before-read every
+                           # frame, the same COLL_COUNT/MOB_COUNT convention).
+TREASURE_OAM_X  = 0xC6E8  # 1 byte -- this frame's big-treasure OAM X anchor (+8-adjusted).
+
 INVINCIBILITY_FRAMES = 30  # 0.5s at 60fps -- long enough to be a real window,
                             # short enough not to trivialize combat
 KNOCKBACK_DISTANCE = 16    # pixels; twice MOB_MOVE_STEP's own per-interval mob-
@@ -447,6 +463,7 @@ SRAM_PLAYER_HEALTH = 0xA371  # 1 byte -- mirrors PLAYER_HEALTH. PROJ_* fields ar
 J_A=0; J_B=1; J_SELECT=2; J_START=3; J_RIGHT=4; J_LEFT=5; J_UP=6; J_DOWN=7
 
 P1=0x00; NR11=0x11; NR12=0x12; NR13=0x13; NR14=0x14
+NR21=0x16; NR22=0x17; NR23=0x18; NR24=0x19   # channel 2 -- treasure fanfare SFX
 NR50=0x24; NR51=0x25; NR52=0x26
 LCDC=0x40; LY=0x44; DMA=0x46; VBK=0x4F; BCPS=0x68; BCPD=0x69; OCPS=0x6A; OCPD=0x6B
 
@@ -573,6 +590,10 @@ def build_game_asm(rom: ROM) -> dict:
     # boot clear (write-before-read, see their own WRAM comment).
     rom.LD_A_n(3); rom.LD_nn_A(PLAYER_HEALTH)
 
+    # Clear FANFARE_CTR -- 0 = inactive, the correct default for a fresh
+    # session (no fanfare plays until a treasure is actually collected).
+    rom.XOR_A(); rom.LD_nn_A(FANFARE_CTR)
+
     # Clear VRAM bank 0 (same A-clobber caveat — re-zero each iter)
     rom.XOR_A(); rom.LDH_n_A(VBK)
     rom.LD_HL_nn(0x8000); rom.LD_BC_nn(0x2000)
@@ -612,6 +633,14 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_n(0xFF); rom.LDH_n_A(NR51)
     rom.LD_A_n(0x80); rom.LDH_n_A(NR11)
     rom.LD_A_n(0xD2); rom.LDH_n_A(NR12)
+    # Channel 2 -- dedicated to the treasure-collection fanfare SFX (silent
+    # until fanfare_tick's own first trigger write to NR24). NR21 (duty)
+    # is left at its power-on default -- ROM is within single-digit bytes
+    # of its 32KB budget, and the default duty is still an audible, on-
+    # theme chiptune blip. 0xF2 = start volume 15, decreasing envelope,
+    # period 2 -- a bright pluck that decays quickly, distinct from
+    # channel 1's sustained melody.
+    rom.LD_A_n(0xF2); rom.LDH_n_A(NR22)
 
     rom.LD_A_n(0); patches['mus_lo'] = rom.pos - 1
     rom.LD_nn_A(MUSIC_PTR_LO)
@@ -1074,6 +1103,7 @@ def build_game_asm(rom: ROM) -> dict:
     rom.CALL('update_oam')
     rom.CALL('do_dma')
     rom.CALL('music_tick')
+    rom.CALL('fanfare_tick')
     rom.JP('game_loop')
 
     # ====================================================
@@ -1232,6 +1262,29 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_HL_nn(KEYITEM_FLAGS); rom.ADD_HL_DE()
     rom.RET()
 
+    # ── fanfare_data ───────────────────────────────────────
+    # A short two-note chime (C5-G5), deliberately NOT transposed down
+    # with the main theme (music.py's own octave drop) -- a bright,
+    # un-lowered pop is the point of a collection sting. Kept to two notes
+    # (not a longer arpeggio) since the ROM is within single-digit bytes
+    # of its 32KB budget. Same 3-byte-per-note encoding as the main theme
+    # (freq_lo, freq_hi|trigger, duration), terminated by 0xFF
+    # (fanfare_tick's own "stop", not music_tick's "loop"). Values
+    # duplicated from music.py's own freq() helper rather than imported
+    # (ADR-0003, same convention inf_treasure_pos's own comment already
+    # documents for this file). Placed here (well before both its reader,
+    # fanfare_tick, and its only writer, cc_inf_hit below) since
+    # rom.addr() resolves labels immediately against whatever has already
+    # been assembled -- unlike CALL/JP/JR, which patch forward references
+    # via ROM.resolve()'s own fixup pass, a bare LD_HL_nn(rom.addr(...))
+    # needs the label to already exist. Data, not code: reached only via
+    # fanfare_tick's own HL cursor, never executed as instructions (the
+    # RET immediately above ends that flow).
+    rom.label('fanfare_data')
+    rom.emit(0x06, 0x87, 7,    # C5, eighth note
+             0x59, 0x87, 28,   # G5, half note
+             0xFF)
+
     # ── check_collisions ─────────────────────────────────
     rom.label('check_collisions')
     rom.LD_A_nn(COLL_COUNT); rom.OR_A(); rom.RET_Z()
@@ -1339,6 +1392,14 @@ def build_game_asm(rom: ROM) -> dict:
     # interface: the forward call IP-1103 names, IP-1104 implements the
     # receiving end of (a RET stub until then, see inf_ledger_mark_collected).
     rom.CALL('inf_ledger_mark_collected')
+    # Treasure-collection polish: arm the channel-2 fanfare. FANFARE_CTR=1
+    # (not 0) so fanfare_tick's next call -- this same frame's end_frame,
+    # right after this collection's own update_oam pass -- plays the first
+    # note immediately rather than waiting a full countdown cycle.
+    rom.LD_HL_nn(rom.addr('fanfare_data'))
+    rom.LD_A_H(); rom.LD_nn_A(FANFARE_PTR_HI)
+    rom.LD_A_L(); rom.LD_nn_A(FANFARE_PTR_LO)
+    rom.LD_A_n(1); rom.LD_nn_A(FANFARE_CTR)
     rom.JR('cc_iter')
 
     # ── pib_reg_minus_origin (IP-8010) ─────────────────────
@@ -1595,6 +1656,13 @@ def build_game_asm(rom: ROM) -> dict:
 
     rom.LD_A_nn(GAMESTATE); rom.CP_n(GS_PLAYING); rom.RET_NZ()
 
+    # Big-treasure append state: 0 = no active treasure this frame, the
+    # correct default until/unless uo_t2's own GAME_MODE==1 branch writes
+    # a real anchor below (write-before-read within this same call, reset
+    # fresh every frame so a treasure from a prior region/frame never
+    # leaks into one where COLL_DATA no longer holds a type-2 entry).
+    rom.XOR_A(); rom.LD_nn_A(TREASURE_OAM_Y)
+
     # Bunny — single 8x16 OBJ (tile pair = head + body, frame * 2)
     rom.LD_HL_nn(OAM_BUF)
     rom.LD_A_nn(PLAYER_Y); rom.ADD_A_n(16); rom.LD_HLI_A()    # OAM Y
@@ -1622,7 +1690,31 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_n(TL_STAR);       rom.JR('uo_tw')
     rom.label('uo_t1'); rom.CP_n(1); rom.JR_NZ('uo_t2')
     rom.LD_A_n(TL_FLOWER_OBJ); rom.JR('uo_tw')
-    rom.label('uo_t2'); rom.LD_A_n(TL_CARROT)
+    # type 2: finite-mode carrot (unchanged, TL_CARROT) vs. Infinite Mode's
+    # own treasure -- rendered ~2x larger (16x16 vs the usual 8x8/8x16),
+    # built from TL_TREASURE_BIG's own ordinary top+bottom OBJ tile pair
+    # (already fully drawn by this single entry, standard 8x16 OBJ mode)
+    # mirrored into a second, X-flipped OAM entry for the right column,
+    # rather than sharing the carrot's plain art, per the
+    # treasure-collection visual-polish pass. GAME_MODE is the same
+    # finite/infinite discriminator cc_inf_hit already gates the
+    # collection-event branch on. This entry IS the left column; the
+    # mirrored right column is appended past the collectible loop (see
+    # the "Big-treasure" block below uo_next).
+    rom.label('uo_t2')
+    rom.LD_A_nn(GAME_MODE); rom.OR_A(); rom.JR_Z('uo_t2_carrot')
+    # Stash this entry's already-adjusted OAM Y (HL-2) and X (HL-1) so the
+    # other three quadrants can be appended after the whole collectible
+    # loop ends, without disturbing this loop's own fixed 4-bytes-per-slot
+    # stride.
+    rom.DEC_HL(); rom.DEC_HL()
+    rom.LD_A_HL(); rom.LD_nn_A(TREASURE_OAM_Y)
+    rom.INC_HL()
+    rom.LD_A_HL(); rom.LD_nn_A(TREASURE_OAM_X)
+    rom.INC_HL()
+    rom.LD_A_n(TL_TREASURE_BIG); rom.JR('uo_tw')
+    rom.label('uo_t2_carrot')
+    rom.LD_A_n(TL_CARROT)
     rom.label('uo_tw'); rom.LD_HLI_A()
     rom.LD_A_C(); rom.ADD_A_n(1); rom.LD_HLI_A()   # palette = type+1
     rom.JR('uo_next')
@@ -1632,6 +1724,23 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_HLI_A(); rom.LD_HLI_A(); rom.LD_HLI_A(); rom.LD_HLI_A()
     rom.label('uo_next')
     rom.DEC_B(); rom.JR_NZ('uo_cl')
+
+    # Big-treasure right column -- one OAM entry appended past the
+    # collectible loop's own fixed stride, independent of COLL_COUNT's
+    # addressing math. TREASURE_OAM_Y==0 (this frame's reset default,
+    # above) means no active treasure to enlarge, so this falls straight
+    # through to mob rendering, same as before this addition. Reuses
+    # TL_TREASURE_BIG's own top+bottom tile pair (see uo_t2's own
+    # comment) X-flipped at (X+8, Y) -- the left column's existing
+    # uo_t2-drawn entry already covers the full 16px height (top+bottom,
+    # standard 8x16 OBJ mode), so mirroring it horizontally is the whole
+    # job; no separate quadrant tiles or Y-flip needed.
+    rom.LD_A_nn(TREASURE_OAM_Y); rom.OR_A(); rom.JR_Z('uo_mobs')
+    rom.LD_HLI_A()
+    rom.LD_A_nn(TREASURE_OAM_X); rom.ADD_A_n(8); rom.LD_HLI_A()
+    rom.LD_A_n(TL_TREASURE_BIG); rom.LD_HLI_A()
+    rom.LD_A_n(0x23); rom.LD_HLI_A()   # attr: palette 3 | X-flip
+
     # IP-1121: mob rendering, reached whether or not there were any
     # collectibles this redraw (COLL_COUNT==0 previously RET'd the whole
     # routine here -- changed to a jump to this shared tail so mobs still
@@ -1673,6 +1782,31 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_HLI(); rom.LD_nn_A(MUSIC_CTR)
     rom.LD_A_H(); rom.LD_nn_A(MUSIC_PTR_HI)
     rom.LD_A_L(); rom.LD_nn_A(MUSIC_PTR_LO)
+    rom.RET()
+
+    # ── fanfare_tick ───────────────────────────────────────
+    # Treasure-collection SFX, channel 2. Mirrors music_tick's own step-
+    # and-play shape exactly (same note encoding: freq_lo, freq_hi|trigger,
+    # duration), but FANFARE_CTR==0 means "inactive" rather than "loop" --
+    # cc_inf_hit (the treasure-collection handler) arms it by pointing
+    # FANFARE_PTR at fanfare_data and setting FANFARE_CTR to 1 so playback
+    # starts on the very next frame's tick.
+    rom.label('fanfare_tick')
+    rom.LD_A_nn(FANFARE_CTR); rom.OR_A(); rom.RET_Z()
+    rom.DEC_A(); rom.LD_nn_A(FANFARE_CTR)
+    rom.RET_NZ()
+    rom.LD_A_nn(FANFARE_PTR_LO); rom.LD_L_A()
+    rom.LD_A_nn(FANFARE_PTR_HI); rom.LD_H_A()
+    rom.LD_A_HL(); rom.CP_n(0xFF); rom.JR_NZ('ft_play')
+    # End of fanfare data -- deactivate (leaves the last-triggered note to
+    # ring out and decay via NR22's own envelope; nothing retriggers it).
+    rom.XOR_A(); rom.LD_nn_A(FANFARE_CTR); rom.RET()
+    rom.label('ft_play')
+    rom.LD_A_HLI(); rom.LDH_n_A(NR23)
+    rom.LD_A_HLI(); rom.LDH_n_A(NR24)
+    rom.LD_A_HLI(); rom.LD_nn_A(FANFARE_CTR)
+    rom.LD_A_H(); rom.LD_nn_A(FANFARE_PTR_HI)
+    rom.LD_A_L(); rom.LD_nn_A(FANFARE_PTR_LO)
     rom.RET()
 
     # ── music_select (IP-1111, FR-7110) ──────────────────
@@ -2551,9 +2685,12 @@ def build_game_asm(rom: ROM) -> dict:
     # biome-id*2 -- the exact (x, y) of each biome family's type-2 (KeyItem)
     # entry in tilemaps.py's ZONE_COLLECTS, so the Infinite Mode treasure
     # appears at the same sensible, landmark-clear spot the finite mode
-    # places this item on the identical screen art (and renders with the
-    # same TL_CARROT tile/palette via update_oam's existing type-2 path --
-    # no new tile art, this tranche's own convention). Values duplicated
+    # places this item on the identical screen art. Rendered via
+    # update_oam's existing type-2 path, but no longer with the plain
+    # TL_CARROT art finite-mode carrots keep -- the treasure-collection
+    # visual-polish pass gave GAME_MODE==1 its own ~2x-larger
+    # TL_TREASURE_BIG art there (see update_oam's own uo_t2 comment).
+    # Values duplicated
     # here rather than imported (asm_game.py deliberately imports nothing
     # from the content modules, ADR-0003); T26.a's static check asserts
     # this table matches ZONE_COLLECTS's type-2 entries, so content-side

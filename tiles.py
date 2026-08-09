@@ -30,6 +30,19 @@ TL_MOB_BOT     = 0x0B
 TL_PROJECTILE     = 0x0C   # IP-1125: combat sub-mode projectile, blank bottom at 0x0D
 TL_PROJECTILE_BOT = 0x0D
 
+# Big Treasure OBJ (Infinite Mode) — ROM is within ~100 free bytes of the
+# 32KB budget (see build_rom.py's own printed total), so this reuses the
+# ordinary top+bottom OBJ tile pair (the same shape TL_CARROT/TL_STAR/
+# TL_FLOWER_OBJ already use) rather than four separate quadrant tiles —
+# fits the two already-unused slots at the tail of the Castle zone-tile
+# block (0xB6-0xB7, both < TILE_DATA_TILES's existing 184 cap) instead of
+# growing TILE_DATA_TILES at all. See tiles.py's own treasure_big_top/bot
+# comment for how one X-flipped appended OAM entry doubles this into a
+# full 16x16 image.
+TL_TREASURE_BIG      = 0xB6   # top half
+TL_TREASURE_BIG_BOT  = 0xB7   # bottom half (real art, not blank -- unlike
+                               # the other OBJ pairs above)
+
 # UI tiles 0x10-0x1F
 TL_BG_BLANK     = 0x10
 TL_HEART_FULL   = 0x11
@@ -178,6 +191,42 @@ def carrot_obj(): return enc([
     [0,0,0,1,2,0,0,0],
     [0,0,0,0,1,0,0,0],
 ])
+
+# Big Treasure OBJ (Infinite Mode only) — a full 16x16 diamond gem (2x the
+# linear size, 4x the area of the other 8x8 collectible art), built from
+# just the two tiles an 8x16 OBJ pair already needs (top half + bottom
+# half) -- the LEFT column's own existing OAM entry (update_oam's uo_t2)
+# already draws both stacked at full height; a second OAM entry appended
+# at (X+8, Y) with the OAM X-flip attribute bit mirrors the same two tiles
+# into the RIGHT column (see update_oam's own uo_t2/append-block comments).
+# No Y-flip, no third/fourth tile needed -- half the tile budget and OAM
+# writes a naive 4-quadrant version would cost, which mattered here: the
+# ROM sits within ~100 bytes of its 32KB budget. Distance is measured from
+# each tile's own right edge (dx) and from row 8 (dy, the vertical
+# midline shared by both tiles) -- together the true center of the full
+# 16x16 image once the right column is mirrored into place. Reuses
+# palette 3 (carrot's own orange/green palette) -- 1=outline band, 2=gem
+# body, 3=center glint.
+def _treasure_big_pix(top):
+    pix = [[0] * 8 for _ in range(8)]
+    for r in range(8):
+        global_r = r if top else r + 8
+        dy = abs(global_r - 8)
+        for c in range(8):
+            dx = 8 - c
+            d = dx + dy
+            if d > 8:
+                continue
+            elif d > 6:
+                pix[r][c] = 1
+            elif d > 2:
+                pix[r][c] = 2
+            else:
+                pix[r][c] = 3
+    return pix
+
+def treasure_big_top(): return enc(_treasure_big_pix(True))
+def treasure_big_bot(): return enc(_treasure_big_pix(False))
 
 def star_obj(): return enc([
     [0,0,0,2,2,0,0,0],
@@ -989,6 +1038,8 @@ def build_tile_data():
     put(TL_MOB_BOT,         ui_blank())
     put(TL_PROJECTILE,      projectile_obj())
     put(TL_PROJECTILE_BOT,  ui_blank())
+    put(TL_TREASURE_BIG,     treasure_big_top())
+    put(TL_TREASURE_BIG_BOT, treasure_big_bot())
 
     # UI
     put(TL_BG_BLANK,     ui_blank())

@@ -81,9 +81,11 @@ def build(out_path='BunnyQuest.gbc'):
 
     patches = build_game_asm(rom)
 
-    # Pad code to next 0x100 boundary
-    while rom.pos % 0x100:
-        rom.emit(0)
+    # No alignment padding -- purely cosmetic (every section address is
+    # patched dynamically via named patch points/labels, nothing depends
+    # on a specific boundary), and the 32KB budget is tight enough
+    # (treasure-collection polish pass) that even a 0x10 rounding step
+    # was reclaimed back into real budget.
     print(f"Code end:     0x{rom.pos:04X}")
 
     # Tile data
