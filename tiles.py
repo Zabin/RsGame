@@ -192,41 +192,57 @@ def carrot_obj(): return enc([
     [0,0,0,0,1,0,0,0],
 ])
 
-# Big Treasure OBJ (Infinite Mode only) — a full 16x16 diamond gem (2x the
-# linear size, 4x the area of the other 8x8 collectible art), built from
-# just the two tiles an 8x16 OBJ pair already needs (top half + bottom
-# half) -- the LEFT column's own existing OAM entry (update_oam's uo_t2)
-# already draws both stacked at full height; a second OAM entry appended
-# at (X+8, Y) with the OAM X-flip attribute bit mirrors the same two tiles
-# into the RIGHT column (see update_oam's own uo_t2/append-block comments).
-# No Y-flip, no third/fourth tile needed -- half the tile budget and OAM
-# writes a naive 4-quadrant version would cost, which mattered here: the
-# ROM sits within ~100 bytes of its 32KB budget. Distance is measured from
-# each tile's own right edge (dx) and from row 8 (dy, the vertical
-# midline shared by both tiles) -- together the true center of the full
-# 16x16 image once the right column is mirrored into place. Reuses
-# palette 3 (carrot's own orange/green palette) -- 1=outline band, 2=gem
-# body, 3=center glint.
-def _treasure_big_pix(top):
-    pix = [[0] * 8 for _ in range(8)]
-    for r in range(8):
-        global_r = r if top else r + 8
-        dy = abs(global_r - 8)
-        for c in range(8):
-            dx = 8 - c
-            d = dx + dy
-            if d > 8:
-                continue
-            elif d > 6:
-                pix[r][c] = 1
-            elif d > 2:
-                pix[r][c] = 2
-            else:
-                pix[r][c] = 3
-    return pix
+# Big Treasure OBJ (Infinite Mode only) — a hand-authored 16x16 cut-gem
+# icon (2x the linear size, 4x the area of the other 8x8 collectible art),
+# following the kite/rhombus-cut silhouette used across GB-era collect-a-
+# thons for a "valuable gem" pickup (R211's own comparative case-study
+# convention; closest well-known reference point is the Zelda: Link's
+# Awakening rupee icon). Silhouette-first per R209 (docs/research/
+# encyclopedia/R209-pixel-art-technique.md): the left half is drawn by
+# hand below as an explicit reach-per-row table (not a distance formula),
+# widest across the vertical middle, tapering to a point top and bottom;
+# the RIGHT half is the SAME art X-flip-mirrored at runtime (see
+# update_oam's own uo_t2/append-block comments) rather than a second
+# drawn half, so the shape is symmetric by construction. Per-row shading
+# is deliberately asymmetric top/bottom (R209's outline+base+highlight
+# budgeting): the top tile gets a highlight facet near its outer edge
+# (as if lit from above), the bottom tile is outline+body only (in
+# shadow) -- the standard "faceted gem" light/dark split. Uses OBJ
+# palette 1 (LITE_YEL/GOLD/PURPLE, already defined for the star pickup)
+# instead of the carrot's own orange/green palette 3 -- gold+purple reads
+# as "treasure" far more directly than carrot colors, and update_oam's
+# own uo_t2/append code writes this palette explicitly rather than
+# through the generic type+1 palette convention the other collectibles
+# share. 1=highlight (pale gold), 2=body (rich gold), 3=outline/shadow
+# (deep purple).
+# reach[row] = how many columns (counting inward from this tile's own
+# right edge, the shared mirror line) are filled at that row.
+_TREASURE_BIG_REACH = [0, 1, 3, 5, 6, 7, 8, 8,   # top tile, rows 0-7
+                        8, 8, 7, 6, 5, 3, 1, 0]  # bottom tile, rows 8-15 (mirrors top)
 
-def treasure_big_top(): return enc(_treasure_big_pix(True))
-def treasure_big_bot(): return enc(_treasure_big_pix(False))
+def _treasure_big_row(reach, top):
+    row = [0] * 8
+    if reach == 0:
+        return row
+    cols = range(8 - reach, 8)
+    edge = 8 - reach          # outermost filled column -- outline/shadow
+    row[edge] = 3
+    for c in cols:
+        if c == edge:
+            continue
+        # Top tile: a highlight band just inside the edge (lit facet).
+        # Bottom tile: no highlight -- body only (in shadow).
+        if top and c in (edge + 1, edge + 2) and reach >= 3:
+            row[c] = 1
+        else:
+            row[c] = 2
+    return row
+
+def treasure_big_top():
+    return enc([_treasure_big_row(_TREASURE_BIG_REACH[r], True) for r in range(8)])
+
+def treasure_big_bot():
+    return enc([_treasure_big_row(_TREASURE_BIG_REACH[r + 8], False) for r in range(8)])
 
 def star_obj(): return enc([
     [0,0,0,2,2,0,0,0],

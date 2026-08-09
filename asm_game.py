@@ -391,11 +391,16 @@ MOB_CONTACT_FLAGS  = 0xC6E3  # 1 byte -- one bit per MOB_DATA slot index (0-5), 
 # Treasure-collection polish: a one-shot channel-2 SFX ("fanfare") plus the
 # big-treasure OAM's own cached anchor position. First unclaimed bytes past
 # MOB_CONTACT_FLAGS's own end (0xC6E3).
-FANFARE_CTR     = 0xC6E4  # 1 byte -- frames until the next fanfare note; 0 = inactive
+FANFARE_CTR     = 0xC6E4  # 1 byte -- frames until the next fanfare event; 0 = inactive
                            # (mirrors MUSIC_CTR's own step-and-play convention, but
                            # gates on zero instead of always looping). Boot-cleared.
-FANFARE_PTR_LO  = 0xC6E5  # 1 byte -- low byte of the cursor into fanfare_data.
-FANFARE_PTR_HI  = 0xC6E6  # 1 byte -- high byte of the cursor into fanfare_data.
+FANFARE_STEP    = 0xC6E5  # 1 byte -- 1 = second note still pending, 0 = done (or
+                           # inactive). Only two fixed notes ever play (no data
+                           # table/pointer needed -- both notes' values are
+                           # immediates in cc_inf_hit/fanfare_tick directly, cheaper
+                           # in ROM bytes than a generic table-walk for a 2-entry
+                           # sequence). Never boot-cleared -- write-before-read,
+                           # always set alongside FANFARE_CTR going nonzero.
 TREASURE_OAM_Y  = 0xC6E7  # 1 byte -- this frame's big-treasure OAM Y anchor (already
                            # +16-adjusted), 0 = no active treasure this frame. Written
                            # by update_oam's own type-2 branch, consumed later in the
@@ -1262,29 +1267,6 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_HL_nn(KEYITEM_FLAGS); rom.ADD_HL_DE()
     rom.RET()
 
-    # ── fanfare_data ───────────────────────────────────────
-    # A short two-note chime (C5-G5), deliberately NOT transposed down
-    # with the main theme (music.py's own octave drop) -- a bright,
-    # un-lowered pop is the point of a collection sting. Kept to two notes
-    # (not a longer arpeggio) since the ROM is within single-digit bytes
-    # of its 32KB budget. Same 3-byte-per-note encoding as the main theme
-    # (freq_lo, freq_hi|trigger, duration), terminated by 0xFF
-    # (fanfare_tick's own "stop", not music_tick's "loop"). Values
-    # duplicated from music.py's own freq() helper rather than imported
-    # (ADR-0003, same convention inf_treasure_pos's own comment already
-    # documents for this file). Placed here (well before both its reader,
-    # fanfare_tick, and its only writer, cc_inf_hit below) since
-    # rom.addr() resolves labels immediately against whatever has already
-    # been assembled -- unlike CALL/JP/JR, which patch forward references
-    # via ROM.resolve()'s own fixup pass, a bare LD_HL_nn(rom.addr(...))
-    # needs the label to already exist. Data, not code: reached only via
-    # fanfare_tick's own HL cursor, never executed as instructions (the
-    # RET immediately above ends that flow).
-    rom.label('fanfare_data')
-    rom.emit(0x06, 0x87, 7,    # C5, eighth note
-             0x59, 0x87, 28,   # G5, half note
-             0xFF)
-
     # ── check_collisions ─────────────────────────────────
     rom.label('check_collisions')
     rom.LD_A_nn(COLL_COUNT); rom.OR_A(); rom.RET_Z()
@@ -1392,14 +1374,23 @@ def build_game_asm(rom: ROM) -> dict:
     # interface: the forward call IP-1103 names, IP-1104 implements the
     # receiving end of (a RET stub until then, see inf_ledger_mark_collected).
     rom.CALL('inf_ledger_mark_collected')
-    # Treasure-collection polish: arm the channel-2 fanfare. FANFARE_CTR=1
-    # (not 0) so fanfare_tick's next call -- this same frame's end_frame,
-    # right after this collection's own update_oam pass -- plays the first
-    # note immediately rather than waiting a full countdown cycle.
-    rom.LD_HL_nn(rom.addr('fanfare_data'))
-    rom.LD_A_H(); rom.LD_nn_A(FANFARE_PTR_HI)
-    rom.LD_A_L(); rom.LD_nn_A(FANFARE_PTR_LO)
-    rom.LD_A_n(1); rom.LD_nn_A(FANFARE_CTR)
+    # Treasure-collection polish: trigger the channel-2 fanfare's own first
+    # note (C5) immediately -- a bright two-note "ta-da" (C5-G5), not
+    # transposed down with the main theme's own octave drop (music.py) --
+    # a bright, un-lowered pop is the point of a collection sting. Only
+    # two fixed notes ever play, so both are immediates here/in
+    # fanfare_tick rather than a ROM data table + pointer walk (cheaper
+    # in bytes for a 2-entry sequence, and the ROM is within single-digit
+    # bytes of its 32KB budget). Values duplicated from music.py's own
+    # freq() helper rather than imported (ADR-0003, same convention
+    # inf_treasure_pos's own comment already documents for this file).
+    # FANFARE_STEP=1 tells fanfare_tick a second note is still pending;
+    # FANFARE_CTR is the first note's own duration (fanfare_tick ticks
+    # this down and triggers the second note when it reaches 0).
+    rom.LD_A_n(0x06); rom.LDH_n_A(NR23)   # C5
+    rom.LD_A_n(0x87); rom.LDH_n_A(NR24)
+    rom.LD_A_n(7); rom.LD_nn_A(FANFARE_CTR)     # eighth note
+    rom.LD_A_n(1); rom.LD_nn_A(FANFARE_STEP)
     rom.JR('cc_iter')
 
     # ── pib_reg_minus_origin (IP-8010) ─────────────────────
@@ -1692,10 +1683,10 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_n(TL_FLOWER_OBJ); rom.JR('uo_tw')
     # type 2: finite-mode carrot (unchanged, TL_CARROT) vs. Infinite Mode's
     # own treasure -- rendered ~2x larger (16x16 vs the usual 8x8/8x16),
-    # built from TL_TREASURE_BIG's own ordinary top+bottom OBJ tile pair
-    # (already fully drawn by this single entry, standard 8x16 OBJ mode)
-    # mirrored into a second, X-flipped OAM entry for the right column,
-    # rather than sharing the carrot's plain art, per the
+    # built from TL_TREASURE_BIG's own hand-authored top+bottom OBJ tile
+    # pair (already fully drawn by this single entry, standard 8x16 OBJ
+    # mode) mirrored into a second, X-flipped OAM entry for the right
+    # column, rather than sharing the carrot's plain art, per the
     # treasure-collection visual-polish pass. GAME_MODE is the same
     # finite/infinite discriminator cc_inf_hit already gates the
     # collection-event branch on. This entry IS the left column; the
@@ -1704,7 +1695,7 @@ def build_game_asm(rom: ROM) -> dict:
     rom.label('uo_t2')
     rom.LD_A_nn(GAME_MODE); rom.OR_A(); rom.JR_Z('uo_t2_carrot')
     # Stash this entry's already-adjusted OAM Y (HL-2) and X (HL-1) so the
-    # other three quadrants can be appended after the whole collectible
+    # mirrored right column can be appended after the whole collectible
     # loop ends, without disturbing this loop's own fixed 4-bytes-per-slot
     # stride.
     rom.DEC_HL(); rom.DEC_HL()
@@ -1712,7 +1703,14 @@ def build_game_asm(rom: ROM) -> dict:
     rom.INC_HL()
     rom.LD_A_HL(); rom.LD_nn_A(TREASURE_OAM_X)
     rom.INC_HL()
-    rom.LD_A_n(TL_TREASURE_BIG); rom.JR('uo_tw')
+    # Palette 1 (LITE_YEL/GOLD/PURPLE, already defined for the star
+    # pickup) -- gold+purple reads as "treasure" far more directly than
+    # the generic type+1 convention's own palette 3 (carrot's orange/
+    # green) would, so this bypasses that shared computation entirely
+    # (uo_tw2, not uo_tw) rather than special-casing it inline.
+    rom.LD_A_n(TL_TREASURE_BIG); rom.LD_HLI_A()
+    rom.LD_A_n(1); rom.LD_HLI_A()
+    rom.JR('uo_next')
     rom.label('uo_t2_carrot')
     rom.LD_A_n(TL_CARROT)
     rom.label('uo_tw'); rom.LD_HLI_A()
@@ -1739,7 +1737,7 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_HLI_A()
     rom.LD_A_nn(TREASURE_OAM_X); rom.ADD_A_n(8); rom.LD_HLI_A()
     rom.LD_A_n(TL_TREASURE_BIG); rom.LD_HLI_A()
-    rom.LD_A_n(0x23); rom.LD_HLI_A()   # attr: palette 3 | X-flip
+    rom.LD_A_n(0x21); rom.LD_HLI_A()   # attr: palette 1 (gold/purple) | X-flip
 
     # IP-1121: mob rendering, reached whether or not there were any
     # collectibles this redraw (COLL_COUNT==0 previously RET'd the whole
@@ -1785,28 +1783,23 @@ def build_game_asm(rom: ROM) -> dict:
     rom.RET()
 
     # ── fanfare_tick ───────────────────────────────────────
-    # Treasure-collection SFX, channel 2. Mirrors music_tick's own step-
-    # and-play shape exactly (same note encoding: freq_lo, freq_hi|trigger,
-    # duration), but FANFARE_CTR==0 means "inactive" rather than "loop" --
-    # cc_inf_hit (the treasure-collection handler) arms it by pointing
-    # FANFARE_PTR at fanfare_data and setting FANFARE_CTR to 1 so playback
-    # starts on the very next frame's tick.
+    # Treasure-collection SFX, channel 2. cc_inf_hit already triggered the
+    # first note (C5) immediately on collection and set FANFARE_CTR to its
+    # duration + FANFARE_STEP=1; this only has to fire the second note (G5)
+    # once that duration elapses, then go inactive. Only two fixed notes
+    # ever play, so both are immediates (here and in cc_inf_hit) rather
+    # than a ROM data table + pointer walk -- cheaper in bytes for a
+    # 2-entry sequence, which mattered here: the ROM is within single-
+    # digit bytes of its 32KB budget.
     rom.label('fanfare_tick')
     rom.LD_A_nn(FANFARE_CTR); rom.OR_A(); rom.RET_Z()
     rom.DEC_A(); rom.LD_nn_A(FANFARE_CTR)
     rom.RET_NZ()
-    rom.LD_A_nn(FANFARE_PTR_LO); rom.LD_L_A()
-    rom.LD_A_nn(FANFARE_PTR_HI); rom.LD_H_A()
-    rom.LD_A_HL(); rom.CP_n(0xFF); rom.JR_NZ('ft_play')
-    # End of fanfare data -- deactivate (leaves the last-triggered note to
-    # ring out and decay via NR22's own envelope; nothing retriggers it).
-    rom.XOR_A(); rom.LD_nn_A(FANFARE_CTR); rom.RET()
-    rom.label('ft_play')
-    rom.LD_A_HLI(); rom.LDH_n_A(NR23)
-    rom.LD_A_HLI(); rom.LDH_n_A(NR24)
-    rom.LD_A_HLI(); rom.LD_nn_A(FANFARE_CTR)
-    rom.LD_A_H(); rom.LD_nn_A(FANFARE_PTR_HI)
-    rom.LD_A_L(); rom.LD_nn_A(FANFARE_PTR_LO)
+    rom.LD_A_nn(FANFARE_STEP); rom.OR_A(); rom.RET_Z()
+    rom.LD_A_n(0x59); rom.LDH_n_A(NR23)   # G5
+    rom.LD_A_n(0x87); rom.LDH_n_A(NR24)
+    rom.LD_A_n(28); rom.LD_nn_A(FANFARE_CTR)   # half note (rings out via NR22's envelope)
+    rom.XOR_A(); rom.LD_nn_A(FANFARE_STEP)
     rom.RET()
 
     # ── music_select (IP-1111, FR-7110) ──────────────────
