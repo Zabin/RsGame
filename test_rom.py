@@ -87,7 +87,7 @@ TL_BG_BLANK = 0x10; TL_HEART_FULL = 0x11; TL_HEART_EMPTY = 0x12
 TL_CARROT_ICON = 0x13; TL_STAR_ICON_BG = 0x14; TL_BORDER_H = 0x15
 TL_DIGIT_0 = 0x20; TL_FONT_A = 0x40; TL_FONT_COLON = 0x61
 TL_CARROT = 0x04; TL_STAR = 0x06; TL_FLOWER_OBJ = 0x08
-TL_TREASURE_BIG = 0xB6   # Infinite Mode's own ~2x-larger treasure art (treasure-collection polish)
+TL_TREASURE_BIG = 0xB6   # shared ~2x-larger KeyItem/treasure art, both modes (treasure-collection polish)
 
 results = []
 PASS = 0; FAIL = 0
@@ -525,6 +525,19 @@ check("T6.9 Collectible OAM on-screen (Y>15)", c0[0] > 15, f"Y={c0[0]}")
 check("T6.10 Collectible tile = carrot/star/flower",
       c0[2] in (TL_CARROT, TL_STAR, TL_FLOWER_OBJ), f"tile=0x{c0[2]:02X}")
 check("T6.11 Collectible palette = type+1",  c0[3] & 0x07 in (1, 2, 3), f"attr=0x{c0[3]:02X}")
+
+# T6.12/T6.13 — finite mode's own KeyItem (type 2, water zone's last entry,
+# OAM slot 1+6=7 since it's the 7th/last of ZONE_COLLECTS[0]) gets the same
+# ~2x-larger TL_TREASURE_BIG gem art Infinite Mode's own treasure uses
+# (treasure-collection visual-polish pass) -- not the old plain TL_CARROT.
+c6 = oam_entry(pb, 7)
+check("T6.12 Finite-mode KeyItem (type 2) rendered via TL_TREASURE_BIG, not TL_CARROT",
+      c6[2] == TL_TREASURE_BIG, f"oam={c6} tile=0x{c6[2]:02X}")
+c6b = oam_entry(pb, 8)
+check("T6.13 Finite-mode KeyItem's mirrored right-column OAM entry present, X-flipped",
+      c6b[0] == c6[0] and c6b[1] == c6[1] + 8 and c6b[2] == TL_TREASURE_BIG
+      and (c6b[3] & 0x20) != 0,
+      f"oam={c6b} expected=({c6[0]},{c6[1]+8},0x{TL_TREASURE_BIG:02X},X-flip set)")
 
 pb.stop()
 

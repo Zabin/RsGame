@@ -11,7 +11,7 @@ Zone layout (CUR_ZONE = row*3 + col):
 2  Desert Plains   Castle
 """
 from gbc_lib import ROM
-from tiles import (TL_CARROT, TL_STAR, TL_FLOWER_OBJ,
+from tiles import (TL_STAR, TL_FLOWER_OBJ,
                    TL_HEART_FULL, TL_HEART_EMPTY, TL_DIGIT_0,
                    TL_ARROW_U, TL_ARROW_D, TL_ARROW_L, TL_ARROW_R,
                    TL_BLOCKED_U, TL_BLOCKED_D, TL_BLOCKED_L, TL_BLOCKED_R,
@@ -1313,6 +1313,7 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_n(1); rom.LD_HL_A()
     rom.POP_HL()
     rom.LD_A_nn(KEYITEM_COUNT); rom.INC_A(); rom.LD_nn_A(KEYITEM_COUNT)
+    rom.CALL('fanfare_arm')   # treasure-collection polish (both modes, see fanfare_arm's own comment)
     rom.JR('cc_dirty')
     rom.label('cc_not_c')
 
@@ -1374,23 +1375,7 @@ def build_game_asm(rom: ROM) -> dict:
     # interface: the forward call IP-1103 names, IP-1104 implements the
     # receiving end of (a RET stub until then, see inf_ledger_mark_collected).
     rom.CALL('inf_ledger_mark_collected')
-    # Treasure-collection polish: trigger the channel-2 fanfare's own first
-    # note (C5) immediately -- a bright two-note "ta-da" (C5-G5), not
-    # transposed down with the main theme's own octave drop (music.py) --
-    # a bright, un-lowered pop is the point of a collection sting. Only
-    # two fixed notes ever play, so both are immediates here/in
-    # fanfare_tick rather than a ROM data table + pointer walk (cheaper
-    # in bytes for a 2-entry sequence, and the ROM is within single-digit
-    # bytes of its 32KB budget). Values duplicated from music.py's own
-    # freq() helper rather than imported (ADR-0003, same convention
-    # inf_treasure_pos's own comment already documents for this file).
-    # FANFARE_STEP=1 tells fanfare_tick a second note is still pending;
-    # FANFARE_CTR is the first note's own duration (fanfare_tick ticks
-    # this down and triggers the second note when it reaches 0).
-    rom.LD_A_n(0x06); rom.LDH_n_A(NR23)   # C5
-    rom.LD_A_n(0x87); rom.LDH_n_A(NR24)
-    rom.LD_A_n(7); rom.LD_nn_A(FANFARE_CTR)     # eighth note
-    rom.LD_A_n(1); rom.LD_nn_A(FANFARE_STEP)
+    rom.CALL('fanfare_arm')   # treasure-collection polish (both modes, see fanfare_arm's own comment)
     rom.JR('cc_iter')
 
     # ── pib_reg_minus_origin (IP-8010) ─────────────────────
@@ -1681,19 +1666,22 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_n(TL_STAR);       rom.JR('uo_tw')
     rom.label('uo_t1'); rom.CP_n(1); rom.JR_NZ('uo_t2')
     rom.LD_A_n(TL_FLOWER_OBJ); rom.JR('uo_tw')
-    # type 2: finite-mode carrot (unchanged, TL_CARROT) vs. Infinite Mode's
-    # own treasure -- rendered ~2x larger (16x16 vs the usual 8x8/8x16),
-    # built from TL_TREASURE_BIG's own hand-authored top+bottom OBJ tile
-    # pair (already fully drawn by this single entry, standard 8x16 OBJ
-    # mode) mirrored into a second, X-flipped OAM entry for the right
-    # column, rather than sharing the carrot's plain art, per the
-    # treasure-collection visual-polish pass. GAME_MODE is the same
-    # finite/infinite discriminator cc_inf_hit already gates the
-    # collection-event branch on. This entry IS the left column; the
-    # mirrored right column is appended past the collectible loop (see
-    # the "Big-treasure" block below uo_next).
+    rom.label('uo_tw'); rom.LD_HLI_A()
+    rom.LD_A_C(); rom.ADD_A_n(1); rom.LD_HLI_A()   # palette = type+1 (star/flower only)
+    rom.JR('uo_next')
+    # type 2: finite mode's own KeyItem and Infinite Mode's own treasure --
+    # both are the SAME item conceptually (a scarce, one-per-region
+    # collectible; FS-102 generalized finite mode's old "one Carrot per
+    # zone" rule into the same item-agnostic KeyItem mechanic Infinite
+    # Mode's treasure already used) and both now get the same
+    # ~2x-larger rendering (16x16 vs the usual 8x8/8x16), built from
+    # TL_TREASURE_BIG's own hand-authored top+bottom OBJ tile pair
+    # (already fully drawn by this single entry, standard 8x16 OBJ mode)
+    # mirrored into a second, X-flipped OAM entry for the right column.
+    # This entry IS the left column; the mirrored right column is
+    # appended past the collectible loop (see the "Big-treasure" block
+    # below uo_next).
     rom.label('uo_t2')
-    rom.LD_A_nn(GAME_MODE); rom.OR_A(); rom.JR_Z('uo_t2_carrot')
     # Stash this entry's already-adjusted OAM Y (HL-2) and X (HL-1) so the
     # mirrored right column can be appended after the whole collectible
     # loop ends, without disturbing this loop's own fixed 4-bytes-per-slot
@@ -1705,16 +1693,11 @@ def build_game_asm(rom: ROM) -> dict:
     rom.INC_HL()
     # Palette 1 (LITE_YEL/GOLD/PURPLE, already defined for the star
     # pickup) -- gold+purple reads as "treasure" far more directly than
-    # the generic type+1 convention's own palette 3 (carrot's orange/
-    # green) would, so this bypasses that shared computation entirely
-    # (uo_tw2, not uo_tw) rather than special-casing it inline.
+    # the generic type+1 convention's own palette 3 (the old carrot art's
+    # orange/green) would, so this bypasses that shared computation
+    # entirely rather than special-casing it inline.
     rom.LD_A_n(TL_TREASURE_BIG); rom.LD_HLI_A()
     rom.LD_A_n(1); rom.LD_HLI_A()
-    rom.JR('uo_next')
-    rom.label('uo_t2_carrot')
-    rom.LD_A_n(TL_CARROT)
-    rom.label('uo_tw'); rom.LD_HLI_A()
-    rom.LD_A_C(); rom.ADD_A_n(1); rom.LD_HLI_A()   # palette = type+1
     rom.JR('uo_next')
     rom.label('uo_hide')
     rom.POP_AF(); rom.POP_AF()
@@ -1780,6 +1763,30 @@ def build_game_asm(rom: ROM) -> dict:
     rom.LD_A_HLI(); rom.LD_nn_A(MUSIC_CTR)
     rom.LD_A_H(); rom.LD_nn_A(MUSIC_PTR_HI)
     rom.LD_A_L(); rom.LD_nn_A(MUSIC_PTR_LO)
+    rom.RET()
+
+    # ── fanfare_arm ────────────────────────────────────────
+    # Treasure-collection polish: trigger the channel-2 fanfare's own first
+    # note (C5) immediately -- a bright two-note "ta-da" (C5-G5), not
+    # transposed down with the main theme's own octave drop (music.py) --
+    # a bright, un-lowered pop is the point of a collection sting. Shared
+    # by both the finite-mode KeyItem branch and cc_inf_hit (Infinite
+    # Mode's own treasure branch) above -- both call this rather than
+    # duplicating the same ~18 bytes inline twice (the ROM is within
+    # single-digit bytes of its 32KB budget). Only two fixed notes ever
+    # play, so both are immediates here/in fanfare_tick rather than a ROM
+    # data table + pointer walk (cheaper in bytes for a 2-entry sequence).
+    # Values duplicated from music.py's own freq() helper rather than
+    # imported (ADR-0003, same convention inf_treasure_pos's own comment
+    # already documents for this file). FANFARE_STEP=1 tells fanfare_tick
+    # a second note is still pending; FANFARE_CTR is the first note's own
+    # duration (fanfare_tick ticks this down and triggers the second note
+    # when it reaches 0).
+    rom.label('fanfare_arm')
+    rom.LD_A_n(0x06); rom.LDH_n_A(NR23)   # C5
+    rom.LD_A_n(0x87); rom.LDH_n_A(NR24)
+    rom.LD_A_n(7); rom.LD_nn_A(FANFARE_CTR)     # eighth note
+    rom.LD_A_n(1); rom.LD_nn_A(FANFARE_STEP)
     rom.RET()
 
     # ── fanfare_tick ───────────────────────────────────────
@@ -2679,11 +2686,10 @@ def build_game_asm(rom: ROM) -> dict:
     # entry in tilemaps.py's ZONE_COLLECTS, so the Infinite Mode treasure
     # appears at the same sensible, landmark-clear spot the finite mode
     # places this item on the identical screen art. Rendered via
-    # update_oam's existing type-2 path, but no longer with the plain
-    # TL_CARROT art finite-mode carrots keep -- the treasure-collection
-    # visual-polish pass gave GAME_MODE==1 its own ~2x-larger
-    # TL_TREASURE_BIG art there (see update_oam's own uo_t2 comment).
-    # Values duplicated
+    # update_oam's existing type-2 path, using the same ~2x-larger
+    # TL_TREASURE_BIG gem art finite mode's own KeyItem now also uses
+    # (the treasure-collection visual-polish pass; see update_oam's own
+    # uo_t2 comment). Values duplicated
     # here rather than imported (asm_game.py deliberately imports nothing
     # from the content modules, ADR-0003); T26.a's static check asserts
     # this table matches ZONE_COLLECTS's type-2 entries, so content-side
