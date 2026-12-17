@@ -15,7 +15,8 @@ COLS, ROWS = 10, 8
 NUM_BIOMES = 3
 BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2)
 
-SALT_TERRAIN, SALT_BIOME, SALT_MUSIC = 0x00, 0x5B, 0xA7
+SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
+MAX_CRITTERS = 2
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
 # walkable cell gets a decoration (out of 256).
@@ -97,6 +98,24 @@ def region(seed, x, y):
     return biome, cells, spot
 
 
+def critter_ok(cells, cell, taken):
+    """Critters start on a walkable block away from the screen's edges."""
+    r, c = divmod(cell, COLS)
+    return cells[cell] < 2 and 1 <= r <= ROWS - 2 and 1 <= c <= COLS - 2 and cell not in taken
+
+
+def critters(seed, x, y, cells):
+    """The blocks the screen's critters start on: one or two of them."""
+    r = rng_for(seed, x, y, SALT_CRITTER)
+    out = []
+    for _ in range(1 + (r.next() & 1)):
+        cell = r.next() % (COLS * ROWS)
+        while not critter_ok(cells, cell, out):
+            cell = (cell + 1) % (COLS * ROWS)
+        out.append(cell)
+    return out
+
+
 def melody(seed, biome):
     """32 steps: a semitone number (0 = C3) or REST. Pentatonic, so never a wrong note."""
     root, scale, _ = MUSIC[biome]
@@ -143,6 +162,7 @@ if __name__ == '__main__':
     seed = int(sys.argv[1], 16) if len(sys.argv) > 1 else 0x1234
     print(text_map(32, 16, seed))
     b, cells, spot = region(seed, 0, 0)
+    crit = critters(seed, 0, 0, cells)
     for rr in range(ROWS):
-        print(''.join('.,TO'[cells[rr * COLS + cc]] if rr * COLS + cc != spot else 'C'
-                      for cc in range(COLS)))
+        print(''.join('C' if rr * COLS + cc == spot else 'k' if rr * COLS + cc in crit
+                      else '.,TO'[cells[rr * COLS + cc]] for cc in range(COLS)))

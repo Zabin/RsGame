@@ -27,6 +27,7 @@ wCarrotsLo:     ds 1
 wRingCount:     ds 1            ; screens whose carrot is gone (last 16)
 wRingIdx:       ds 1
 wRing:          ds 32           ; (x, y) pairs
+wMode:          ds 1            ; MODE_CUDDLE or MODE_ADVENTURE
 wSaveEnd:
 
 ; ---- the current screen
@@ -44,6 +45,29 @@ wFacing:        ds 1            ; 0 right, 1 left
 wAnim:          ds 1            ; walk animation counter
 wMoving:        ds 1
 wHop:           ds 1            ; frames left in a hop
+wBlink:         ds 1            ; adventure: frames of blinking after a bump
+wKnock:         ds 1            ; frames left of being knocked back
+wKnockSX:       ds 1            ; knock-back step per frame (signed)
+wKnockSY:       ds 1
+wBoop:          ds 1            ; adventure: frames left of a boop puff
+wDropHere:      ds 1            ; adventure: a dropped carrot to pick up again
+wDropX:         ds 1
+wDropY:         ds 1
+
+; ---- critters: MAX_CRITTERS records of CRIT_SIZE bytes (see critter.asm)
+wCritCount:     ds 1
+wCritCell:      ds 2            ; the blocks they started on
+wCritters:      ds 16
+; the one being worked on is copied here and back
+wCX:            ds 1            ; top-left, like the bunny
+wCY:            ds 1
+wCState:        ds 1
+wCTimer:        ds 1
+wCDir:          ds 1            ; wandering: 0 right, 1 left, 2 down, 3 up, 4 stay
+wCSX:           ds 1            ; leaping: step per frame (signed)
+wCSY:           ds 1
+wCFace:         ds 1            ; 0 right, 1 left
+wCIdx:          ds 1
 
 ; ---- sound
 wMelody:        ds 32           ; semitone per step, or $FF for a rest
@@ -63,3 +87,5 @@ hVBlank:        ds 1            ; set by the VBlank interrupt
 DEF STATE_TITLE EQU 0
 DEF STATE_PLAY  EQU 1
 DEF SAVE_SIZE   EQU wSaveEnd - wSaveStart
+DEF MODE_CUDDLE    EQU 0
+DEF MODE_ADVENTURE EQU 1

@@ -32,10 +32,15 @@ InitPalettes:
     ld hl, PalHudCarrot
     ld b, 8
     call .copybg
-    ld a, $80                   ; sprite palettes 0 (bunny) and 1 (carrot)
-    ldh [rOCPS], a
-    ld hl, PalSprites
+    ld a, $80 | (6 * 8)         ; BG palettes 6 and 7: the title's mode pictures
+    ldh [rBCPS], a
+    ld hl, PalTitle
     ld b, 16
+    call .copybg
+    ld a, $80                   ; sprite palettes 0-4: bunny, carrot, critter,
+    ldh [rOCPS], a              ; icons, boop puff
+    ld hl, PalSprites
+    ld b, 40
 .obj:
     ld a, [hl+]
     ldh [rOCPD], a
@@ -49,7 +54,8 @@ InitPalettes:
     jr nz, .copybg
     ret
 
-; BG palettes 1-4 for the current biome (LCD must be off).
+; BG palettes 1-4 and the critter's sprite palette for the current biome
+; (LCD must be off).
 LoadBiomePalettes:
     ld a, [wBiome]
     swap a                      ; x16
@@ -66,6 +72,22 @@ LoadBiomePalettes:
     ldh [rBCPD], a
     dec b
     jr nz, .loop
+    ld a, [wBiome]
+    add a, a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, CritterPals
+    add hl, de
+    ld a, $80 | (2 * 8)         ; sprite palette 2
+    ldh [rOCPS], a
+    ld b, 8
+.crit:
+    ld a, [hl+]
+    ldh [rOCPD], a
+    dec b
+    jr nz, .crit
     ret
 
 ; Draw the 10x8 blocks of wCells to the top 20x16 tiles of MAP0 (LCD off).
@@ -105,7 +127,11 @@ DrawRegion:
     ld [hl+], a                 ; bottom-left
     inc a
     ld [hl], a                  ; bottom-right
-    ; attributes: palette = kind + 1, in VRAM bank 1
+    ; attributes: palette = kind + 1, in VRAM bank 1 (Game Boy Color only:
+    ; on the original there is no bank 1 and they would land on the tiles)
+    ld a, [wIsCGB]
+    cp $11
+    jr nz, .noattr
     ld a, 1
     ldh [rVBK], a
     ld a, e
@@ -117,6 +143,10 @@ DrawRegion:
     ld [hl-], a
     xor a
     ldh [rVBK], a
+    jr .attrdone
+.noattr:
+    pop hl
+.attrdone:
     inc hl
     inc hl
     pop de

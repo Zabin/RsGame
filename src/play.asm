@@ -7,11 +7,14 @@ DEF EDGE_DOWN  EQU 112          ; (128 - 16)
 PlayEnter:
     ld a, STATE_PLAY
     ld [wGameState], a
+    xor a
+    ld [ShadowOAM + 56], a      ; the title's arrow
     ; fall through
 
 ; Build, draw and save the screen at wRegionX/Y. Music changes with the biome.
 EnterRegion:
     call GenRegion
+    call StartCritters
     ld a, [wBiome]
     ld b, a
     ld a, [wMusBiome]
@@ -28,19 +31,31 @@ EnterRegion:
     jp SaveGame
 
 PlayUpdate:
-    ; A or B: hop!
-    ld a, [wJoyPressed]
-    and PAD_A | PAD_B
-    jr z, .nohop
-    ld a, [wHop]
+    ld a, [wKnock]
     and a
-    jr nz, .nohop
-    ld a, HOP_LEN
-    ld [wHop], a
-    ld hl, SfxHop
-    call SfxPlay
-.nohop:
+    jr z, .control
+    call KnockTick              ; bumped: no walking until it is over
     call HopTick
+    call BoopTick
+    jr .after
+.control:
+    ld a, [wMode]
+    and a
+    jr z, .cuddle
+    ; Adventure: A hops, B boops
+    ld a, [wJoyPressed]
+    and PAD_B
+    call nz, StartBoop
+    ld a, [wJoyPressed]
+    and PAD_A
+    jr .hopkey
+.cuddle:
+    ld a, [wJoyPressed]         ; Cuddle: A or B hops
+    and PAD_A | PAD_B
+.hopkey:
+    call nz, StartHop
+    call HopTick
+    call BoopTick
     xor a
     ld [wMoving], a
     call MoveX
@@ -49,12 +64,65 @@ PlayUpdate:
     ret c
     ld a, [wMoving]
     and a
-    jr z, .still
+    jr z, .after
     ld hl, wAnim
     inc [hl]
-.still:
+.after:
+    call BlinkTick
     call CheckCarrot
+    call CheckDrop
+    call ThinkCritters
     jp UpdateSprites
+
+StartHop:
+    ld a, [wHop]
+    and a
+    ret nz
+    ld a, HOP_LEN
+    ld [wHop], a
+    ld hl, SfxHop
+    jp SfxPlay
+
+StartBoop:
+    ld a, [wBoop]
+    and a
+    ret nz
+    ld a, BOOP_LEN
+    ld [wBoop], a
+    ld hl, SfxBoop
+    jp SfxPlay
+
+BoopTick:
+    ld a, [wBoop]
+    and a
+    ret z
+    dec a
+    ld [wBoop], a
+    ret
+
+BlinkTick:
+    ld a, [wBlink]
+    and a
+    ret z
+    dec a
+    ld [wBlink], a
+    ret
+
+; One frame of being knocked back.
+KnockTick:
+    ld a, [wKnockSX]
+    ld d, a
+    ld e, 0
+    ld hl, wPlayerX
+    call StepAt
+    ld a, [wKnockSY]
+    ld e, a
+    ld d, 0
+    ld hl, wPlayerX
+    call StepAt
+    ld hl, wKnock
+    dec [hl]
+    ret
 
 HopTick:
     ld a, [wHop]
@@ -182,6 +250,38 @@ CheckCarrot:
     ret nc
     xor a
     ld [wCarrotHere], a
+    call AddCarrot
+    call AddToRing
+    ld hl, SfxCarrot
+    call SfxPlay
+    jp SaveGame
+
+; Pick up a dropped carrot again (once the bunny has stopped blinking).
+CheckDrop:
+    ld a, [wDropHere]
+    and a
+    ret z
+    ld a, [wBlink]
+    and a
+    ret nz
+    ld a, [wDropX]
+    ld b, a
+    ld a, [wPlayerX]
+    call Near
+    ret nc
+    ld a, [wDropY]
+    ld b, a
+    ld a, [wPlayerY]
+    call Near
+    ret nc
+    xor a
+    ld [wDropHere], a
+    call AddCarrot
+    ld hl, SfxPick
+    jp SfxPlay
+
+; One more carrot (the count is 4 BCD digits).
+AddCarrot:
     ld a, [wCarrotsLo]
     add a, 1
     daa
@@ -192,10 +292,7 @@ CheckCarrot:
     ld [wCarrotsHi], a
     ld a, 1
     ld [wHudDirty], a
-    call AddToRing
-    ld hl, SfxCarrot
-    call SfxPlay
-    jp SaveGame
+    ret
 
 ; Carry set if A and B are less than 10 pixels apart.
 Near:
@@ -207,41 +304,107 @@ Near:
     cp 10
     ret
 
-; Sprites for the bunny (at wPlayerX/Y) and the carrot.
+; Sprite table layout (bytes into ShadowOAM):
+;   0 bunny, 8 carrot, 16 dropped carrot, 24 critters (8 each),
+;   40 critter icons (4 each), 48 boop puff, 56 title arrow.
+
+; Every sprite of the play screen.
 UpdateSprites:
     ld a, [wPlayerX]
     ld b, a
     ld a, [wPlayerY]
     ld c, a
     call DrawBunny
+    ld a, [wBlink]              ; blinking after a bump
+    and 4
+    jr z, .shown
+    xor a
+    ld [ShadowOAM], a
+    ld [ShadowOAM + 4], a
+.shown:
+    ld hl, ShadowOAM + 8
     ld a, [wCarrotHere]
     and a
-    jr z, HideCarrot
-    ld hl, ShadowOAM + 8
-    ld a, [wFrame]              ; the carrot bobs gently
-    and 32
-    rrca
-    rrca
-    rrca
-    rrca
-    rrca
+    jr z, .nocarrot
+    ld a, [wCarrotX]
     ld b, a
     ld a, [wCarrotY]
-    add a, 16
-    sub b
     ld c, a
-    ld a, [wCarrotX]
+    call DrawCarrotAt
+    jr .drop
+.nocarrot:
+    call HideTwo
+.drop:
+    ld hl, ShadowOAM + 16
+    ld a, [wDropHere]
+    and a
+    jr z, .nodrop
+    ld a, [wDropX]
+    ld b, a
+    ld a, [wDropY]
+    ld c, a
+    call DrawCarrotAt
+    jr .rest
+.nodrop:
+    call HideTwo
+.rest:
+    call DrawPuff
+    jp DrawCritters
+
+; A carrot at pixel (B, C) into the two objects at HL. It bobs gently.
+DrawCarrotAt:
+    ld a, [wFrame]
+    and 32
+    swap a
+    rrca
+    ld d, a
+    ld a, c
+    add a, 16
+    sub d
+    ld c, a
+    ld a, b
     add a, 8
     ld b, a
     ld d, SPR_CARROT
     ld e, $11                   ; palette 1 (colour) / OBP1 (grey)
-    call TwoObjects
-    ret
+    jp TwoObjects
+
+; The boop puff in front of the bunny.
+DrawPuff:
+    ld hl, ShadowOAM + 48
+    ld a, [wBoop]
+    and a
+    jr z, HideTwo
+    ld a, [wPlayerY]
+    add a, 16
+    ld c, a
+    ld a, [wFacing]
+    and a
+    ld e, $14                   ; palette 4
+    ld a, [wPlayerX]
+    jr nz, .left
+    add a, 8 + 12
+    jr .x
+.left:
+    ld e, $34                   ; mirrored
+    sub 4                       ; 8 - 12
+.x:
+    ld b, a
+    ld d, SPR_PUFF
+    jp TwoObjects
 
 HideCarrot:
+    ld hl, ShadowOAM + 8
+    ; fall through
+
+; Hide the two objects at HL.
+HideTwo:
     xor a
-    ld [ShadowOAM + 8], a
-    ld [ShadowOAM + 12], a
+    ld [hl+], a
+    inc hl
+    inc hl
+    inc hl
+    ld [hl], a
     ret
 
 ; The bunny with its top-left at pixel (B, C), lifted by the hop.

@@ -92,7 +92,8 @@ BiomeAt:
     ld e, NUM_BIOMES
     jp ModE
 
-; Build the current screen: wBiome, wCells, the carrot and whether it is still here.
+; Build the current screen: wBiome, wCells, the carrot and whether it is still
+; here, and where the critters start.
 GenRegion:
     ld a, [wRegionX]
     ld b, a
@@ -198,7 +199,7 @@ GenRegion:
     inc a
 .gone:
     ld [wCarrotHere], a
-    ret
+    jp GenCritters
 
 ; Carry set if the current screen is in the ring.
 FindInRing:

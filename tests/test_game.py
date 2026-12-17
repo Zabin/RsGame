@@ -34,12 +34,12 @@ def check(name, ok, detail=''):
 class Game:
     """One boot of the game. keep_save=True reuses the battery file."""
 
-    def __init__(self, keep_save=False):
+    def __init__(self, keep_save=False, cgb=True):
         self.path = os.path.join(TMP, 'BunnyQuest.gbc')
         shutil.copy(ROM, self.path)
         if not keep_save and os.path.exists(self.path + '.ram'):
             os.remove(self.path + '.ram')
-        self.pb = PyBoy(self.path, window='null', sound_emulated=False)
+        self.pb = PyBoy(self.path, window='null', sound_emulated=False, cgb=cgb)
         self.pb.set_emulation_speed(0)
         self.m = self.pb.memory
         self.tick(120)              # the boot ROM takes about 70 frames
@@ -271,6 +271,257 @@ for _ in range(120):
     music_moves.add(g['wMusPos'])
 check('the music plays', len(music_moves) > 8)
 g.pb.screen.image.save(os.path.join(TMP, 'last.png'))
+g.stop(save=False)
+
+# ------------------------------------------------------------------ modes
+import art  # noqa: E402
+
+OAM = SYMS['ShadowOAM']
+CR_WANDER, CR_HAPPY, CR_WARN, CR_LEAP, CR_REST, CR_DIZZY = 1, 2, 3, 4, 5, 6
+FIELDS = ('x', 'y', 'state', 'timer', 'dir', 'sx', 'sy', 'face')
+
+
+def crit(g, i):
+    base = SYMS['wCritters'] + i * 8
+    return {f: g.m[base + n] for n, f in enumerate(FIELDS)}
+
+
+def set_crit(g, i, **kw):
+    base = SYMS['wCritters'] + i * 8
+    for f, v in kw.items():
+        g.m[base + FIELDS.index(f)] = v & 0xFF
+
+
+def crit_feet_clear(g, c):
+    cells = g.cells()
+    x, y = c['x'], c['y']
+    if x > 144 or y > 112:
+        return False
+    for fx, fy in ((x + 3, y + 6), (x + 12, y + 6), (x + 3, y + 15), (x + 12, y + 15)):
+        if cells[(fy >> 4) * 10 + (fx >> 4)] >= 2:
+            return False
+    return True
+
+
+def carrots(g):
+    return int(f"{g['wCarrotsHi']:02X}{g['wCarrotsLo']:02X}")
+
+
+def set_carrots(g, n):
+    d = f'{n:04d}'
+    g['wCarrotsHi'], g['wCarrotsLo'] = int(d[:2], 16), int(d[2:], 16)
+
+
+g = Game()
+check('a new game starts in Cuddle mode', g['wMode'] == 0)
+check('the title shows both modes',
+      tile_text(g, 0x9800 + 11 * 32 + 2, 6) == text_tiles('CUDDLE') and
+      tile_text(g, 0x9800 + 11 * 32 + 10, 9) == text_tiles('ADVENTURE'))
+check('the title shows the two pictures',
+      tile_text(g, 0x9800 + 8 * 32 + 4, 2) == [art.BG_HEART, art.BG_HEART + 1] and
+      tile_text(g, 0x9800 + 8 * 32 + 14, 2) == [art.BG_STAR, art.BG_STAR + 1])
+check('the arrow points at the heart', g.m[OAM + 57] == 44 and g.m[OAM + 58] == art.SPR_ARROW)
+g.press('right')
+g.tick(2)
+check('Right picks Adventure', g['wMode'] == 1 and g.m[OAM + 57] == 124)
+g.press('left')
+g.tick(2)
+check('Left picks Cuddle again', g['wMode'] == 0 and g.m[OAM + 57] == 44)
+g.press('right')
+g.press('start')
+g.tick(3)
+check('the title arrow goes away in play', g.m[OAM + 56] == 0)
+g.stop(save=True)
+g = Game(keep_save=True)
+check('the mode is saved with the world', g['wMode'] == 1 and g.m[OAM + 57] == 124)
+g.press('left')
+g.press('start')
+g.tick(3)
+
+# ------------------------------------------------------------------ critters (Cuddle)
+ok, bad = True, None
+for _ in range(40):
+    s, x, y = random.randrange(65536), random.randrange(256), random.randrange(256)
+    g.set_seed(s)
+    g.go_to(x, y)
+    _, cells, _ = worldref.region(s, x, y)
+    want = worldref.critters(s, x, y, cells)
+    got = [g.m[SYMS['wCritCell'] + i] for i in range(g['wCritCount'])]
+    if got != want:
+        ok, bad = False, (hex(s), x, y, got, want)
+        break
+check('critters start where the reference says (40 screens)', ok, bad)
+
+g.set_seed(0x2468)
+g.go_to(5, 5)
+set_carrots(g, 50)
+rnd = random.Random(7)
+ok, bad, states = True, None, set()
+for i in range(3000):
+    if i % 20 == 0:
+        for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+            g.pb.button_release(btn)
+        g.pb.button_press(rnd.choice(('up', 'down', 'left', 'right')))
+        if rnd.random() < 0.3:
+            g.pb.button_press(rnd.choice(('a', 'b')))
+    g.tick()
+    for k in range(g['wCritCount']):
+        c = crit(g, k)
+        states.add(c['state'])
+        if not crit_feet_clear(g, c):
+            ok, bad = False, (i, k, c)
+    if carrots(g) < 50 or not ok:
+        ok, bad = False, bad or (i, carrots(g))
+        break
+for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+    g.pb.button_release(btn)
+check('Cuddle: critters stay on the screen and out of obstacles', ok, bad)
+check('Cuddle: no carrot is ever lost', carrots(g) >= 50, carrots(g))
+check('Cuddle: critters never warn or leap', not states & {CR_WARN, CR_LEAP, CR_DIZZY}, states)
+
+g['wCritCount'] = 1
+c = crit(g, 0)
+set_crit(g, 0, state=CR_WANDER, timer=20)
+g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
+g.tick(2)
+check('Cuddle: a bump makes a critter happy', crit(g, 0)['state'] == CR_HAPPY)
+check('Cuddle: a heart floats over it', g.m[OAM + 42] == art.SPR_HEART and 0 < g.m[OAM + 40] < 160)
+g['wHop'] = 0
+g.press('b')
+check('Cuddle: B hops too', g['wHop'] > 0)
+
+# ------------------------------------------------------------------ critters (Adventure)
+g['wMode'] = 1
+g.set_seed(0x1357)
+g.go_to(9, 9)
+check('Adventure: critters wait a moment when the bunny walks in',
+      all(crit(g, k)['state'] == CR_REST for k in range(g['wCritCount'])))
+
+rnd = random.Random(11)
+ok, bad = True, None
+prev = [crit(g, k) for k in range(2)]
+warn_run = [0, 0]
+leaps = hits = 0
+blink_was = 0
+for i in range(5000):
+    if i % 15 == 0:
+        for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+            g.pb.button_release(btn)
+        g.pb.button_press(rnd.choice(('up', 'down', 'left', 'right')))
+        if rnd.random() < 0.15:
+            g.pb.button_press(rnd.choice(('a', 'b')))
+    g.tick()
+    if g['wBlink'] > blink_was:
+        hits += 1
+    blink_was = g['wBlink']
+    now = [crit(g, k) for k in range(2)]
+    for k in range(g['wCritCount']):
+        if now[k]['state'] == CR_WARN:
+            warn_run[k] += 1
+        if now[k]['state'] == CR_LEAP and prev[k]['state'] != CR_LEAP:
+            leaps += 1
+            if prev[k]['state'] != CR_WARN or warn_run[k] < 30:
+                ok, bad = False, ('leap without warning', i, k, prev[k], warn_run[k])
+        if now[k]['state'] != CR_WARN:
+            warn_run[k] = 0
+        if not crit_feet_clear(g, now[k]):
+            ok, bad = False, ('in a wall', i, k, now[k])
+    prev = now
+    if not ok:
+        break
+for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+    g.pb.button_release(btn)
+check('Adventure: every leap comes after a warning', ok and leaps > 0, (bad, leaps))
+check('Adventure: critters stay out of obstacles', ok, bad)
+
+# a leap that lands on the bunny
+g.tick(130)
+g['wCritCount'] = 1
+c = crit(g, 0)
+set_carrots(g, 5)
+g['wHop'], g['wBlink'], g['wDropHere'], g['wBoop'] = 0, 0, 0, 0
+g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
+set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0, face=0)
+g.tick(2)
+check('Adventure: a leap that lands bumps the bunny', g['wBlink'] > 0 and g['wKnock'] > 0)
+check('Adventure: the bump drops one carrot', carrots(g) == 4 and g['wDropHere'] == 1, carrots(g))
+g.tick(2)
+check('the HUD shows the lower count', tile_text(g, 0x9C00 + 3, 4) == text_tiles('0004'))
+check('the critter rests after a hit', crit(g, 0)['state'] == CR_REST)
+g.tick(70)
+g['wPlayerX'], g['wPlayerY'] = g['wDropX'], g['wDropY']
+g.tick(2)
+check('Adventure: the dropped carrot can be picked up again', carrots(g) == 5 and g['wDropHere'] == 0)
+
+set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0)
+g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
+g['wHop'] = 12
+g.tick(2)
+check('Adventure: hopping over a leap is safe', carrots(g) == 5 and g['wBlink'] == 0)
+
+g.tick(20)
+set_carrots(g, 0)
+set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0)
+g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
+g['wHop'] = 0
+g.tick(2)
+check('Adventure: with no carrots a bump drops nothing', carrots(g) == 0 and g['wDropHere'] == 0)
+
+g.tick(70)
+set_crit(g, 0, state=CR_WANDER, timer=30)
+g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
+g['wFacing'], g['wHop'], g['wBoop'] = 0, 0, 0
+g.press('b')
+check('Adventure: B boops a critter and it tumbles', crit(g, 0)['state'] == CR_DIZZY)
+check('Adventure: B does not hop', g['wHop'] == 0)
+check('the tumbling critter is upside down', g.m[OAM + 27] & 0x40 != 0)
+g.tick(130)
+check('a dizzy critter gets up again', crit(g, 0)['state'] in (CR_WANDER, CR_WARN))
+g.press('a')
+check('Adventure: A hops', g['wHop'] > 0)
+
+rnd = random.Random(5)
+ok = True
+for i in range(3000):
+    if i % 7 == 0:
+        for btn in buttons:
+            g.pb.button_release(btn)
+        for btn in rnd.sample(buttons, rnd.randrange(0, 4)):
+            g.pb.button_press(btn)
+    g.tick()
+    pc = g.pb.register_file.PC
+    lo, hi = g['wCarrotsLo'], g['wCarrotsHi']
+    bcd = all((v >> 4) < 10 and (v & 15) < 10 for v in (lo, hi))
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] != 1 or not feet_clear(g) or not bcd:
+        ok = False
+        break
+check('Adventure: 3000 frames of button mashing, no crash, count stays sound', ok, i)
+g.pb.screen.image.save(os.path.join(TMP, 'adventure.png'))
+g.stop(save=False)
+
+# ------------------------------------------------------------------ original Game Boy
+g = Game(cgb=False)
+check('original Game Boy: the title pictures are intact',
+      tile_text(g, 0x9800 + 8 * 32 + 4, 2) == [art.BG_HEART, art.BG_HEART + 1])
+g.press('right')
+g.press('start')
+g.tick(3)
+row = tile_text(g, 0x9800, 20)
+check('original Game Boy: the screen is drawn with block tiles', all(t >= 48 for t in row), row)
+rnd = random.Random(2)
+ok = True
+for i in range(1500):
+    if i % 10 == 0:
+        for btn in buttons:
+            g.pb.button_release(btn)
+        g.pb.button_press(rnd.choice(buttons[:2] + buttons[4:]))
+    g.tick()
+    pc = g.pb.register_file.PC
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] != 1:
+        ok = False
+        break
+row = tile_text(g, 0x9800 + 32, 20)
+check('original Game Boy: plays in Adventure without trouble', ok and all(t >= 48 for t in row), (i, row))
 g.stop(save=False)
 
 print(f'\n{sum(results)}/{len(results)} checks passed')

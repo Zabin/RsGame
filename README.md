@@ -2,8 +2,16 @@
 
 A Game Boy Color game for a toddler and a parent. A bunny hops through an
 endless world made from a seed, picking up one carrot on every screen, to
-a little tune that the seed writes for each biome. Nothing can hurt the
-bunny and there is no way to lose.
+a little tune that the seed writes for each biome. Each screen has a critter
+or two: a chick in the meadow, a crab on the beach, a hedgehog in the forest.
+
+There are two ways to play, picked on the title screen:
+
+- **Cuddle (the heart):** for a toddler. Critters wander about and giggle
+  with a heart when the bunny bumps them. Nothing can hurt the bunny.
+- **Adventure (the star):** for a parent. A critter that sees the bunny stops,
+  shows "!", then leaps. Hop over it or boop it so it tumbles. A hit only
+  knocks the bunny back and drops a carrot to pick up again. No game over.
 
 This branch (`fresh-start`) is a rebuild from scratch. The old version, its
 docs pipeline and its skills are still on `main`.
@@ -13,8 +21,10 @@ docs pipeline and its skills are still on `main`.
 | Button | What it does |
 |---|---|
 | D-pad | Walk. Walk off any edge to the next screen |
-| A or B | Hop |
-| Start (or A/B) on the title | Play. A saved world carries on |
+| A | Hop |
+| B | Hop in Cuddle mode, boop in Adventure mode |
+| Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |
+| Start (or A/B) on the title | Play. A saved world carries on, in its mode |
 | Hold Select for 2 seconds on the title | A new world (new seed) |
 
 The game saves by itself on every new screen and every carrot.

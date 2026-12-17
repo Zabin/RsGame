@@ -10,8 +10,10 @@ Tile numbers (one shared $8000 block for background and sprites):
     11-36      letters A-Z
     37         dot (.)
     38-39      HUD carrot icon (top, bottom)
+    40-47      the title's mode pictures: heart (Cuddle), star (Adventure)
     48+        biome blocks: 48 + biome*16 + kind*4 + corner (TL, TR, BL, BR)
-    192+       sprites (8x16 objects: even tile = top half, odd = bottom)
+    192+       sprites (8x16 objects: even tile = top half, odd = bottom):
+               bunny, carrot, critters (204+), icons (228+), boop puff (236)
 """
 
 # ---------------------------------------------------------------- colours
@@ -26,10 +28,24 @@ PAL_HUD_CARROT = [rgb(31, 31, 29), rgb(31, 17, 3), rgb(8, 24, 6), rgb(12, 5, 2)]
 # Sprite palettes: 0 the bunny, 1 the carrot.
 PAL_BUNNY = [0, rgb(31, 31, 31), rgb(31, 17, 21), rgb(5, 4, 10)]
 PAL_CARROT = [0, rgb(31, 17, 3), rgb(8, 24, 6), rgb(12, 5, 2)]
+# 2 the critter of the biome (see CRITTER_PALS), 3 the little icons, 4 the boop puff.
+PAL_ICONS = [0, rgb(31, 6, 8), rgb(31, 27, 4), rgb(8, 3, 4)]
+PAL_PUFF = [0, rgb(31, 31, 31), rgb(20, 26, 31), rgb(8, 12, 22)]
+
+# Background palettes 6 and 7: the two mode pictures on the title screen.
+PAL_TITLE_HEART = [rgb(31, 31, 29), rgb(31, 6, 8), rgb(31, 20, 22), rgb(8, 3, 4)]
+PAL_TITLE_STAR = [rgb(31, 31, 29), rgb(31, 27, 4), rgb(31, 16, 2), rgb(10, 6, 2)]
 
 # Biomes. Each has four kinds of block: 0 ground, 1 decoration (walkable),
 # 2 and 3 obstacles. Each kind gets its own palette (BG palettes 1-4).
 BIOMES = ['MEADOW', 'BEACH', 'FOREST']
+
+# One critter per biome, with its own sprite palette (1 body, 2 detail, 3 outline).
+CRITTER_PALS = {
+    'MEADOW': [0, rgb(31, 28, 6), rgb(31, 14, 2), rgb(10, 6, 2)],      # chick
+    'BEACH': [0, rgb(31, 10, 6), rgb(31, 31, 31), rgb(10, 2, 2)],      # crab
+    'FOREST': [0, rgb(18, 11, 6), rgb(30, 24, 17), rgb(6, 3, 2)],      # hedgehog
+}
 
 BIOME_PALS = {
     'MEADOW': [
@@ -266,6 +282,136 @@ def rock():
     return c.rows()
 
 
+# ---------------------------------------------------------------- critters
+def chick(step):
+    c = Canvas(0)
+    c.disc(7, 10, 5, 1)                 # body
+    c.disc(9, 5, 3.5, 1)                # head
+    c.rect(2, 8, 3, 9, 1)               # tail
+    c.outline(3)
+    c.dot(13, 5, 2)                     # beak
+    c.dot(14, 5, 2)
+    c.dot(13, 6, 2)
+    c.dot(10, 4, 3, solid=False)        # eye
+    c.dot(5, 10, 2, solid=False)        # wing
+    c.dot(6, 11, 2, solid=False)
+    c.dot(7, 11, 2, solid=False)
+    feet = [(5, 15), (6, 15), (9, 15), (10, 15)] if step == 0 else [(4, 15), (5, 15), (10, 15), (11, 15)]
+    for x, y in feet:
+        c.dot(x, y, 2)
+    return c.rows()
+
+
+def crab(step):
+    c = Canvas(0)
+    c.ellipse(7.5, 10, 6, 3.6, 1)       # shell
+    c.disc(2, 6, 2, 1)                  # claws
+    c.disc(13, 6, 2, 1)
+    c.rect(2, 7, 2, 9, 1)
+    c.rect(13, 7, 13, 9, 1)
+    c.rect(5, 5, 5, 7, 1)               # eye stalks
+    c.rect(10, 5, 10, 7, 1)
+    c.outline(3)
+    c.dot(5, 4, 2)
+    c.dot(10, 4, 2)
+    c.dot(5, 4, 3, solid=False)
+    c.dot(10, 4, 3, solid=False)
+    legs = [(3, 14), (5, 15), (10, 15), (12, 14)] if step == 0 else [(2, 14), (4, 15), (11, 15), (13, 14)]
+    for x, y in legs:
+        c.dot(x, y, 3)
+    c.dot(7, 10, 3, solid=False)        # smile
+    c.dot(8, 10, 3, solid=False)
+    return c.rows()
+
+
+def hedgehog(step):
+    c = Canvas(0)
+    c.ellipse(7, 10, 6, 4.5, 2)         # face and belly
+    c.ellipse(6, 9, 5.5, 4.5, 1)        # spines
+    for x, y in ((2, 5), (5, 4), (8, 4), (1, 8), (11, 5)):
+        c.dot(x, y, 1)
+    c.rect(11, 9, 14, 11, 2)            # snout
+    c.outline(3)
+    c.dot(14, 10, 3)                    # nose
+    c.dot(11, 8, 3, solid=False)        # eye
+    feet = [(4, 15), (9, 15)] if step == 0 else [(3, 15), (10, 15)]
+    for x, y in feet:
+        c.dot(x, y, 3)
+        c.dot(x + 1, y, 3)
+    for x, y in ((4, 7), (7, 6), (5, 10), (8, 9)):
+        c.dot(x, y, 3, solid=False)     # spine marks
+    return c.rows()
+
+
+CRITTER_ART = {'MEADOW': chick, 'BEACH': crab, 'FOREST': hedgehog}
+
+# 8x16 icons that float over a critter (and the title arrow).
+ICON_HEART = [
+    '........', '........', '.33.33..', '3113113.', '3111113.', '3111113.',
+    '.31113..', '..313...', '...3....', '........', '........', '........',
+    '........', '........', '........', '........',
+]
+ICON_WARN = [
+    '..333...', '.32223..', '.32223..', '.32223..', '.32223..', '.32223..',
+    '..323...', '..323...', '...3....', '..333...', '.32223..', '..333...',
+    '........', '........', '........', '........',
+]
+ICON_STAR = [
+    '...3....', '..323...', '3332333.', '3222223.', '.32223..', '.32323..',
+    '.33.33..', '........', '........', '........', '........', '........',
+    '........', '........', '........', '........',
+]
+ICON_ARROW = [
+    '........', '........', '........', '........', '3333333.', '3222223.',
+    '.32223..', '.32223..', '..323...', '..323...', '...3....', '........',
+    '........', '........', '........', '........',
+]
+
+
+def puff():
+    c = Canvas(0)
+    c.disc(5, 8, 4, 1)
+    c.disc(10, 6, 3.5, 1)
+    c.disc(11, 11, 3.5, 2)
+    c.outline(3)
+    return c.rows()
+
+
+def big_heart():
+    c = Canvas(0)
+    c.disc(4.5, 5.5, 3.6, 1)
+    c.disc(10.5, 5.5, 3.6, 1)
+    for y in range(6, 15):
+        half = (14 - y) * 6 // 8
+        c.rect(7 - half, y, 8 + half, y, 1)
+    c.outline(3)
+    c.dot(4, 4, 2, solid=False)
+    c.dot(5, 4, 2, solid=False)
+    c.dot(4, 5, 2, solid=False)
+    return c.rows()
+
+
+def big_star():
+    return [
+        '................',
+        '.......33.......',
+        '......3113......',
+        '......3113......',
+        '.....311113.....',
+        '3333331111333333',
+        '3111111221111113',
+        '.31111122111113.',
+        '..311111111113..',
+        '...3111111113...',
+        '...3111111113...',
+        '..311113311113..',
+        '..31113..31113..',
+        '.31113....31113.',
+        '.3333......3333.',
+        '................',
+    ]
+
+
 BIOME_ART = {
     'MEADOW': [meadow_ground, daisy, round_tree, berry_bush],
     'BEACH': [beach_ground, shell, palm, pool],
@@ -349,6 +495,14 @@ HUD_CARROT = [
 SPR_BUNNY_A = 192
 SPR_BUNNY_B = 196
 SPR_CARROT = 200
+SPR_CRITTER = 204        # + biome * 8 + frame * 4
+SPR_HEART = 228
+SPR_WARN = 230
+SPR_STAR = 232
+SPR_ARROW = 234
+SPR_PUFF = 236
+BG_HEART = 40            # the title's mode pictures (4 background tiles each)
+BG_STAR = 44
 
 
 # ---------------------------------------------------------------- encoding
@@ -389,8 +543,19 @@ def tile_table():
         for kind, fn in enumerate(BIOME_ART[name]):
             for corner, tile in enumerate(split16(fn())):
                 t[48 + b * 16 + kind * 4 + corner] = tile
-    for base, pic in ((SPR_BUNNY_A, BUNNY_A), (SPR_BUNNY_B, BUNNY_B), (SPR_CARROT, CARROT)):
+    pics = [(SPR_BUNNY_A, BUNNY_A), (SPR_BUNNY_B, BUNNY_B), (SPR_CARROT, CARROT), (SPR_PUFF, puff())]
+    for b, name in enumerate(BIOMES):
+        for step in (0, 1):
+            pics.append((SPR_CRITTER + b * 8 + step * 4, CRITTER_ART[name](step)))
+    for base, pic in pics:
         for i, tile in enumerate(sprite16(pic)):
+            t[base + i] = tile
+    for base, pic in ((SPR_HEART, ICON_HEART), (SPR_WARN, ICON_WARN), (SPR_STAR, ICON_STAR),
+                      (SPR_ARROW, ICON_ARROW)):
+        pic = [r.ljust(8, '.') for r in pic]
+        t[base], t[base + 1] = pic[:8], pic[8:]
+    for base, pic in ((BG_HEART, big_heart()), (BG_STAR, big_star())):
+        for i, tile in enumerate(split16(pic)):
             t[base + i] = tile
     return t
 
@@ -416,12 +581,23 @@ def preview(path):
         if 48 <= n < 192:
             b, k = (n - 48) // 16, (n - 48) % 16 // 4
             pal = BIOME_PALS[BIOMES[b]][k]
+        elif n >= SPR_PUFF:
+            pal = [rgb(20, 20, 20)] + PAL_PUFF[1:]
+        elif n >= SPR_HEART:
+            pal = [rgb(20, 20, 20)] + PAL_ICONS[1:]
+        elif n >= SPR_CRITTER:
+            b = (n - SPR_CRITTER) // 8
+            pal = [rgb(20, 20, 20)] + CRITTER_PALS[BIOMES[b]][1:]
         elif n >= SPR_CARROT:
             pal = [rgb(20, 20, 20)] + PAL_CARROT[1:]
         elif n >= 192:
             pal = [rgb(17, 28, 10)] + PAL_BUNNY[1:]
         elif n in (38, 39):
             pal = PAL_HUD_CARROT
+        elif BG_HEART <= n < BG_STAR:
+            pal = PAL_TITLE_HEART
+        elif BG_STAR <= n < 48:
+            pal = PAL_TITLE_STAR
         ox, oy = (n % 16) * 9, (n // 16) * 9
         for y, r in enumerate(rows):
             for x, ch in enumerate(r.replace('.', '0').replace(' ', '0')):

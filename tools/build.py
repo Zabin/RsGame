@@ -45,11 +45,26 @@ def generate_data():
     out += [f'DEF NUM_BIOMES EQU {worldref.NUM_BIOMES}',
             f'DEF SPR_BUNNY_A EQU {art.SPR_BUNNY_A}',
             f'DEF SPR_BUNNY_B EQU {art.SPR_BUNNY_B}',
-            f'DEF SPR_CARROT EQU {art.SPR_CARROT}', '']
+            f'DEF SPR_CARROT EQU {art.SPR_CARROT}',
+            f'DEF SPR_CRITTER EQU {art.SPR_CRITTER}',
+            f'DEF SPR_HEART EQU {art.SPR_HEART}',
+            f'DEF SPR_WARN EQU {art.SPR_WARN}',
+            f'DEF SPR_STAR EQU {art.SPR_STAR}',
+            f'DEF SPR_ARROW EQU {art.SPR_ARROW}',
+            f'DEF SPR_PUFF EQU {art.SPR_PUFF}',
+            f'DEF BG_HEART EQU {art.BG_HEART}',
+            f'DEF BG_STAR EQU {art.BG_STAR}',
+            f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
+            f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}', '']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
     out += ['PalText:'] + dw_lines(art.PAL_TEXT)
     out += ['PalHudCarrot:'] + dw_lines(art.PAL_HUD_CARROT)
-    out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT)
+    out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT + art.CRITTER_PALS['MEADOW']
+                                      + art.PAL_ICONS + art.PAL_PUFF)
+    out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
+    out += ['CritterPals:']
+    for name in art.BIOMES:
+        out += dw_lines(art.CRITTER_PALS[name])
     out += ['BiomePals:']
     for name in art.BIOMES:
         out += dw_lines(sum(art.BIOME_PALS[name], []))
@@ -73,9 +88,23 @@ def generate_data():
     for semi in (36, 40, 43, 48):
         f = worldref.note_freq(semi)
         out.append(f'    db 5, $00, $C1, ${f & 0xFF:02X}, ${f >> 8:02X}')
-    out += ['    db 0', '']
+    out += ['    db 0']
+
+    def sfx(label, notes):
+        nonlocal out
+        out += [f'{label}:']
+        for frames, sweep, env, semi in notes:
+            f = worldref.note_freq(semi)
+            out.append(f'    db {frames}, ${sweep:02X}, ${env:02X}, ${f & 0xFF:02X}, ${f >> 8:02X}')
+        out += ['    db 0']
+    sfx('SfxGiggle', [(4, 0, 0xA1, 40), (4, 0, 0xA1, 45), (4, 0, 0xA1, 40), (6, 0, 0xA1, 47)])
+    sfx('SfxWarn', [(6, 0, 0xB1, 31), (4, 0, 0x00, 31), (6, 0, 0xB1, 31)])
+    sfx('SfxBoop', [(12, 0x2E, 0xD2, 19)])
+    sfx('SfxOuch', [(16, 0x1F, 0xC2, 31)])
+    sfx('SfxPick', [(3, 0, 0x81, 36), (3, 0, 0x81, 43)])
+    out += ['']
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
-                     ('TxtSeed', 'SEED')):
+                     ('TxtSeed', 'SEED'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'gen', 'data.inc'), 'w') as f:

@@ -21,18 +21,23 @@ finds carrots; the parent can switch on a gentle adventure with critters.
 
 ## Two ways to play
 - **Cuddle mode (toddler):** no fighting, nothing can hurt the bunny, any
-  button does something nice. Critters (later) are friendly: bump one and it
-  giggles and hearts float up.
-- **Adventure mode (parent):** critters warn, then hop at the bunny. A boop
-  (A) sends them tumbling. A hit only knocks the bunny back and drops a
-  carrot to pick up again. No game over.
+  button does something nice (A and B both hop). Critters are friendly: bump
+  one and it giggles, hops and a heart floats up.
+- **Adventure mode (parent):** a critter that sees the bunny (within 40
+  pixels) stops and shows a blinking "!" for 40 frames, then leaps at where
+  the bunny was. A hops over it, B boops it and it tumbles upside down for
+  two seconds. A hit only knocks the bunny back, makes it blink, and drops a
+  carrot to pick up again once the blinking stops. No game over.
+- The mode is picked on the title with Left/Right (a heart and a star, so no
+  reading is needed) and saved with the world.
 
 ## Phases
 1. **Slice (done):** title with seed, endless world in 3 biomes, smooth
    walking with collision, hop, one carrot per screen with a counter, a
    seeded melody and bass per biome, auto-save, new world by holding Select.
-2. **Critters and modes:** mode choice on the title (two big pictures, no
-   reading needed); friendly critters in Cuddle mode; telegraphed critters,
+2. **Critters and modes (done):** mode choice on the title (two big pictures,
+   no reading needed); one or two critters per screen from the seed (chick,
+   crab, hedgehog); friendly critters in Cuddle mode; telegraphed critters,
    boop, knockback and dropped carrots in Adventure mode.
 3. **More biomes:** the other six, with their own art, palettes and scales.
 4. **Map and best score:** a map of nearby screens, a best carrot count, and
