@@ -897,6 +897,7 @@ SPR_PUFF = 236
 BG_HEART = 40            # the title's mode pictures (4 background tiles each)
 BG_STAR = 44
 BLOCK_TILES = 48         # the current biome's 16 block tiles are copied here
+MAP_TILES = 64           # the map screen: a 16x16 square in colour 1, 2 and 3
 
 
 # ---------------------------------------------------------------- encoding
@@ -947,10 +948,30 @@ def tile_table():
                       (SPR_ARROW, ICON_ARROW)):
         pic = [r.ljust(8, '.') for r in pic]
         t[base], t[base + 1] = pic[:8], pic[8:]
+    for colour in (1, 2, 3):
+        for i, tile in enumerate(split16(map_square(colour))):
+            t[MAP_TILES + (colour - 1) * 4 + i] = tile
     for base, pic in ((BG_HEART, big_heart()), (BG_STAR, big_star())):
         for i, tile in enumerate(split16(pic)):
             t[base + i] = tile
     return t
+
+
+# The map screen colours each nearby screen by its biome: biome b uses BG
+# palette 1 + b // 3 and colour 1 + b % 3. Colour 0 is the grid line.
+MAP_LINE = rgb(6, 6, 9)
+MAP_PALS = [
+    [MAP_LINE, rgb(17, 28, 10), rgb(30, 26, 16), rgb(7, 17, 6)],     # meadow, beach, forest
+    [MAP_LINE, rgb(21, 22, 21), rgb(10, 18, 30), rgb(28, 20, 12)],   # mountain, lake, village
+    [MAP_LINE, rgb(16, 9, 23), rgb(31, 20, 8), rgb(15, 15, 19)],     # cave, desert, castle
+]
+
+
+def map_square(colour):
+    c = Canvas(colour)
+    c.rect(15, 0, 15, 15, 0)
+    c.rect(0, 15, 15, 15, 0)
+    return c.rows()
 
 
 def biome_tiles(name):

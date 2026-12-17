@@ -50,4 +50,4 @@ LoadGame:
     ret                         ; carry clear after "xor a"
 
 SaveMagic:
-    db "BQ3!"
+    db "BQ4!"

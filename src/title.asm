@@ -27,6 +27,9 @@ TitleEnter:
     ld hl, MAP0 + 15 * 32 + 6
     ld de, TxtSeed
     call PrintText
+    ld hl, MAP0 + 16 * 32 + 6
+    ld de, TxtBest
+    call PrintText
     ld hl, MAP0 + 11 * 32 + 2
     ld de, TxtCuddle
     call PrintText
@@ -62,6 +65,7 @@ TitleEnter:
     and a
     call z, NewWorld
     call DrawTitleSeed
+    call DrawTitleBest
     call TitleMusic
     xor a
     ld [wHop], a
@@ -78,6 +82,14 @@ DrawTitleSeed:
     ld a, [wSeedLo]
     ld b, a
     ld a, [wSeedHi]
+    jp PrintHex4
+
+; The best carrot count, 4 digits (LCD off, or in VBlank).
+DrawTitleBest:
+    ld hl, MAP0 + 16 * 32 + 11
+    ld a, [wBestLo]
+    ld b, a
+    ld a, [wBestHi]
     jp PrintHex4
 
 ; Title music: the meadow tune of this seed.

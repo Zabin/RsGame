@@ -107,7 +107,12 @@ MainLoop:
     ld a, [wGameState]
     cp STATE_PLAY
     jr z, .play
+    cp STATE_MAP
+    jr z, .map
     call TitleUpdate
+    jr MainLoop
+.map:
+    call MapUpdate
     jr MainLoop
 .play:
     call PlayUpdate
@@ -115,6 +120,10 @@ MainLoop:
 
 ; Screen writes that must happen in VBlank, done first thing in the frame.
 VBlankWork:
+    ld a, [wSCX]
+    ldh [rSCX], a
+    ld a, [wSCY]
+    ldh [rSCY], a
     ld a, [wHudDirty]
     and a
     jr z, .seed
@@ -124,7 +133,7 @@ VBlankWork:
 .seed:
     ld a, [wSeedDirty]
     and a
-    ret z
+    jp z, ScrollJob
     xor a
     ld [wSeedDirty], a
     jp DrawTitleSeed
@@ -213,6 +222,8 @@ INCLUDE "world.asm"
 INCLUDE "title.asm"
 INCLUDE "play.asm"
 INCLUDE "critter.asm"
+INCLUDE "scroll.asm"
+INCLUDE "map.asm"
 INCLUDE "sound.asm"
 INCLUDE "save.asm"
 INCLUDE "gen/data.inc"

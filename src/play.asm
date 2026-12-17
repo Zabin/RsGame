@@ -22,6 +22,14 @@ EnterRegion:
     ld a, b
     call nz, StartMelody
     call LcdOff
+    xor a                       ; the screen at the top-left of the map
+    ld [wOrgRow], a
+    ld [wOrgCol], a
+    ld [wScrollDir], a
+    ld [wSCX], a
+    ld [wSCY], a
+    ldh [rSCX], a
+    ldh [rSCY], a
     call LoadBiomePalettes
     call LoadBiomeTiles
     call DrawRegion
@@ -32,6 +40,12 @@ EnterRegion:
     jp SaveGame
 
 PlayUpdate:
+    ld a, [wScrollDir]
+    and a
+    jp nz, ScrollTick           ; on the way to the next screen
+    ld a, [wJoyPressed]
+    and PAD_SELECT
+    jp nz, MapEnter
     ld a, [wKnock]
     and a
     jr z, .control
@@ -175,13 +189,15 @@ MoveX:
     inc [hl]
     xor a
     ld [wPlayerX], a
-    jr NewScreen
+    ld a, SCROLL_RIGHT
+    jp StartScroll
 .exitleft:
     ld hl, wRegionX
     dec [hl]
     ld a, EDGE_RIGHT
     ld [wPlayerX], a
-    jr NewScreen
+    ld a, SCROLL_LEFT
+    jp StartScroll
 
 ; Up/down. Carry set if the bunny walked off the screen.
 MoveY:
@@ -221,18 +237,15 @@ MoveY:
     inc [hl]
     xor a
     ld [wPlayerY], a
-    jr NewScreen
+    ld a, SCROLL_DOWN
+    jp StartScroll
 .exitup:
     ld hl, wRegionY
     dec [hl]
     ld a, EDGE_DOWN
     ld [wPlayerY], a
-    ; fall through
-
-NewScreen:
-    call EnterRegion
-    scf
-    ret
+    ld a, SCROLL_UP
+    jp StartScroll
 
 ; Pick up the carrot if the bunny is on it.
 CheckCarrot:
@@ -293,6 +306,24 @@ AddCarrot:
     ld [wCarrotsHi], a
     ld a, 1
     ld [wHudDirty], a
+    ; a new best?
+    ld a, [wBestHi]
+    ld b, a
+    ld a, [wCarrotsHi]
+    cp b
+    ret c
+    jr nz, .best
+    ld a, [wBestLo]
+    ld b, a
+    ld a, [wCarrotsLo]
+    cp b
+    ret c
+    ret z
+.best:
+    ld a, [wCarrotsHi]
+    ld [wBestHi], a
+    ld a, [wCarrotsLo]
+    ld [wBestLo], a
     ret
 
 ; Carry set if A and B are less than 10 pixels apart.

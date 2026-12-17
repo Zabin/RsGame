@@ -55,6 +55,7 @@ def generate_data():
             f'DEF BG_HEART EQU {art.BG_HEART}',
             f'DEF BG_STAR EQU {art.BG_STAR}',
             f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
+            f'DEF MAP_TILES EQU {art.MAP_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}', '']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
@@ -64,6 +65,7 @@ def generate_data():
     out += ['PalHudCarrot:'] + dw_lines(art.PAL_HUD_CARROT)
     out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT + art.CRITTER_PALS['MEADOW']
                                       + art.PAL_ICONS + art.PAL_PUFF)
+    out += ['MapPals:'] + dw_lines(sum(art.MAP_PALS, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
     out += ['CritterPals:']
     for name in art.BIOMES:
@@ -107,7 +109,7 @@ def generate_data():
     sfx('SfxPick', [(3, 0, 0x81, 36), (3, 0, 0x81, 43)])
     out += ['']
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
-                     ('TxtSeed', 'SEED'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE')):
+                     ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'gen', 'data.inc'), 'w') as f:

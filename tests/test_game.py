@@ -101,7 +101,16 @@ class Game:
         self['wRegionX'], self['wRegionY'] = (x - 1) & 0xFF, y & 0xFF
         self['wPlayerX'], self['wPlayerY'] = 144, 56
         self.hold('right', 2)
+        self.settle()
         self.tick(2)
+
+    def settle(self, limit=90):
+        """Let a smooth scroll to the next screen finish."""
+        for _ in range(limit):
+            if self['wScrollDir'] == 0:
+                return True
+            self.tick()
+        return self['wScrollDir'] == 0
 
     def stop(self, save=True):
         self.pb.stop(save=save)
@@ -197,25 +206,112 @@ g.set_seed(0x1234)
 g.go_to(10, 10)
 g['wPlayerX'], g['wPlayerY'] = 0, 56
 g.hold('left', 3)
+g.settle()
 g.tick(2)
 check('walking off the left edge goes one screen left',
       (g['wRegionX'], g['wPlayerX']) == (9, 144) or (g['wRegionX'] == 9 and g['wPlayerX'] >= 142),
       (g['wRegionX'], g['wPlayerX']))
 g['wPlayerX'], g['wPlayerY'] = 72, 0
 g.hold('up', 3)
+g.settle()
 g.tick(2)
 check('walking off the top goes one screen up', g['wRegionY'] == 9 and g['wPlayerY'] >= 110,
       (g['wRegionY'], g['wPlayerY']))
 g['wPlayerX'], g['wPlayerY'] = 72, 112
 g.hold('down', 3)
+g.settle()
 g.tick(2)
 check('walking off the bottom goes one screen down', g['wRegionY'] == 10 and g['wPlayerY'] <= 2,
       (g['wRegionY'], g['wPlayerY']))
 g.go_to(0, 0)
 g['wPlayerX'] = 0
 g.hold('left', 3)
+g.settle()
 g.tick(2)
 check('the world goes on past screen 0', g['wRegionX'] == 255)
+
+# ------------------------------------------------------------------ smooth scrolling
+def region_on_map(g):
+    """The screen's blocks are at its origin in the background map."""
+    cells = g.cells()
+    r0, c0 = g['wOrgRow'], g['wOrgCol']
+    bad = []
+    for r in range(8):
+        for c in range(10):
+            row, col = (r0 + 2 * r) % 32, (c0 + 2 * c) % 32
+            want = art.BLOCK_TILES + cells[r * 10 + c] * 4
+            got = [g.m[0x9800 + rr * 32 + cc] for rr, cc in
+                   ((row, col), (row, col + 1), (row + 1, col), (row + 1, col + 1))]
+            attr = g.m[1, 0x9800 + row * 32 + col]
+            if got != [want, want + 1, want + 2, want + 3] or attr != cells[r * 10 + c] + 1:
+                bad.append((r, c))
+    return bad
+
+
+SCROLL_SEED = 0x2468
+MOVES = {'right': (1, 0, 144, 56), 'left': (-1, 0, 0, 56), 'down': (0, 1, 72, 112), 'up': (0, -1, 72, 0)}
+for name, (dx, dy, px, py) in MOVES.items():
+    x, y = next((x, y) for y in range(1, 60) for x in range(1, 60)
+                if worldref.biome_at(SCROLL_SEED, x, y) == worldref.biome_at(SCROLL_SEED, x + dx, y + dy))
+    g.set_seed(SCROLL_SEED)
+    g.go_to(x, y)
+    g['wJobLate'] = 0
+    g.between_frames(lambda: (g.__setitem__('wPlayerX', px), g.__setitem__('wPlayerY', py)))
+    g.pb.button_press(name)
+    lcd_off, seen = 0, set()
+    for _ in range(80):
+        g.tick()
+        g.pb.button_release(name)
+        lcd_off += (g.m[0xFF40] & 0x80) == 0
+        seen.add((g.m[0xFF43], g.m[0xFF42]))
+        if g['wScrollDir'] == 0 and len(seen) > 1:
+            break
+    g.tick(2)
+    check(f'walking {name} into the same biome scrolls smoothly',
+          lcd_off == 0 and len(seen) >= 30 and (g['wRegionX'], g['wRegionY']) == ((x + dx) & 255, (y + dy) & 255),
+          (lcd_off, len(seen), g['wRegionX'], g['wRegionY']))
+    check(f'after scrolling {name}, the new screen is drawn right', not region_on_map(g), region_on_map(g)[:4])
+    check(f'scrolling {name} draws only during VBlank', g['wJobLate'] == 0)
+    check(f'after scrolling {name}, the screen matches the reference',
+          g.cells() == worldref.region(SCROLL_SEED, (x + dx) & 255, (y + dy) & 255)[1])
+g.pb.screen.image.save(os.path.join(TMP, 'after-scroll.png'))
+
+# into another biome: redrawn at once
+x, y = next((x, y) for y in range(1, 60) for x in range(1, 60)
+            if worldref.biome_at(SCROLL_SEED, x, y) != worldref.biome_at(SCROLL_SEED, x + 1, y))
+g.go_to(x, y)
+g.between_frames(lambda: (g.__setitem__('wPlayerX', 144), g.__setitem__('wPlayerY', 56)))
+g.hold('right', 3)
+g.tick(2)
+check('walking into another biome changes screen at once',
+      g['wRegionX'] == x + 1 and g['wScrollDir'] == 0 and (g['wOrgRow'], g['wOrgCol']) == (0, 0)
+      and not region_on_map(g))
+
+# ------------------------------------------------------------------ map
+g.go_to(20, 20)
+g.press('select')
+g.tick(10)                      # the map takes a few frames to draw
+check('Select opens the map', g['wGameState'] == 2)
+bad = []
+for j in range(7):
+    for i in range(9):
+        b = worldref.biome_at(SCROLL_SEED, (20 + i - 4) & 255, (20 + j - 3) & 255)
+        addr = 0x9800 + (1 + 2 * j) * 32 + 1 + 2 * i
+        if g.m[addr] != art.MAP_TILES + (b % 3) * 4 or g.m[1, addr] != 1 + b // 3:
+            bad.append((i, j, b))
+check('the map colours the 9x7 nearby screens by biome', not bad, bad[:3])
+check('the map shows the best count', tile_text(g, 0x9800 + 15 * 32 + 6, 4) == text_tiles('BEST'))
+shown = set()
+for _ in range(40):
+    g.tick()
+    shown.add((g.m[SYMS['ShadowOAM']], g.m[SYMS['ShadowOAM'] + 1]))
+check('the bunny blinks in the middle of the map', {y for y, x in shown} == {0, 56 + 16}
+      and {x for y, x in shown} == {72 + 8}, shown)
+g.pb.screen.image.save(os.path.join(TMP, 'map.png'))
+g.press('a')
+g.tick(2)
+check('any button goes back to the screen', g['wGameState'] == 1 and (g['wRegionX'], g['wRegionY']) == (20, 20)
+      and not region_on_map(g))
 
 # ------------------------------------------------------------------ obstacles
 g.set_seed(0x4321)
@@ -246,8 +342,8 @@ g.set_seed(0x2468)
 g.go_to(5, 5)
 before = g['wCarrotsLo']
 here = g['wCarrotHere']
-g['wPlayerX'], g['wPlayerY'] = g['wCarrotX'], g['wCarrotY']
-g.tick(2)
+g.between_frames(lambda: (g.__setitem__('wPlayerX', g['wCarrotX']), g.__setitem__('wPlayerY', g['wCarrotY'])))
+g.tick(3)
 check('touching the carrot collects it', here == 1 and g['wCarrotHere'] == 0 and
       g['wCarrotsLo'] == before + 1, (here, g['wCarrotHere'], before, g['wCarrotsLo']))
 check('the HUD shows the count', g.m[0x9C00 + 6] == 1 + (g['wCarrotsLo'] & 0x0F))
@@ -256,16 +352,19 @@ g.go_to(5, 5)
 check('a collected carrot stays gone when you come back', g['wCarrotHere'] == 0)
 g['wCarrotsHi'], g['wCarrotsLo'] = 0x00, 0x99
 g.go_to(7, 5)
-g['wPlayerX'], g['wPlayerY'] = g['wCarrotX'], g['wCarrotY']
-g.tick(2)
+g.between_frames(lambda: (g.__setitem__('wPlayerX', g['wCarrotX']), g.__setitem__('wPlayerY', g['wCarrotY'])))
+g.tick(3)
 check('the count carries in decimal (99 -> 100)',
       (g['wCarrotsHi'], g['wCarrotsLo']) == (0x01, 0x00), (g['wCarrotsHi'], g['wCarrotsLo']))
+check('the best count follows a new high', (g['wBestHi'], g['wBestLo']) == (0x01, 0x00),
+      (g['wBestHi'], g['wBestLo']))
 saved = (g.seed(), g['wRegionX'], g['wRegionY'], g['wCarrotsHi'], g['wCarrotsLo'])
 g.stop(save=True)
 
 # ------------------------------------------------------------------ save
 g = Game(keep_save=True)
 check('a saved world is found on boot', g['wHasSave'] == 1)
+check('the title shows the best count', tile_text(g, 0x9800 + 16 * 32 + 6, 9) == text_tiles('BEST 0100'))
 g.press('b')
 g.tick(5)
 now = (g.seed(), g['wRegionX'], g['wRegionY'], g['wCarrotsHi'], g['wCarrotsLo'])
@@ -288,6 +387,7 @@ g.press('start')
 g.tick(3)
 check('the new world starts from nothing',
       (g['wRegionX'], g['wRegionY'], g['wCarrotsHi'], g['wCarrotsLo']) == (0, 0, 0, 0))
+check('a new world keeps the best count', (g['wBestHi'], g['wBestLo']) == (0x01, 0x00))
 
 # ------------------------------------------------------------------ toddler test
 rnd = random.Random(99)
@@ -301,7 +401,8 @@ for i in range(3000):
             g.pb.button_press(btn)
     g.tick()
     pc = g.pb.register_file.PC
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] != 1 or not feet_clear(g):
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2) \
+            or (g['wGameState'] == 1 and g['wScrollDir'] == 0 and not feet_clear(g)):
         ok = False
         break
 check('3000 frames of button mashing: no crash, never stuck in a wall', ok, i)
@@ -563,7 +664,8 @@ for i in range(3000):
     pc = g.pb.register_file.PC
     lo, hi = g['wCarrotsLo'], g['wCarrotsHi']
     bcd = all((v >> 4) < 10 and (v & 15) < 10 for v in (lo, hi))
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] != 1 or not feet_clear(g) or not bcd:
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2) or not bcd \
+            or (g['wGameState'] == 1 and g['wScrollDir'] == 0 and not feet_clear(g)):
         ok = False
         break
 check('Adventure: 3000 frames of button mashing, no crash, count stays sound', ok, i)
@@ -588,7 +690,7 @@ for i in range(1500):
         g.pb.button_press(rnd.choice(buttons[:2] + buttons[4:]))
     g.tick()
     pc = g.pb.register_file.PC
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] != 1:
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2):
         ok = False
         break
 row = tile_text(g, 0x9800 + 32, 20)

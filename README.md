@@ -22,14 +22,16 @@ docs pipeline and its skills are still on `main`.
 
 | Button | What it does |
 |---|---|
-| D-pad | Walk. Walk off any edge to the next screen |
+| D-pad | Walk. Walk off any edge and the world scrolls to the next screen |
 | A | Hop |
 | B | Hop in Cuddle mode, boop in Adventure mode |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
+| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button goes back |
 | Hold Select for 2 seconds on the title | A new world (new seed) |
 
-The game saves by itself on every new screen and every carrot.
+The game saves by itself on every new screen and every carrot. The title
+shows the best carrot count, which a new world keeps.
 Load `BunnyQuest.gbc` in any Game Boy or Game Boy Color emulator, or on a
 flash cart. It also runs in grey on the original Game Boy.
 

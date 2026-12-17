@@ -13,7 +13,9 @@ src/ram.asm       every variable (WRAM $C000+, HRAM $FF8A); the save block
 src/world.asm     Rand, seeded screens (GenRegion), carrot ring, collision
 src/play.asm      walking, hopping, boop, knock-back, screen changes, carrots, sprites
 src/critter.asm   critters: placing from the seed, Cuddle and Adventure behaviour, drawing
-src/render.asm    LCD, palettes, drawing a screen, HUD, text
+src/scroll.asm    drawing blocks at the screen's origin, smooth scrolling to the next screen
+src/map.asm       the Select map (STATE_MAP)
+src/render.asm    LCD, palettes, biome tiles, HUD, text
 src/sound.asm     seeded melody + bass, sound effects
 src/save.asm      battery save / load
 src/title.asm     title screen, mode choice, new world
@@ -32,8 +34,9 @@ tests/test_game.py headless PyBoy checks
 - A screen is 10x8 blocks of 16x16. The outer ring, rows 3-4 and columns
   4-5 are always walkable; obstacles only go in the four 3x2 pockets. That
   keeps every exit open and nothing walled in. Keep that true.
-- Only the seed, position, carrot count and the last 16 emptied screens are
-  saved; screens are rebuilt from the seed on entry (the Ember Deep idea).
+- Only the seed, mode, best count, position, carrot count and the last 16
+  emptied screens are saved (magic "BQ4!": change it when the save block
+  changes); screens are rebuilt from the seed on entry (the Ember Deep idea).
 - Nothing in Cuddle mode can hurt the bunny or end the game. In Adventure a
   critter always shows "!" for WARN_LEN frames before it leaps (the tests
   check every leap), and a hit only drops one carrot. Never add a game over.
@@ -48,9 +51,18 @@ tests/test_game.py headless PyBoy checks
   `LoadBiomeTiles` copies a biome's blocks from `BiomeTiles` (256 bytes each)
   and its critter from `CritterTiles` (128 bytes each) on entering a screen,
   so adding a biome costs ROM, not VRAM. BG palettes:
-  0 text, 1-4 the biome's block kinds, 5 HUD carrot, 6-7 title pictures.
+  0 text, 1-4 the biome's block kinds, 5 HUD carrot, 6-7 title pictures
+  (the map reuses 1-3 from `MapPals`, three biome colours each; map
+  squares are tiles 64-75).
   Sprite palettes: 0 bunny, 1 carrot, 2 the biome's critter, 3 icons, 4 puff.
 - VRAM writes only with the LCD off or at the top of the frame
   (`VBlankWork`); set a dirty flag rather than writing from game logic.
+  VBlank is short: `ScrollJob` only draws parts that `PrepJob` worked out
+  during game logic, at most 4 blocks, and the tests fail if a part ends
+  after VBlank (`wJobLate`).
+- The screen sits in the 32x32 BG map at (`wOrgRow`, `wOrgCol`), not at 0,0.
+  Draw blocks with `DrawBlock`/`DrawRun`, which wrap; `VBlankWork` writes
+  SCX/SCY from `wSCX`/`wSCY`. Same-biome screen changes scroll
+  (`StartScroll`); different-biome ones redraw with the LCD off (`EnterRegion`).
 - The assembler needs explicit `ldh` for $FF00-$FFFF and errors when a
   `jr` is out of range (use `jp`).

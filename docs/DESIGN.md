@@ -43,5 +43,9 @@ finds carrots; the parent can switch on a gentle adventure with critters.
    each with four kinds of block, its own palettes, a critter (goat, frog,
    cat, bat, tortoise, mouse) and a scale and tempo for its tune. Only the
    current biome's tiles sit in video memory; they are copied in on entry.
-4. **Map and best score:** a map of nearby screens, a best carrot count, and
-   smooth screen scrolling instead of the blink.
+4. **Map and best score (done):** Select shows a map of the 9x7 screens
+   around the bunny, coloured by biome; a best carrot count on the title and
+   the map, kept across new worlds; walking into a screen of the same biome
+   scrolls smoothly (4 pixels a frame, drawn a few blocks per VBlank). Into a
+   different biome the screen still changes at once, since its tiles and
+   colours have to be loaded with the LCD off.

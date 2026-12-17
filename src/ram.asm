@@ -28,6 +28,8 @@ wRingCount:     ds 1            ; screens whose carrot is gone (last 16)
 wRingIdx:       ds 1
 wRing:          ds 32           ; (x, y) pairs
 wMode:          ds 1            ; MODE_CUDDLE or MODE_ADVENTURE
+wBestHi:        ds 1            ; the most carrots ever held, 4 BCD digits,
+wBestLo:        ds 1            ; kept when a new world is made
 wSaveEnd:
 
 ; ---- the current screen
@@ -35,6 +37,34 @@ wRngHi:         ds 1
 wRngLo:         ds 1
 wBiome:         ds 1
 wCells:         ds 80           ; 10x8 blocks: 0 ground, 1 decoration, 2-3 obstacle
+; ---- where the screen sits in the 32x32 map, and smooth scrolling
+wOrgRow:        ds 1            ; tile row and column of the screen's top-left
+wOrgCol:        ds 1
+wSCX:           ds 1            ; written to rSCX/rSCY in VBlank
+wSCY:           ds 1
+wScrollDir:     ds 1            ; 0 or SCROLL_RIGHT/LEFT/DOWN/UP
+wScrollS:       ds 1            ; pixels scrolled so far
+wScrollTotal:   ds 1            ; 160 across, 128 up or down
+wNewRow:        ds 1            ; where the next screen goes
+wNewCol:        ds 1
+wJobIdx:        ds 1            ; parts of the next screen drawn so far
+wJobCount:      ds 1
+wJobK:          ds 1
+wJobH:          ds 1
+wJobMin:        ds 1
+wJobDl:         ds 1
+wJobReady:      ds 1            ; the next part is worked out (below)
+wJobD:          ds 1
+wJobE:          ds 1
+wJobB:          ds 1
+wJobC:          ds 1
+wJobLate:       ds 1            ; set if a part ever ran past VBlank (tests)
+wRunDCell:      ds 1
+wRunDR:         ds 1
+wRunDC:         ds 1
+wOldBiome:      ds 1
+wMapRow:        ds 1            ; the map screen's drawing position
+wMapCol:        ds 1
 wCarrotCell:    ds 1
 wCarrotHere:    ds 1
 wCarrotX:       ds 1
@@ -86,6 +116,7 @@ hVBlank:        ds 1            ; set by the VBlank interrupt
 
 DEF STATE_TITLE EQU 0
 DEF STATE_PLAY  EQU 1
+DEF STATE_MAP   EQU 2
 DEF SAVE_SIZE   EQU wSaveEnd - wSaveStart
 DEF MODE_CUDDLE    EQU 0
 DEF MODE_ADVENTURE EQU 1
