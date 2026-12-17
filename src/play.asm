@@ -49,22 +49,24 @@ PlayUpdate:
     ld a, [wJoyPressed]
     and PAD_SELECT
     jp nz, MapEnter
+    ld a, [wMode]
+    and a
+    jr z, .notree
+    ld a, [wJoyPressed]         ; Adventure: Start opens the skill tree
+    and PAD_START
+    jp nz, TreeEnter
+.notree:
     ld a, [wKnock]
     and a
     jr z, .control
     call KnockTick              ; bumped: no walking until it is over
     call HopTick
-    call BoopTick
     jr .after
 .control:
     ld a, [wMode]
     and a
     jr z, .cuddle
-    ; Adventure: A hops, B boops
-    ld a, [wJoyPressed]
-    and PAD_B
-    call nz, StartBoop
-    ld a, [wJoyPressed]
+    ld a, [wJoyPressed]         ; Adventure: A hops, B (held) fires
     and PAD_A
     jr .hopkey
 .cuddle:
@@ -73,13 +75,33 @@ PlayUpdate:
 .hopkey:
     call nz, StartHop
     call HopTick
-    call BoopTick
     xor a
     ld [wMoving], a
     call MoveX
     ret c                       ; went to another screen
     call MoveY
     ret c
+    ; ZOOM: an extra pixel on some frames
+    ld c, SK_ZOOM
+    call Rank
+    ld e, a
+    ld d, 0
+    ld hl, ZoomBits
+    add hl, de
+    ld b, [hl]
+    ld a, [wFrame]
+    and 3
+    inc a
+.zbit:
+    rrc b
+    dec a
+    jr nz, .zbit
+    jr nc, .nozoom
+    call MoveX
+    ret c
+    call MoveY
+    ret c
+.nozoom:
     ld a, [wMoving]
     and a
     jr z, .after
@@ -87,6 +109,9 @@ PlayUpdate:
     inc [hl]
 .after:
     call BlinkTick
+    ld a, [wMode]
+    and a
+    call nz, CombatTick
     call CheckCarrot
     call CheckDrop
     call ThinkCritters
@@ -100,23 +125,6 @@ StartHop:
     ld [wHop], a
     ld hl, SfxHop
     jp SfxPlay
-
-StartBoop:
-    ld a, [wBoop]
-    and a
-    ret nz
-    ld a, BOOP_LEN
-    ld [wBoop], a
-    ld hl, SfxBoop
-    jp SfxPlay
-
-BoopTick:
-    ld a, [wBoop]
-    and a
-    ret z
-    dec a
-    ld [wBoop], a
-    ret
 
 BlinkTick:
     ld a, [wBlink]
@@ -146,8 +154,21 @@ HopTick:
     ld a, [wHop]
     and a
     ret z
-    dec a
-    ld [wHop], a
+    ld c, SK_HOP                ; BIG HOP: the hop ticks more slowly
+    call Rank
+    and a
+    jr z, .tick
+    ld e, a
+    ld d, 0
+    ld hl, HopRate
+    add hl, de
+    ld a, [wHopSub]
+    add a, [hl]
+    ld [wHopSub], a
+    ret nc
+.tick:
+    ld hl, wHop
+    dec [hl]
     ret
 
 ; Left/right. Carry set if the bunny walked off the screen.
@@ -341,7 +362,8 @@ Near:
 
 ; Sprite table layout (bytes into ShadowOAM):
 ;   0 bunny, 8 carrot, 16 dropped carrot, 24 critters (8 each),
-;   40 critter icons (4 each), 48 boop puff, 56 title arrow.
+;   40 critter icons (4 each), 48 balloon pop puff, 56 title arrow / tree
+;   cursor, 64 shots (one object each), 88 balloon or letter, 92 level-up star.
 
 ; Every sprite of the play screen.
 UpdateSprites:
@@ -383,8 +405,11 @@ UpdateSprites:
 .nodrop:
     call HideTwo
 .rest:
-    call DrawPuff
-    jp DrawCritters
+    call DrawCritters
+    ld a, [wMode]
+    and a
+    jp z, HideCombat
+    jp DrawCombat
 
 ; A carrot at pixel (B, C) into the two objects at HL. It bobs gently.
 DrawCarrotAt:
@@ -402,30 +427,6 @@ DrawCarrotAt:
     ld b, a
     ld d, SPR_CARROT
     ld e, $11                   ; palette 1 (colour) / OBP1 (grey)
-    jp TwoObjects
-
-; The boop puff in front of the bunny.
-DrawPuff:
-    ld hl, ShadowOAM + 48
-    ld a, [wBoop]
-    and a
-    jr z, HideTwo
-    ld a, [wPlayerY]
-    add a, 16
-    ld c, a
-    ld a, [wFacing]
-    and a
-    ld e, $14                   ; palette 4
-    ld a, [wPlayerX]
-    jr nz, .left
-    add a, 8 + 12
-    jr .x
-.left:
-    ld e, $34                   ; mirrored
-    sub 4                       ; 8 - 12
-.x:
-    ld b, a
-    ld d, SPR_PUFF
     jp TwoObjects
 
 HideCarrot:
@@ -468,10 +469,18 @@ DrawBunny:
 .frame:
     ld hl, ShadowOAM
     ld e, 0
+    ld a, [wBubbles]            ; in a bubble: the bubble colours
+    and a
+    jr z, .face
+    ld a, [wMode]
+    and a
+    jr z, .face
+    ld e, 5
+.face:
     ld a, [wFacing]
     and a
     jr z, TwoObjects
-    ld e, $20                   ; mirrored
+    set 5, e                    ; mirrored
     ; fall through
 
 ; Two 8x16 objects at HL: screen (B, C) in OAM units, tiles D..D+3, flags E.

@@ -149,6 +149,7 @@ MapSprites:
     inc hl
     dec b
     jr nz, .hide
+    call HideCombat
     ld b, 8 + (MAP_COLS / 2) * 16   ; the middle cell's pixel position
     ld c, 8 + (MAP_ROWS / 2) * 16
     call DrawBunny

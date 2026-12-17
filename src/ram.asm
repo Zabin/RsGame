@@ -30,6 +30,15 @@ wRing:          ds 32           ; (x, y) pairs
 wMode:          ds 1            ; MODE_CUDDLE or MODE_ADVENTURE
 wBestHi:        ds 1            ; the most carrots ever held, 4 BCD digits,
 wBestLo:        ds 1            ; kept when a new world is made
+; a "BQ4!" save ends here; the rest starts at 0
+wOldSaveEnd:
+; Adventure growth (kept with the world, reset by a new world)
+wLevel:         ds 1            ; 1-MAX_LEVEL
+wXP:            ds 1            ; stars toward the next level
+wPoints:        ds 1            ; skill points not spent yet
+wRanks:         ds 9            ; the skill tree, branch * 3 + tier, 0-3 each
+wWeapon:        ds 1            ; 0 seed, 1 spread, 2 rapid, 3 homing
+wWeapLv:        ds 4            ; each weapon's level (0-3)
 wSaveEnd:
 
 ; ---- the current screen
@@ -90,7 +99,6 @@ wBlink:         ds 1            ; adventure: frames of blinking after a bump
 wKnock:         ds 1            ; frames left of being knocked back
 wKnockSX:       ds 1            ; knock-back step per frame (signed)
 wKnockSY:       ds 1
-wBoop:          ds 1            ; adventure: frames left of a boop puff
 wDropHere:      ds 1            ; adventure: a dropped carrot to pick up again
 wDropX:         ds 1
 wDropY:         ds 1
@@ -98,7 +106,7 @@ wDropY:         ds 1
 ; ---- critters: MAX_CRITTERS records of CRIT_SIZE bytes (see critter.asm)
 wCritCount:     ds 1
 wCritCell:      ds 2            ; the blocks they started on
-wCritters:      ds 16
+wCritters:      ds 20
 ; the one being worked on is copied here and back
 wCX:            ds 1            ; top-left, like the bunny
 wCY:            ds 1
@@ -108,7 +116,30 @@ wCDir:          ds 1            ; wandering: 0 right, 1 left, 2 down, 3 up, 4 st
 wCSX:           ds 1            ; leaping: step per frame (signed)
 wCSY:           ds 1
 wCFace:         ds 1            ; 0 right, 1 left
+wCHP:           ds 1            ; adventure: 0 = calm (a friend for the rest of the visit)
+wCFlash:        ds 1            ; frames of flashing after a shot hits it
 wCIdx:          ds 1
+
+; ---- adventure: shots, the weapon balloon, skills
+wAim:           ds 1            ; 0 right, then clockwise in eighths (2 down, 4 left, 6 up)
+wFireCD:        ds 1            ; frames until the next shot
+wShots:         ds 36           ; MAX_SHOTS x SHOT_SIZE: x, y (centre), vx, vy, life, flags
+wTier:          ds 1            ; how tough this screen's critters are
+wBubbles:       ds 1            ; hits the bubble can still take
+wMendTimer:     ds 1            ; counts down in fours of frames to the next bubble
+wHopSub:        ds 1
+wLvlFlash:      ds 1            ; frames of the level-up star over the bunny
+wBalState:      ds 1            ; BAL_NONE / FLY / POP / CAPSULE
+wBalType:       ds 1            ; weapon 1-3
+wBalX:          ds 1
+wBalY:          ds 1
+wBalTimer:      ds 1
+wTreeCur:       ds 1            ; the skill tree's cursor, 0-8
+wTreeDirty:     ds 1            ; redraw the description in the next VBlank
+wFriendDone:    ds 1            ; this screen is already in the friends list
+wFriendCount:   ds 1            ; screens where every critter was calmed (last 8):
+wFriendIdx:     ds 1            ; their critters stay friends when you come back
+wFriends:       ds 16           ; (x, y) pairs
 
 ; ---- sound
 wMelody:        ds 32           ; semitone per step, or $FF for a rest
@@ -129,5 +160,7 @@ DEF STATE_TITLE EQU 0
 DEF STATE_PLAY  EQU 1
 DEF STATE_MAP   EQU 2
 DEF SAVE_SIZE   EQU wSaveEnd - wSaveStart
+DEF OLD_SAVE_SIZE EQU wOldSaveEnd - wSaveStart
+DEF STATE_TREE  EQU 3
 DEF MODE_CUDDLE    EQU 0
 DEF MODE_ADVENTURE EQU 1

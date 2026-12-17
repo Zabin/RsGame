@@ -109,7 +109,12 @@ MainLoop:
     jr z, .play
     cp STATE_MAP
     jr z, .map
+    cp STATE_TREE
+    jr z, .tree
     call TitleUpdate
+    jr MainLoop
+.tree:
+    call TreeUpdate
     jr MainLoop
 .map:
     call MapUpdate
@@ -124,12 +129,22 @@ VBlankWork:
     ldh [rSCX], a
     ld a, [wSCY]
     ldh [rSCY], a
+    ld a, [wScrollDir]          ; the HUD waits while the screen scrolls
+    and a
+    jr nz, .seed
     ld a, [wHudDirty]
     and a
-    jr z, .seed
+    jr z, .tree
     xor a
     ld [wHudDirty], a
     call DrawHudDigits
+.tree:
+    ld a, [wTreeDirty]
+    and a
+    jr z, .seed
+    xor a
+    ld [wTreeDirty], a
+    call TreeText
 .seed:
     ld a, [wSeedDirty]
     and a
@@ -224,6 +239,8 @@ INCLUDE "play.asm"
 INCLUDE "critter.asm"
 INCLUDE "scroll.asm"
 INCLUDE "map.asm"
+INCLUDE "combat.asm"
+INCLUDE "tree.asm"
 INCLUDE "sound.asm"
 INCLUDE "save.asm"
 INCLUDE "gen/data.inc"

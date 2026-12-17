@@ -17,37 +17,59 @@ SaveGame:
     ld [SRAM_ENABLE], a
     ret
 
-; Carry set (and the save block filled) if there is a saved world.
+; Carry set (and the save block filled) if there is a saved world. A save
+; from before the skill tree ("BQ4!") keeps its world and starts at level 1.
 LoadGame:
     ld a, $0A
     ld [SRAM_ENABLE], a
-    ld hl, SRAM_START
     ld de, SaveMagic
-    ld b, 4
-.magic:
-    ld a, [de]
-    cp [hl]
-    jr nz, .none
-    inc de
-    inc hl
-    dec b
-    jr nz, .magic
-    ld de, wSaveStart
+    call .magic
     ld b, SAVE_SIZE
+    jr z, .copy
+    ld de, OldMagic
+    call .magic
+    jr nz, .none
+    call ResetGrowth
+    ld b, OLD_SAVE_SIZE
 .copy:
+    ld hl, SRAM_START + 4
+    ld de, wSaveStart
+.byte:
     ld a, [hl+]
     ld [de], a
     inc de
     dec b
-    jr nz, .copy
+    jr nz, .byte
     xor a
     ld [SRAM_ENABLE], a
+    ld a, [wLevel]              ; never level 0
+    and a
+    jr nz, .fill
+    inc a
+    ld [wLevel], a
+.fill:
+    ld a, [wRanks + SK_BUBBLE]  ; the bubbles start full
+    ld [wBubbles], a
     scf
     ret
 .none:
     xor a
     ld [SRAM_ENABLE], a
     ret                         ; carry clear after "xor a"
+.magic:                         ; Z set if the 4 bytes at DE are at the start of save RAM
+    ld hl, SRAM_START
+    ld b, 4
+.m:
+    ld a, [de]
+    cp [hl]
+    ret nz
+    inc de
+    inc hl
+    dec b
+    jr nz, .m
+    ret
 
 SaveMagic:
+    db "BQ5!"
+OldMagic:
     db "BQ4!"

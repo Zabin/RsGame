@@ -31,6 +31,14 @@ PAL_CARROT = [0, rgb(31, 17, 3), rgb(8, 24, 6), rgb(12, 5, 2)]
 # 2 the critter of the biome (see CRITTER_PALS), 3 the little icons, 4 the boop puff.
 PAL_ICONS = [0, rgb(31, 6, 8), rgb(31, 27, 4), rgb(8, 3, 4)]
 PAL_PUFF = [0, rgb(31, 31, 31), rgb(20, 26, 31), rgb(8, 12, 22)]
+PAL_BUNNY_BUBBLE = [0, rgb(26, 30, 31), rgb(31, 17, 21), rgb(6, 12, 26)]   # in a bubble: a blue outline
+# the skill tree: locked (grey), power (pink), guard (blue), speed (green); ink is colour 3
+PAL_TREE = [
+    [rgb(31, 31, 29), rgb(26, 26, 26), rgb(22, 22, 22), rgb(17, 17, 18)],
+    [rgb(31, 31, 29), rgb(31, 24, 25), rgb(31, 14, 18), rgb(24, 4, 10)],
+    [rgb(31, 31, 29), rgb(24, 28, 31), rgb(12, 18, 31), rgb(4, 8, 24)],
+    [rgb(31, 31, 29), rgb(24, 30, 22), rgb(12, 24, 10), rgb(3, 14, 4)],
+]
 
 # Background palettes 6 and 7: the two mode pictures on the title screen.
 PAL_TITLE_HEART = [rgb(31, 31, 29), rgb(31, 6, 8), rgb(31, 20, 22), rgb(8, 3, 4)]
@@ -149,13 +157,19 @@ FONT = {
     'Y': '10001 10001 01010 00100 00100 00100 00100',
     'Z': '11111 00001 00010 00100 01000 10000 11111',
     '.': '00000 00000 00000 00000 00000 01100 01100',
+    '+': '00000 00100 00100 11111 00100 00100 00000',
 }
 CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.'
+EXTRA_CHARS = {'+': 89}          # characters outside the main font block
 
 
 def char_tile(ch):
     """Tile number for a character (space is the blank tile)."""
-    return 0 if ch == ' ' else 1 + CHARS.index(ch)
+    if ch == ' ':
+        return 0
+    if ch in EXTRA_CHARS:
+        return EXTRA_CHARS[ch]
+    return 1 + CHARS.index(ch)
 
 
 def font_tile(ch):
@@ -899,6 +913,61 @@ BG_STAR = 44
 BLOCK_TILES = 48         # the current biome's 16 block tiles are copied here
 FRINGE_TILES = 64        # the next biome's ground at a border: 64-67 left/right, 68-71 up/down
 MAP_TILES = 72           # the map screen: a 16x16 square in colour 1, 2 and 3
+HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
+HUD_BUBBLE = 86
+PIP_FULL = 87            # the skill tree's rank pips
+PIP_EMPTY = 88
+SPR_SHOT = 240           # a soap-bubble shot
+SPR_BALLOON = 242        # + (weapon - 1) * 2: a balloon with the weapon's letter
+SPR_CAPSULE = 248        # + (weapon - 1) * 2: the letter in a little gift box
+
+HUD_STAR_PIC = [
+    '...33...', '...33...', '..3113..', '33311333', '31111113', '.311113.', '..3113..', '.311113.',
+    '.31331..', '.3...3..', '........', '........', '........', '........', '........', '........',
+]
+HUD_BUBBLE_PIC = ['........', '..3333..', '.300113.', '.301113.', '.311113.', '.311113.', '..3333..', '........']
+PIP_FULL_PIC = ['........', '..3333..', '.322333.', '.323333.', '.333333.', '.333333.', '..3333..', '........']
+PIP_EMPTY_PIC = ['........', '..1111..', '.1....1.', '.1....1.', '.1....1.', '.1....1.', '..1111..', '........']
+SHOT_PIC = ['........', '..3333..', '.311223.', '.312223.', '.322223.', '.322223.', '..3333..', '........'] + ['........'] * 8
+
+
+def letter_pixels(ch, ox, oy):
+    rows = FONT[ch].split()
+    return {(ox + x, oy + y) for y, r in enumerate(rows) for x, v in enumerate(r) if v == '1'}
+
+
+def balloon(ch):
+    """8x16: a round red balloon with a yellow letter, and its string."""
+    g = [['.'] * 8 for _ in range(16)]
+    inside = {(x, y) for y in range(12) for x in range(8)
+              if ((x - 3.5) / 3.9) ** 2 + ((y - 5.2) / 5.6) ** 2 <= 1}
+    for x, y in inside:
+        g[y][x] = '1'
+    for x, y in inside:
+        if any((x + dx, y + dy) not in inside for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            g[y][x] = '3'
+    for x, y in letter_pixels(ch, 2, 2):
+        if 0 <= x < 7:
+            g[y][x] = '2'
+    g[1][2] = '2'                    # a shine
+    for y, x in ((11, 3), (12, 4), (13, 3), (14, 4), (15, 3)):
+        g[y][x] = '3'
+    return [''.join(r) for r in g]
+
+
+def gift(ch):
+    """8x16: the weapon's letter in a little yellow box with a red bow."""
+    g = [['.'] * 8 for _ in range(16)]
+    for y in range(5, 16):
+        for x in range(8):
+            edge = y in (5, 15) or x in (0, 7)
+            g[y][x] = '3' if edge else '2'
+    for x, y in letter_pixels(ch, 1, 7):
+        if 0 < x < 7 and y < 15:
+            g[y][x] = '1'
+    for y, row in ((2, '.33..33.'), (3, '3113113.'), (4, '.33113..')):
+        g[y] = list(row)
+    return [''.join(r) for r in g]
 
 
 # ---------------------------------------------------------------- encoding
@@ -949,6 +1018,16 @@ def tile_table():
                       (SPR_ARROW, ICON_ARROW)):
         pic = [r.ljust(8, '.') for r in pic]
         t[base], t[base + 1] = pic[:8], pic[8:]
+    star = [r.ljust(8, '.') for r in HUD_STAR_PIC]
+    t[HUD_STAR], t[HUD_STAR + 1] = star[:8], star[8:]
+    t[HUD_BUBBLE], t[PIP_FULL], t[PIP_EMPTY] = HUD_BUBBLE_PIC, PIP_FULL_PIC, PIP_EMPTY_PIC
+    t[EXTRA_CHARS['+']] = font_tile('+')
+    t[SPR_SHOT], t[SPR_SHOT + 1] = SHOT_PIC[:8], SHOT_PIC[8:]
+    for i, ch in enumerate('SRH'):
+        pic = balloon(ch)
+        t[SPR_BALLOON + i * 2], t[SPR_BALLOON + i * 2 + 1] = pic[:8], pic[8:]
+        pic = gift(ch)
+        t[SPR_CAPSULE + i * 2], t[SPR_CAPSULE + i * 2 + 1] = pic[:8], pic[8:]
     for colour in (1, 2, 3):
         for i, tile in enumerate(split16(map_square(colour))):
             t[MAP_TILES + (colour - 1) * 4 + i] = tile

@@ -7,11 +7,13 @@
 ; Cuddle mode: they wander about, and a bump makes them giggle and hop with a
 ; heart. Nothing can hurt the bunny.
 ; Adventure mode: when the bunny comes close a critter stops and shows "!",
-; then leaps at where the bunny was. A hop (A) jumps over it, a boop (B) sends
-; it tumbling. A hit only knocks the bunny back and drops a carrot that can be
-; picked up again once the bunny stops blinking. There is no game over.
+; then leaps at where the bunny was. A hop (A) jumps over it, and shots (B,
+; combat.asm) calm it down: at 0 hit points it giggles and is a friend for the
+; rest of the visit. A hit only knocks the bunny back and drops a carrot that
+; can be picked up again once the bunny stops blinking (a BUBBLE skill takes
+; the hit instead). There is no game over.
 
-DEF CRIT_SIZE   EQU 8           ; X, Y, state, timer, dir, step X, step Y, face
+DEF CRIT_SIZE   EQU 10          ; X, Y, state, timer, dir, step X, step Y, face, HP, flash
 
 DEF CR_NONE     EQU 0
 DEF CR_WANDER   EQU 1
@@ -19,20 +21,17 @@ DEF CR_HAPPY    EQU 2           ; cuddle: giggling after a bump
 DEF CR_WARN     EQU 3           ; adventure: stopped, showing "!"
 DEF CR_LEAP     EQU 4           ; adventure: leaping at the bunny
 DEF CR_REST     EQU 5           ; a pause before wandering again
-DEF CR_DIZZY    EQU 6           ; adventure: booped, upside down
+DEF CR_DIZZY    EQU 6           ; adventure: hurt by THORNS, upside down
 
 DEF HAPPY_LEN   EQU 48
 DEF HAPPY_REST  EQU 30
 DEF WARN_LEN    EQU 40
 DEF LEAP_LEN    EQU 16
-DEF REST_LEN    EQU 90
 DEF DIZZY_LEN   EQU 120
 DEF START_REST  EQU 60          ; adventure: a pause when the bunny walks in
 DEF SPOT_RANGE  EQU 40          ; how close the bunny can come before a warning
 DEF HUG_RANGE   EQU 12
 DEF HIT_RANGE   EQU 10
-DEF BOOP_RANGE  EQU 14
-DEF BOOP_LEN    EQU 12
 DEF BLINK_LEN   EQU 60
 DEF KNOCK_LEN   EQU 8
 
@@ -146,30 +145,64 @@ CritterCellOk:
     and a
     ret
 
-; Wake the critters up as the bunny walks in, and clear any bump or boop.
+; Wake the critters up as the bunny walks in, and clear any bump.
 StartCritters:
+    call StartCombat
     xor a
     ld [wKnock], a
-    ld [wBoop], a
     ld [wDropHere], a
     ld [wBlink], a
+    ld a, [wTier]
+    ld e, a
+    ld d, 0
+    ld hl, CritterHP
+    add hl, de
+    ld b, [hl]                  ; B = hit points in Adventure
+    ld a, [wMode]
+    and a
+    jr z, .hp
+    push bc                     ; calmed here not long ago: still friends
+    ld hl, wFriendCount
+    call FindPair
+    pop bc
+    jr nc, .hp
+    ld b, 0
+    ld a, 1
+    ld [wFriendDone], a
+.hp:
     ld hl, wCritters + 2        ; state of the first one
     ld a, [wCritCount]
-    ld b, a
+    ld c, a
 .loop:
     ld a, [wMode]
     and a
-    ld a, CR_WANDER
-    ld c, 0
-    jr z, .set
+    jr z, .calm
+    ld a, b
+    and a
+    jr z, .calm
     ld a, CR_REST
-    ld c, START_REST
+    ld d, START_REST
+    ld e, b
+    jr .set
+.calm:                          ; Cuddle, or friends: no hit points
+    ld a, CR_WANDER
+    ld d, 0
+    ld e, 0
 .set:
-    ld [hl+], a
-    ld [hl], c
-    ld de, CRIT_SIZE - 1
+    ld [hl+], a                 ; state
+    ld a, d
+    ld [hl+], a                 ; timer
+    push de
+    ld de, 4
     add hl, de
-    dec b
+    pop de
+    ld a, e
+    ld [hl+], a                 ; HP
+    xor a
+    ld [hl+], a                 ; flash
+    inc hl                      ; on to the next one's state
+    inc hl
+    dec c
     jr nz, .loop
     ret
 
@@ -179,9 +212,11 @@ StartCritters:
 CritterPtr:
     push de
     ld a, [wCIdx]
+    ld e, a
     add a, a
     add a, a
-    add a, a
+    add a, e
+    add a, a                    ; x10
     ld e, a
     ld d, 0
     ld hl, wCritters
@@ -326,7 +361,12 @@ ThinkCritters:
     cp b
     ret nc
     call CritterLoad
-    call CheckBooped
+    ld hl, wCFlash
+    ld a, [hl]
+    and a
+    jr z, .think
+    dec [hl]
+.think:
     call CritterThink
     call CritterStore
     ld hl, wCIdx
@@ -352,7 +392,11 @@ CritterThink:
 CrWander:
     ld a, [wMode]
     and a
+    jr z, .cuddle
+    ld a, [wCHP]                ; calmed in Adventure: a friend now
+    and a
     jr nz, .adventure
+.cuddle:
     ld e, HUG_RANGE             ; cuddle: a bump makes it happy
     call BunnyWithin
     jr nc, .walk
@@ -461,7 +505,12 @@ CrLeap:
 ToRest:
     ld a, CR_REST
     ld [wCState], a
-    ld a, REST_LEN
+    ld a, [wTier]
+    ld e, a
+    ld d, 0
+    ld hl, RestByTier
+    add hl, de
+    ld a, [hl]
     ld [wCTimer], a
     ret
 
@@ -485,6 +534,39 @@ TryHit:
     ld e, HIT_RANGE
     call BunnyWithin
     ret nc
+    ; THORNS: it hurts the critter that leapt (more with BIG SEED)
+    ld c, SK_THORNS
+    call Rank
+    and a
+    jr z, .bubble
+    ld b, a
+    ld c, SK_BIG
+    call Rank
+    add a, b
+    ld b, a
+    ld hl, wCX
+    call HurtCritter
+    ld a, [wCHP]
+    and a
+    jr z, .bubble               ; calmed: it is happy now
+    ld a, CR_DIZZY
+    ld [wCState], a
+    ld a, DIZZY_LEN
+    ld [wCTimer], a
+.bubble:
+    ld a, [wBubbles]            ; BUBBLE: the bubble takes the hit
+    and a
+    jr z, .bump
+    dec a
+    ld [wBubbles], a
+    ld a, BUBBLE_BLINK
+    ld [wBlink], a
+    ld a, 1
+    ld [wHudDirty], a
+    ld hl, SfxPop
+    call SfxPlay
+    jr .after
+.bump:
     ld a, [wCSX]                ; knocked back the way the critter went
     ld [wKnockSX], a
     ld b, a
@@ -507,6 +589,10 @@ TryHit:
     ld hl, SfxOuch
     call SfxPlay
     call DropCarrot
+.after:
+    ld a, [wCState]
+    cp CR_LEAP
+    ret nz                      ; THORNS made it dizzy or happy
     jp ToRest
 
 ; Drop a carrot where the bunny is (one at a time, and only if it has some).
@@ -534,58 +620,6 @@ DropCarrot:
     ld [wDropX], a
     ld a, [wPlayerY]
     ld [wDropY], a
-    ret
-
-; A boop puff in front of the bunny sends a critter tumbling.
-CheckBooped:
-    ld a, [wBoop]
-    and a
-    ret z
-    ld a, [wCState]
-    cp CR_DIZZY
-    ret z
-    cp CR_HAPPY
-    ret z
-    ld a, [wFacing]
-    and a
-    ld a, [wPlayerX]
-    jr nz, .left
-    add a, 12
-    jr .x
-.left:
-    sub 12
-    jr nc, .x
-    xor a
-.x:
-    ld b, a
-    ld a, [wCX]
-    call AbsDiff
-    cp BOOP_RANGE
-    ret nc
-    ld a, [wPlayerY]
-    ld b, a
-    ld a, [wCY]
-    call AbsDiff
-    cp BOOP_RANGE
-    ret nc
-    ld a, CR_DIZZY
-    ld [wCState], a
-    ld a, DIZZY_LEN
-    ld [wCTimer], a
-    ld b, 4                     ; tumble away from the bunny
-.push:
-    push bc
-    ld a, [wFacing]
-    and a
-    ld d, 2
-    jr z, .way
-    ld d, $FE
-.way:
-    ld e, 0
-    call CritterStep
-    pop bc
-    dec b
-    jr nz, .push
     ret
 
 ; ---------------------------------------------------------------- drawing
@@ -622,6 +656,9 @@ DrawCritter:
     add a, 24
     ld l, a
     ld h, HIGH(ShadowOAM)
+    ld a, [wCFlash]             ; hit by a shot: flicker
+    and 2
+    ret nz
     ld d, 0                     ; how high it is off the ground
     ld a, [wCState]
     cp CR_LEAP

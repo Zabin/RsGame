@@ -56,3 +56,8 @@ DEF PAD_RIGHT  EQU %00010000
 DEF PAD_LEFT   EQU %00100000
 DEF PAD_UP     EQU %01000000
 DEF PAD_DOWN   EQU %10000000
+
+DEF rNR41 EQU $FF20             ; noise channel: length
+DEF rNR42 EQU $FF21             ;   envelope
+DEF rNR43 EQU $FF22             ;   frequency
+DEF rNR44 EQU $FF23             ;   trigger

@@ -11,9 +11,14 @@ There are two ways to play, picked on the title screen:
 
 - **Cuddle (the heart):** for a toddler. Critters wander about and giggle
   with a heart when the bunny bumps them. Nothing can hurt the bunny.
-- **Adventure (the star):** for a parent. A critter that sees the bunny stops,
-  shows "!", then leaps. Hop over it or boop it so it tumbles. A hit only
-  knocks the bunny back and drops a carrot to pick up again. No game over.
+- **Adventure (the star):** for a parent. A little top-down shooter: blow
+  soap bubbles at critters until they calm down and become friends. A
+  critter that sees the bunny stops, shows "!", then leaps; hop over it or
+  step aside. A hit only knocks the bunny back and drops a carrot to pick up
+  again. No game over. Calming critters earns stars and levels, levels earn
+  points for a skill tree, and balloons drop gift boxes that change and level
+  up the bubble wand. Critters get tougher, and pay more stars, the further
+  the bunny goes from home.
 
 This branch (`fresh-start`) is a rebuild from scratch. The old version, its
 docs pipeline and its skills are still on `main`.
@@ -24,7 +29,8 @@ docs pipeline and its skills are still on `main`.
 |---|---|
 | D-pad | Walk. Walk off any edge and the world scrolls to the next screen. A strip of different ground along an edge means another biome lies that way |
 | A | Hop |
-| B | Hop in Cuddle mode, boop in Adventure mode |
+| B | Hop in Cuddle mode. In Adventure, hold to blow bubbles the way the d-pad last pointed |
+| Start while playing (Adventure) | The skill tree: the d-pad picks a skill, A learns it, B goes back |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
 | Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button goes back |
@@ -43,6 +49,16 @@ Only Python 3 is needed to build. The tests need PyBoy.
 python3 tools/build.py          # BunnyQuest.gbc and BunnyQuest.sym.json
 pip install pyboy
 python3 tests/test_game.py      # plays the ROM headlessly and checks it
+```
+
+In Adventure the top line shows the carrots, the level star and level, the
+weapon (a letter and its level) and the shield bubbles.
+
+## Playtesting
+
+```
+python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM
+python3 tools/montecarlo.py                       # a quick model of many sessions
 ```
 
 ## How it is made

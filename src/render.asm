@@ -38,9 +38,9 @@ InitPalettes:
     ld b, 16
     call .copybg
     ld a, $80                   ; sprite palettes 0-4: bunny, carrot, critter,
-    ldh [rOCPS], a              ; icons, boop puff
+    ldh [rOCPS], a              ; icons, puff and shots, bunny in a bubble
     ld hl, PalSprites
-    ld b, 40
+    ld b, 48
 .obj:
     ld a, [hl+]
     ldh [rOCPD], a
@@ -140,14 +140,81 @@ DrawHud:
     ld [MAP1 + 1], a
     ld a, 39
     ld [MAP1 + 33], a
+    ld a, [wMode]
+    and a
+    jr z, DrawHudDigits
+    ld a, [wIsCGB]              ; Adventure: the level star, in the carrot's colours
+    cp $11
+    jr nz, .grey
+    ld a, 1
+    ldh [rVBK], a
+    ld a, 5
+    ld [MAP1 + 8], a
+    ld [MAP1 + 40], a
+    xor a
+    ldh [rVBK], a
+.grey:
+    ld a, HUD_STAR
+    ld [MAP1 + 8], a
+    inc a
+    ld [MAP1 + 40], a
     ; fall through
 
-; Four digits of the carrot count (safe in VBlank).
+; The carrot count, and in Adventure the level, the weapon and its level, and
+; the bubbles (safe in VBlank).
 DrawHudDigits:
     ld hl, MAP1 + 3
     ld a, [wCarrotsHi]
     call .two
     ld a, [wCarrotsLo]
+    call .two
+    ld a, [wMode]
+    and a
+    ret z
+    ld a, [wLevel]              ; two decimal digits (at most 20)
+    ld b, 0
+.tens:
+    cp 10
+    jr c, .lv
+    sub 10
+    inc b
+    jr .tens
+.lv:
+    swap b
+    or b
+    ld hl, MAP1 + 9
+    call .two
+    ld a, [wWeapon]             ; the weapon's letter and level
+    ld e, a
+    ld d, 0
+    ld hl, WeaponTiles
+    add hl, de
+    ld a, [hl]
+    ld [MAP1 + 12], a
+    ld hl, wWeapLv
+    add hl, de
+    ld a, e
+    and a
+    jr z, .seed
+    ld a, [hl]
+    inc a
+.seed:
+    ld [MAP1 + 13], a
+    ld hl, MAP1 + 15            ; one bubble each
+    ld a, [wBubbles]
+    ld b, a
+    ld c, 3
+.bubble:
+    xor a
+    dec b
+    bit 7, b
+    jr nz, .empty
+    ld a, HUD_BUBBLE
+.empty:
+    ld [hl+], a
+    dec c
+    jr nz, .bubble
+    ret
 .two:
     ld b, a
     swap a

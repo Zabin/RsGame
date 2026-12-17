@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 import art  # noqa: E402
 import worldref  # noqa: E402
+import balance  # noqa: E402
 from pyboy import PyBoy  # noqa: E402
 
 ROM = os.path.join(ROOT, 'BunnyQuest.gbc')
@@ -28,7 +29,7 @@ results = []
 
 
 def check(name, ok, detail=''):
-    results.append(ok)
+    results.append(bool(ok))
     print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else f'  [{detail}]'))
 
 
@@ -472,9 +473,40 @@ check('the new seed is shown', tile_text(g, 0x9800 + 15 * 32 + 11, 4) ==
       text_tiles(f'{g.seed():04X}'))
 g.press('start')
 g.tick(3)
+# the seed comes from the clock, so the first carrot can sit right under the
+# bunny and be picked up at once: allow that one carrot, and only that way
+took = 1 if g['wCarrotHere'] == 0 else 0
 check('the new world starts from nothing',
-      (g['wRegionX'], g['wRegionY'], g['wCarrotsHi'], g['wCarrotsLo']) == (0, 0, 0, 0))
+      (g['wRegionX'], g['wRegionY'], g['wCarrotsHi'], g['wCarrotsLo']) == (0, 0, 0, took),
+      (g['wRegionX'], g['wRegionY'], g['wCarrotsHi'], g['wCarrotsLo'], g['wCarrotHere']))
+check('a new world starts at level 1 with nothing learned',
+      g['wLevel'] == 1 and g['wXP'] == 0 and g['wPoints'] == 0 and g['wWeapon'] == 0 and
+      not any(g.m[SYMS['wRanks'] + i] for i in range(9)))
 check('a new world keeps the best count', (g['wBestHi'], g['wBestLo']) == (0x01, 0x00))
+
+# ------------------------------------------------------------------ an older save
+# A save from before the skill tree ("BQ4!") keeps its world and starts the
+# growth from level 1, even if old junk sits where the new fields now live.
+g.stop(save=True)
+ram = bytearray(open(g.path + '.ram', 'rb').read())
+old_size = SYMS['wOldSaveEnd'] - SYMS['wSaveStart']
+new_size = SYMS['wSaveEnd'] - SYMS['wSaveStart']
+ram[0:4] = b'BQ4!'
+ram[4 + 1] = 0x34                      # a seed byte we can spot
+ram[4 + old_size:4 + new_size] = bytes([0x55]) * (new_size - old_size)
+open(g.path + '.ram', 'wb').write(bytes(ram))
+g = Game(keep_save=True)
+check('an older save is still found', g['wHasSave'] == 1 and g['wSeedLo'] == 0x34, (g['wHasSave'], g['wSeedLo']))
+check('an older save starts at level 1 with nothing learned',
+      g['wLevel'] == 1 and g['wPoints'] == 0 and g['wWeapon'] == 0 and
+      not any(g.m[SYMS['wRanks'] + i] for i in range(9)), (g['wLevel'], g['wPoints']))
+g.press('b')
+g.tick(5)
+g.stop(save=True)
+check('saving again writes the new format', open(g.path + '.ram', 'rb').read()[:4] == b'BQ5!')
+g = Game(keep_save=True)
+g.press('start')
+g.tick(3)
 
 # ------------------------------------------------------------------ toddler test
 rnd = random.Random(99)
@@ -488,7 +520,7 @@ for i in range(3000):
             g.pb.button_press(btn)
     g.tick()
     pc = g.pb.register_file.PC
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2) \
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3) \
             or (g['wGameState'] == 1 and g['wScrollDir'] == 0 and not feet_clear(g)):
         ok = False
         break
@@ -507,16 +539,16 @@ import art  # noqa: E402
 
 OAM = SYMS['ShadowOAM']
 CR_WANDER, CR_HAPPY, CR_WARN, CR_LEAP, CR_REST, CR_DIZZY = 1, 2, 3, 4, 5, 6
-FIELDS = ('x', 'y', 'state', 'timer', 'dir', 'sx', 'sy', 'face')
+FIELDS = ('x', 'y', 'state', 'timer', 'dir', 'sx', 'sy', 'face', 'hp', 'flash')
 
 
 def crit(g, i):
-    base = SYMS['wCritters'] + i * 8
+    base = SYMS['wCritters'] + i * 10
     return {f: g.m[base + n] for n, f in enumerate(FIELDS)}
 
 
 def set_crit(g, i, **kw):
-    base = SYMS['wCritters'] + i * 8
+    base = SYMS['wCritters'] + i * 10
     for f, v in kw.items():
         g.m[base + FIELDS.index(f)] = v & 0xFF
 
@@ -624,6 +656,10 @@ check('Cuddle: a heart floats over it', g.m[OAM + 42] == art.SPR_HEART and 0 < g
 g['wHop'] = 0
 g.press('b')
 check('Cuddle: B hops too', g['wHop'] > 0)
+check('Cuddle: B never fires', not any(g.m[SYMS['wShots'] + k * 6 + 4] for k in range(6)))
+g.press('start')
+g.tick(3)
+check('Cuddle: Start does not open the skill tree', g['wGameState'] == 1)
 
 # ------------------------------------------------------------------ critters (Adventure)
 g['wMode'] = 1
@@ -677,7 +713,7 @@ def leap_onto_bunny():
     g['wCritCount'] = 1
     c = crit(g, 0)
     set_carrots(g, 5)
-    g['wHop'], g['wBlink'], g['wDropHere'], g['wBoop'] = 0, 0, 0, 0
+    g['wHop'], g['wBlink'], g['wDropHere'] = 0, 0, 0
     g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
     set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0, face=0)
 
@@ -723,21 +759,267 @@ check('Adventure: with no carrots a bump drops nothing', carrots(g) == 0 and g['
 g.tick(70)
 
 
-def wander_next_to_bunny():
-    set_crit(g, 0, state=CR_WANDER, timer=30)
-    g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
-    g['wFacing'], g['wHop'], g['wBoop'] = 0, 0, 0
+def critter_in_front():
+    g['wCritCount'] = 1
+    g['wTier'] = 0
+    # on the middle row, which is always open ground
+    set_crit(g, 0, x=88, y=56, state=CR_REST, timer=200, hp=2, flash=0)
+    g['wPlayerX'], g['wPlayerY'] = 48, 56
+    g['wAim'], g['wFacing'], g['wHop'], g['wFireCD'], g['wKnock'] = 0, 0, 0, 0, 0
+    g['wLevel'], g['wXP'], g['wPoints'], g['wWeapon'] = 1, 0, 0, 0
+    for i in range(9):          # the button mashing above may have earned a skill
+        g.m[SYMS['wRanks'] + i] = 0
+    for i in range(6 * 6):
+        g.m[SYMS['wShots'] + i] = 0
 
 
-g.between_frames(wander_next_to_bunny)
-g.press('b')
-check('Adventure: B boops a critter and it tumbles', crit(g, 0)['state'] == CR_DIZZY)
-check('Adventure: B does not hop', g['wHop'] == 0)
-check('the tumbling critter is upside down', g.m[OAM + 27] & 0x40 != 0)
-g.tick(130)
-check('a dizzy critter gets up again', crit(g, 0)['state'] in (CR_WANDER, CR_WARN))
+g.between_frames(critter_in_front)
+g.press('b', 2)
+check('Adventure: B fires a shot the way the bunny faces',
+      any(g.m[SYMS['wShots'] + k * 6 + 4] for k in range(6)) and g['wHop'] == 0,
+      ([g.m[SYMS['wShots'] + k] for k in range(36)], g['wHop'], g['wKnock'], g['wFireCD'], g['wGameState']))
+g.hold('b', 40)
+check('Adventure: shots calm a critter down (a heart, no more leaping)',
+      crit(g, 0)['hp'] == 0 and crit(g, 0)['state'] in (CR_HAPPY, CR_REST, CR_WANDER), crit(g, 0))
+check('Adventure: calming one gives stars', g['wXP'] == 1, g['wXP'])
 g.press('a')
 check('Adventure: A hops', g['wHop'] > 0)
+
+# ------------------------------------------------------------------ the skill tree
+SK = {n: i for i, (n, _, _) in enumerate(balance.SKILLS)}
+
+
+def ranks(g):
+    return [g.m[SYMS['wRanks'] + i] for i in range(9)]
+
+
+def set_ranks(g, **kw):
+    for name, v in kw.items():
+        g.m[SYMS['wRanks'] + SK[name]] = v
+
+
+def row_has(g, row, s):
+    tiles = tile_text(g, 0x9800 + row * 32, 20)
+    want = text_tiles(s)
+    return any(tiles[i:i + len(want)] == want for i in range(21 - len(want)))
+
+
+def fresh_bunny():
+    g['wCritCount'] = 0
+    g['wLevel'], g['wXP'], g['wPoints'] = 1, 0, 0
+    for i in range(9):
+        g.m[SYMS['wRanks'] + i] = 0
+    g['wBubbles'], g['wHop'], g['wBlink'], g['wKnock'] = 0, 0, 0, 0
+    g['wPlayerX'], g['wPlayerY'] = 72, 56
+
+
+g.tick(40)
+g.between_frames(fresh_bunny)
+region = (g['wRegionX'], g['wRegionY'])
+g.press('start')
+g.tick(3)
+check('Adventure: Start opens the skill tree', g['wGameState'] == 3)
+check('the tree shows its three branches',
+      tile_text(g, 0x9800 + 3 * 32, 5) == text_tiles('POWER') and
+      tile_text(g, 0x9800 + 3 * 32 + 7, 5) == text_tiles('GUARD') and
+      tile_text(g, 0x9800 + 3 * 32 + 14, 5) == text_tiles('SPEED'))
+check('the tree shows a skill name under each branch',
+      tile_text(g, 0x9800 + 5 * 32, 3) == text_tiles('BIG') and
+      tile_text(g, 0x9800 + 5 * 32 + 7, 6) == text_tiles('BUBBLE') and
+      tile_text(g, 0x9800 + 5 * 32 + 14, 4) == text_tiles('ZOOM'))
+check('the tree says a point is needed first', row_has(g, 14, 'EARN A LEVEL FIRST'))
+g.press('a')
+check('the tree: with no points, A learns nothing', ranks(g) == [0] * 9 and g['wPoints'] == 0)
+g['wPoints'] = 2     # (the tree screen only reads it on A)
+g.press('a')
+g.tick(2)
+check('the tree: A learns the skill under the cursor',
+      ranks(g)[SK['BIG']] == 1 and g['wPoints'] == 1, (ranks(g), g['wPoints']))
+check('the tree draws a full pip for it', g.m[0x9800 + 6 * 32 + 2] == art.PIP_FULL)
+g.press('down')
+g.press('a')
+check('the tree: a second-row skill waits for level 3',
+      ranks(g)[SK['QUICK']] == 0 and g['wPoints'] == 1 and row_has(g, 14, 'LEVEL 3'))
+g['wLevel'] = 3
+g.press('a')
+check('the tree: at level 3 with a point above, it opens', ranks(g)[SK['QUICK']] == 1 and g['wPoints'] == 0)
+g['wPoints'] = 5
+g.press('right')
+g.press('a')
+check('the tree: a skill needs a point in the one above it',
+      ranks(g)[SK['MEND']] == 0 and g['wPoints'] == 5)
+g.press('up')
+for _ in range(4):
+    g.press('a')
+check('the tree: a skill stops at its top rank (3)',
+      ranks(g)[SK['BUBBLE']] == 3 and g['wPoints'] == 2 and row_has(g, 14, 'MASTERED'), ranks(g))
+check('the tree: each BUBBLE rank adds a bubble', g['wBubbles'] == 3)
+g.press('b')
+g.tick(3)
+check('the tree: B goes back to the same screen',
+      g['wGameState'] == 1 and (g['wRegionX'], g['wRegionY']) == region and g.m[0xFF40] & 0x80)
+check('the HUD shows the level and three bubbles',
+      tile_text(g, 0x9C00 + 9, 2) == text_tiles('03') and
+      tile_text(g, 0x9C00 + 15, 3) == [art.HUD_BUBBLE] * 3)
+
+# ------------------------------------------------------------------ guard skills
+
+
+def leap_here(hp=2):
+    g['wCritCount'] = 1
+    set_carrots(g, 5)
+    g['wHop'], g['wBlink'], g['wKnock'], g['wDropHere'] = 0, 0, 0, 0
+    g['wPlayerX'], g['wPlayerY'] = 72, 56
+    set_crit(g, 0, x=72, y=56, state=CR_LEAP, timer=8, sx=0, sy=0, face=0, hp=hp, flash=0)
+
+
+g.between_frames(leap_here)
+g.tick(2)
+check('BUBBLE: a bubble takes the hit and no carrot drops',
+      carrots(g) == 5 and g['wBubbles'] == 2 and g['wKnock'] == 0 and g['wDropHere'] == 0,
+      (carrots(g), g['wBubbles'], g['wKnock']))
+g.tick(80)
+
+
+def thorny():
+    set_ranks(g, BUBBLE=0, THORNS=1, BIG=0)
+    g['wBubbles'] = 0
+    leap_here(hp=3)
+
+
+g.between_frames(thorny)
+g.tick(2)
+check('THORNS: a leaper that lands gets hurt and dizzy',
+      crit(g, 0)['hp'] == 2 and crit(g, 0)['state'] == CR_DIZZY and carrots(g) == 4, (crit(g, 0), carrots(g)))
+g.tick(120)
+
+
+def mend_setup():
+    set_ranks(g, BUBBLE=1, MEND=3, THORNS=0)
+    g['wBubbles'] = 1               # full, so the refill timer winds up for MEND 3
+    g['wCritCount'] = 0
+
+
+g.between_frames(mend_setup)
+g.tick(2)
+g.between_frames(lambda: g.__setitem__('wBubbles', 0))
+g.tick(balance.MEND_TIME[3] * 4 - 20)
+early = g['wBubbles']
+g.tick(30)
+check('MEND: an empty bubble fills again, sooner with MEND',
+      early == 0 and g['wBubbles'] == 1, (early, g['wBubbles']))
+
+# ------------------------------------------------------------------ speed skills
+
+
+def zoom_setup(rank):
+    def put():
+        set_ranks(g, ZOOM=rank)
+        g['wPlayerX'], g['wPlayerY'] = 40, 56
+        g['wHop'], g['wKnock'] = 0, 0
+    return put
+
+
+g.between_frames(zoom_setup(0))
+g.hold('right', 16)
+plain = g['wPlayerX'] - 40
+g.between_frames(zoom_setup(3))
+g.hold('right', 16)
+fast = g['wPlayerX'] - 40
+check('ZOOM: the bunny walks faster', fast > plain > 0, (plain, fast))
+g.between_frames(zoom_setup(0))
+g.tick(2)
+
+# ------------------------------------------------------------------ weapons
+
+
+def gift(kind):
+    def put():
+        g['wCritCount'] = 0
+        g['wPlayerX'], g['wPlayerY'] = 72, 56
+        g['wHop'], g['wKnock'] = 0, 0
+        g['wBalState'], g['wBalType'] = 3, kind
+        g['wBalX'], g['wBalY'] = 76, 56
+    return put
+
+
+g.between_frames(lambda: (g.__setitem__('wWeapon', 0),
+                          [g.m.__setitem__(SYMS['wWeapLv'] + i, 0) for i in range(4)]))
+g.between_frames(gift(1))
+g.tick(3)
+check('a gift box gives its weapon', g['wWeapon'] == 1 and g.m[SYMS['wWeapLv'] + 1] == 1 and g['wBalState'] == 0)
+check('the HUD shows the weapon letter and level',
+      tile_text(g, 0x9C00 + 12, 2) == text_tiles('S1'), tile_text(g, 0x9C00 + 12, 2))
+
+
+def fire_ready():
+    for k in range(6 * 6):
+        g.m[SYMS['wShots'] + k] = 0
+    g['wFireCD'], g['wAim'], g['wFacing'] = 0, 0, 0
+    g['wPlayerX'], g['wPlayerY'] = 72, 56
+
+
+def live_shots():
+    return sum(1 for k in range(6) if g.m[SYMS['wShots'] + k * 6 + 4])
+
+
+g.between_frames(fire_ready)
+g.press('b', 1)
+check('SPREAD 1 fires three shots', live_shots() == 3, live_shots())
+g.between_frames(gift(1))
+g.tick(3)
+g.between_frames(fire_ready)
+g.press('b', 1)
+check('a second SPREAD gift levels it up to five shots',
+      g.m[SYMS['wWeapLv'] + 1] == 2 and live_shots() == 5, live_shots())
+g.tick(30)
+g.between_frames(gift(3))
+g.tick(3)
+check('a different gift switches weapon', g['wWeapon'] == 3 and g.m[SYMS['wWeapLv'] + 3] == 1)
+g.between_frames(gift(1))
+g.tick(3)
+check('switching back keeps the old level', g['wWeapon'] == 1 and g.m[SYMS['wWeapLv'] + 1] == 2)
+for _ in range(3):
+    g.between_frames(gift(1))
+    g.tick(3)
+check('a weapon tops out at level 3', g.m[SYMS['wWeapLv'] + 1] == 3)
+
+# ------------------------------------------------------------------ balloons
+ok, bad, seen = True, None, 0
+g.set_seed(0x5151)
+for x in range(20, 32):
+    g.go_to(x, 3)
+    want = worldref.balloon(0x5151, x, 3)
+    st, kind, bx = g['wBalState'], g['wBalType'], g['wBalX']
+    if want is None:
+        good = st == 0
+    else:
+        seen += 1
+        good = st == 1 and kind == want[0] and abs(bx - want[1]) <= 4
+    if not good:
+        ok, bad = False, (x, want, st, kind, bx)
+        break
+check('balloons sit where the Python model says', ok and seen > 0, (bad, seen))
+
+# ------------------------------------------------------------------ friends stay friends
+g.go_to(12, 9)
+fresh = [crit(g, k)['hp'] for k in range(g['wCritCount'])]
+
+
+def calm_all():
+    for k in range(g['wCritCount']):
+        set_crit(g, k, hp=0, state=CR_WANDER, timer=10)
+
+
+g.between_frames(calm_all)
+g.tick(3)
+check('calming every critter on a screen remembers it', g['wFriendDone'] == 1 and all(fresh))
+g.go_to(13, 9)
+other = [crit(g, k)['hp'] for k in range(g['wCritCount'])]
+g.go_to(12, 9)
+back = [crit(g, k) for k in range(g['wCritCount'])]
+check('coming back, the calmed critters are still friends',
+      all(c['hp'] == 0 and c['state'] == CR_WANDER for c in back) and all(other), (back, other))
 
 rnd = random.Random(5)
 ok = True
@@ -751,7 +1033,7 @@ for i in range(3000):
     pc = g.pb.register_file.PC
     lo, hi = g['wCarrotsLo'], g['wCarrotsHi']
     bcd = all((v >> 4) < 10 and (v & 15) < 10 for v in (lo, hi))
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2) or not bcd \
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3) or not bcd \
             or (g['wGameState'] == 1 and g['wScrollDir'] == 0 and not feet_clear(g)):
         ok = False
         break
@@ -777,9 +1059,13 @@ for i in range(1500):
         g.pb.button_press(rnd.choice(buttons[:2] + buttons[4:]))
     g.tick()
     pc = g.pb.register_file.PC
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2):
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3):
         ok = False
         break
+for _ in range(3):
+    if g['wGameState'] != 1:
+        g.press('b')
+        g.tick(3)
 row = tile_text(g, 0x9800 + 32, 20)
 check('original Game Boy: plays in Adventure without trouble', ok and all(t >= 48 for t in row), (i, row))
 g.stop(save=False)

@@ -122,11 +122,13 @@ NewWorld:
     ld [wCarrotsLo], a
     ld [wRingCount], a
     ld [wRingIdx], a
+    ld [wFriendCount], a
+    ld [wFriendIdx], a
     ld a, 72
     ld [wPlayerX], a
     ld a, 56
     ld [wPlayerY], a
-    ret
+    jp ResetGrowth
 
 ; Tiles A..A+3 as a 2x2 block at HL (top-left, top-right, bottom-left, bottom-right).
 Put2x2:

@@ -203,11 +203,16 @@ GenRegion:
 
 ; Carry set if the current screen is in the ring.
 FindInRing:
-    ld a, [wRingCount]
+    ld hl, wRingCount
+    ; fall through
+
+; Carry set if the current screen is in the list at HL (count, next, pairs).
+FindPair:
+    ld a, [hl+]
+    inc hl                      ; past "next": HL = the pairs
     and a
     ret z                       ; carry is clear after "and"
     ld b, a
-    ld hl, wRing
 .loop:
     ld a, [wRegionX]
     cp [hl]
@@ -227,25 +232,38 @@ FindInRing:
 
 ; Remember that the current screen's carrot is gone (keeps the last 16).
 AddToRing:
-    ld a, [wRingIdx]
+    ld hl, wRingCount
+    ld c, 16
+    ; fall through
+
+; Add the current screen to the list at HL (count, next, pairs), which keeps
+; the last C screens.
+AddPair:
+    push hl
+    inc hl
+    ld a, [hl+]                 ; next; HL = the pairs
     add a, a
     ld e, a
     ld d, 0
-    ld hl, wRing
     add hl, de
     ld a, [wRegionX]
     ld [hl+], a
     ld a, [wRegionY]
     ld [hl], a
-    ld a, [wRingIdx]
+    pop hl
+    inc hl
+    ld a, [hl]
     inc a
-    and 15
-    ld [wRingIdx], a
-    ld a, [wRingCount]
-    cp 16
+    cp c
+    jr c, .wrap
+    xor a
+.wrap:
+    ld [hl-], a
+    ld a, [hl]
+    cp c
     ret nc
     inc a
-    ld [wRingCount], a
+    ld [hl], a
     ret
 
 ; Block kind under pixel (B, C) in A.

@@ -16,6 +16,7 @@ NUM_BIOMES = 9           # meadow beach forest mountain lake village cave desert
 BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2)
 
 SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
+SALT_BALLOON = 0xD1
 MAX_CRITTERS = 2
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
@@ -154,6 +155,17 @@ def critters(seed, x, y, cells):
             cell = (cell + 1) % (COLS * ROWS)
         out.append(cell)
     return out
+
+
+def balloon(seed, x, y):
+    """Adventure: the weapon balloon on this screen (while its carrot is still
+    there), as (weapon 1-3, x pixel), or None."""
+    import balance
+    r = rng_for(seed, x, y, SALT_BALLOON)
+    if r.next() % balance.BALLOON_ODDS:
+        return None
+    weapon = 1 + r.next() % 3
+    return weapon, 16 + (r.next() & 127)
 
 
 def melody(seed, biome):

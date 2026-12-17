@@ -444,7 +444,7 @@ StartScroll:
     ld [wDropHere], a
     ld [wKnock], a
     ld [wBlink], a
-    ld [wBoop], a
+    ld [wBalState], a
     ld a, [wOrgRow]
     ld [wNewRow], a
     ld a, [wOrgCol]
@@ -607,7 +607,7 @@ ScrollRegisters:
 ; reaches its place on the new screen.
 ScrollSprites:
     ld hl, ShadowOAM + 8
-    ld b, 12                    ; carrots, critters, icons, puff
+    ld b, 22                    ; carrots, critters, icons, puff, shots, balloon, star
     xor a
 .hide:
     ld [hl+], a

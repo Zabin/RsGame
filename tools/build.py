@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 import art          # noqa: E402
 import asm          # noqa: E402
 import worldref     # noqa: E402
+import balance      # noqa: E402
 
 TITLE = 'BUNNYQUEST'
 
@@ -58,15 +59,30 @@ def generate_data():
             f'DEF MAP_TILES EQU {art.MAP_TILES}',
             f'DEF FRINGE_TILES EQU {art.FRINGE_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
-            f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}', '']
+            f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}',
+            f'DEF SALT_BALLOON EQU ${worldref.SALT_BALLOON:02X}',
+            f'DEF HUD_STAR EQU {art.HUD_STAR}',
+            f'DEF HUD_BUBBLE EQU {art.HUD_BUBBLE}',
+            f'DEF PIP_FULL EQU {art.PIP_FULL}',
+            f'DEF PIP_EMPTY EQU {art.PIP_EMPTY}',
+            f'DEF SPR_SHOT EQU {art.SPR_SHOT}',
+            f'DEF SPR_BALLOON EQU {art.SPR_BALLOON}',
+            f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}']
+    b = balance
+    for name in ('TIER_STEP', 'NUM_TIERS', 'MAX_LEVEL', 'TIER2_LEVEL', 'TIER3_LEVEL', 'MAX_RANK',
+                 'SHOT_LIFE', 'PIERCE_LIFE', 'HOMING_LIFE', 'MAX_SHOTS', 'SHOT_HIT', 'BALLOON_ODDS',
+                 'BALLOON_RISE', 'BALLOON_DELAY', 'BUBBLE_BLINK'):
+        out.append(f'DEF {name} EQU {getattr(b, name)}')
+    out += ['']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
     out += ['BiomeTiles:          ; 256 bytes per biome'] + db_lines(art.biome_bytes()) + ['']
     out += ['CritterTiles:        ; 128 bytes per biome'] + db_lines(art.critter_bytes()) + ['']
     out += ['PalText:'] + dw_lines(art.PAL_TEXT)
     out += ['PalHudCarrot:'] + dw_lines(art.PAL_HUD_CARROT)
     out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT + art.CRITTER_PALS['MEADOW']
-                                      + art.PAL_ICONS + art.PAL_PUFF)
+                                      + art.PAL_ICONS + art.PAL_PUFF + art.PAL_BUNNY_BUBBLE)
     out += ['MapPals:'] + dw_lines(sum(art.MAP_PALS, []))
+    out += ['TreePals:'] + dw_lines(sum(art.PAL_TREE, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
     out += ['CritterPals:']
     for name in art.BIOMES:
@@ -75,6 +91,25 @@ def generate_data():
     for name in art.BIOMES:
         out += dw_lines(sum(art.BIOME_PALS[name], []))
     out += ['']
+    b = balance
+    out += ['CritterHP:'] + db_lines(b.CRITTER_HP)
+    out += ['StarsPerCalm:'] + db_lines(b.STARS_PER_CALM)
+    out += ['RestByTier:'] + db_lines(b.REST_BY_TIER)
+    out += ['LevelNeed:'] + db_lines(b.LEVEL_NEED)
+    out += ['MendTime:'] + db_lines(b.MEND_TIME)
+    out += ['ZoomBits:'] + db_lines(b.ZOOM_BITS)
+    out += ['HopRate:'] + db_lines(b.HOP_RATE)
+    out += ['MagnetRange:'] + db_lines(b.MAGNET_RANGE)
+    # indexed by rank * 16 + weapon * 4 + weapon level
+    out += ['FireCdTable:'] + db_lines([b.fire_cd(r, w, lv) for r in range(4) for w in range(4) for lv in range(4)])
+    out += ['DamageTable:'] + db_lines([b.damage(r, w, lv) for r in range(4) for w in range(4) for lv in range(4)])
+    out += ['WeaponTiles:'] + db_lines([art.char_tile(c) if c != '.' else 0 for c in b.WEAPON_LETTERS])
+    out += ['SkillNames:'] + db_lines(text(''.join(n.ljust(6) for n, _, _ in b.SKILLS))[:-1])
+    out += ['SkillEffects:'] + db_lines(text(''.join(e.ljust(20) for _, _, e in b.SKILLS))[:-1])
+    states = ['PRESS A TO LEARN', 'MASTERED', f'LEVEL {b.TIER2_LEVEL} + ONE ABOVE',
+              f'LEVEL {b.TIER3_LEVEL} + ONE ABOVE', 'EARN A LEVEL FIRST']
+    out += ['StateTexts:'] + db_lines(text(''.join(t.ljust(20) for t in states))[:-1])
+    out += ['BranchNames:'] + db_lines(text(''.join(n.ljust(6) for n in b.BRANCHES))[:-1])
     out += ['ObstacleChance:'] + db_lines(worldref.OBSTACLE_CHANCE)
     out += ['DecorThreshold:'] + db_lines([256 - c for c in worldref.DECOR_CHANCE])
     mask = [1 if worldref.pocket(i // worldref.COLS, i % worldref.COLS) else 0
@@ -108,9 +143,14 @@ def generate_data():
     sfx('SfxBoop', [(12, 0x2E, 0xD2, 19)])
     sfx('SfxOuch', [(16, 0x1F, 0xC2, 31)])
     sfx('SfxPick', [(3, 0, 0x81, 36), (3, 0, 0x81, 43)])
+    sfx('SfxPop', [(3, 0, 0xA1, 43), (6, 0x15, 0x91, 38)])
+    sfx('SfxPower', [(4, 0, 0xC1, 31), (4, 0, 0xC1, 35), (4, 0, 0xC1, 38), (8, 0, 0xC2, 43)])
+    sfx('SfxLevel', [(5, 0, 0xD1, 36), (5, 0, 0xD1, 40), (5, 0, 0xD1, 43), (5, 0, 0xD1, 48), (12, 0, 0xD3, 52)])
     out += ['']
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
-                     ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE')):
+                     ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE'),
+                     ('TxtLevel', 'LEVEL'), ('TxtPoints', 'POINTS'), ('TxtStars', 'STARS'), ('TxtOf', 'OF'),
+                     ('TxtMax', 'MAX')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'gen', 'data.inc'), 'w') as f:
