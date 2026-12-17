@@ -12,7 +12,7 @@ clear row, so nothing is ever walled in and every exit is open.
 """
 
 COLS, ROWS = 10, 8
-NUM_BIOMES = 3
+NUM_BIOMES = 9           # meadow beach forest mountain lake village cave desert castle
 BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2)
 
 SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
@@ -20,17 +20,25 @@ MAX_CRITTERS = 2
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
 # walkable cell gets a decoration (out of 256).
-OBSTACLE_CHANCE = [0x70, 0x60, 0x98]
-DECOR_CHANCE = [0x18, 0x14, 0x14]
+OBSTACLE_CHANCE = [0x70, 0x60, 0x98, 0x88, 0x78, 0x80, 0x90, 0x60, 0x88]
+DECOR_CHANCE = [0x18, 0x14, 0x14, 0x14, 0x18, 0x14, 0x18, 0x10, 0x14]
 
 # Music per biome: root (semitones above C), scale, frames per step.
 MAJOR_PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
 MINOR_PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22]
+SUS_PENTA = [0, 2, 5, 7, 10, 12, 14, 17, 19, 22]
 MUSIC = [  # (root, scale, step frames)
     (0, MAJOR_PENTA, 9),    # meadow: C major, bouncy
     (7, MAJOR_PENTA, 11),   # beach: G major, lazy
     (9, MINOR_PENTA, 10),   # forest: A minor, a little mysterious
+    (2, MAJOR_PENTA, 12),   # mountain: D major, slow and wide
+    (5, MAJOR_PENTA, 10),   # lake: F major, gentle
+    (12, MAJOR_PENTA, 8),   # village: high C major, busy
+    (4, MINOR_PENTA, 13),   # cave: E minor, slow and echoey
+    (2, SUS_PENTA, 11),     # desert: D suspended, wandering
+    (2, MINOR_PENTA, 9),    # castle: D minor, a little march
 ]
+assert all(12 + root + max(scale) < 49 for root, scale, _ in MUSIC)
 MELODY_LEN = 32
 REST = 0xFF
 

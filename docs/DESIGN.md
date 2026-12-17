@@ -5,8 +5,8 @@ finds carrots; the parent can switch on a gentle adventure with critters.
 
 ## Kept from the first Bunny Quest
 - Seeded procedural world; one carrot per screen.
-- Biomes (meadow, beach, forest now; mountain, lake, village, cave,
-  desert, castle later), each with its own blocks and palettes.
+- Nine biomes (meadow, beach, forest, mountain, lake, village, cave,
+  desert, castle), each with its own blocks, palettes, critter and tune.
 - A seeded tune per biome.
 - Infinite mode only (the world is 256x256 screens and wraps around).
 
@@ -39,6 +39,9 @@ finds carrots; the parent can switch on a gentle adventure with critters.
    no reading needed); one or two critters per screen from the seed (chick,
    crab, hedgehog); friendly critters in Cuddle mode; telegraphed critters,
    boop, knockback and dropped carrots in Adventure mode.
-3. **More biomes:** the other six, with their own art, palettes and scales.
+3. **More biomes (done):** mountain, lake, village, cave, desert and castle,
+   each with four kinds of block, its own palettes, a critter (goat, frog,
+   cat, bat, tortoise, mouse) and a scale and tempo for its tune. Only the
+   current biome's tiles sit in video memory; they are copied in on entry.
 4. **Map and best score:** a map of nearby screens, a best carrot count, and
    smooth screen scrolling instead of the blink.

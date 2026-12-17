@@ -23,6 +23,7 @@ EnterRegion:
     call nz, StartMelody
     call LcdOff
     call LoadBiomePalettes
+    call LoadBiomeTiles
     call DrawRegion
     call DrawHud
     call UpdateSprites

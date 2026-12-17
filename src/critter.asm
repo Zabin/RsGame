@@ -648,11 +648,7 @@ DrawCritter:
     ld a, [wCX]
     add a, 8
     ld b, a
-    ld a, [wBiome]              ; tiles: this biome's critter, two frames
-    add a, a
-    add a, a
-    add a, a
-    add a, SPR_CRITTER
+    ld a, SPR_CRITTER           ; tiles: the loaded biome's critter, two frames
     ld d, a
     ld a, [wCState]
     cp CR_WANDER

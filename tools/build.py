@@ -54,9 +54,12 @@ def generate_data():
             f'DEF SPR_PUFF EQU {art.SPR_PUFF}',
             f'DEF BG_HEART EQU {art.BG_HEART}',
             f'DEF BG_STAR EQU {art.BG_STAR}',
+            f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}', '']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
+    out += ['BiomeTiles:          ; 256 bytes per biome'] + db_lines(art.biome_bytes()) + ['']
+    out += ['CritterTiles:        ; 128 bytes per biome'] + db_lines(art.critter_bytes()) + ['']
     out += ['PalText:'] + dw_lines(art.PAL_TEXT)
     out += ['PalHudCarrot:'] + dw_lines(art.PAL_HUD_CARROT)
     out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT + art.CRITTER_PALS['MEADOW']

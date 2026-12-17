@@ -58,11 +58,14 @@ InitPalettes:
 ; (LCD must be off).
 LoadBiomePalettes:
     ld a, [wBiome]
-    swap a                      ; x16
-    add a, a                    ; x32 bytes per biome
-    ld e, a
-    ld d, 0
-    ld hl, BiomePals
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl                  ; x32 bytes per biome
+    ld de, BiomePals
     add hl, de
     ld a, $80 | 8               ; palette 1, colour 0
     ldh [rBCPS], a
@@ -90,11 +93,35 @@ LoadBiomePalettes:
     jr nz, .crit
     ret
 
+; Copy the current biome's block and critter tiles into their VRAM slots
+; (LCD off). Only one biome is in VRAM at a time, so all biomes fit.
+LoadBiomeTiles:
+    ld a, [wBiome]
+    ld d, a
+    ld e, 0                     ; x256 bytes per biome
+    ld hl, BiomeTiles
+    add hl, de
+    ld d, h
+    ld e, l
+    ld hl, $8000 + BLOCK_TILES * 16
+    ld bc, 256
+    call MemCopy
+    ld a, [wBiome]
+    ld l, 0
+    srl a
+    rr l                        ; x128 bytes per biome
+    ld h, a
+    ld de, CritterTiles
+    add hl, de
+    ld d, h
+    ld e, l
+    ld hl, $8000 + SPR_CRITTER * 16
+    ld bc, 128
+    jp MemCopy
+
 ; Draw the 10x8 blocks of wCells to the top 20x16 tiles of MAP0 (LCD off).
 DrawRegion:
-    ld a, [wBiome]
-    swap a
-    add a, 48                   ; first tile of this biome's blocks
+    ld a, BLOCK_TILES           ; first tile of the loaded biome's blocks
     ld [wTmp], a
     ld de, wCells
     ld hl, MAP0

@@ -2,8 +2,10 @@
 
 A Game Boy Color game for a toddler and a parent. A bunny hops through an
 endless world made from a seed, picking up one carrot on every screen, to
-a little tune that the seed writes for each biome. Each screen has a critter
-or two: a chick in the meadow, a crab on the beach, a hedgehog in the forest.
+a little tune that the seed writes for each of nine biomes: meadow, beach,
+forest, mountain, lake, village, cave, desert and castle. Each screen has a
+critter or two that belong there: a chick, crab, hedgehog, goat, frog, cat,
+bat, tortoise or mouse.
 
 There are two ways to play, picked on the title screen:
 

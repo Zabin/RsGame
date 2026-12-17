@@ -17,12 +17,13 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
+import art  # noqa: E402
 import worldref  # noqa: E402
 from pyboy import PyBoy  # noqa: E402
 
 ROM = os.path.join(ROOT, 'BunnyQuest.gbc')
 SYMS = json.load(open(os.path.join(ROOT, 'BunnyQuest.sym.json')))
-TMP = tempfile.mkdtemp(prefix='bunnyquest-')
+TMP = os.environ.get("BQ_SHOTS") or tempfile.mkdtemp(prefix="bunnyquest-")
 results = []
 
 
@@ -53,6 +54,23 @@ class Game:
     def tick(self, n=1):
         for _ in range(n):
             self.pb.tick()
+
+    def between_frames(self, fn):
+        """Run fn while the game waits for VBlank, so its RAM writes cannot land
+        between the game loading a value and storing it back."""
+        done = []
+
+        def hook(_):
+            if not done:
+                fn()
+                done.append(1)
+        self.pb.hook_register(0, SYMS['WaitVBlank'], hook, None)
+        for _ in range(3):
+            self.pb.tick()
+            if done:
+                break
+        self.pb.hook_deregister(0, SYMS['WaitVBlank'])
+        assert done, 'the game never reached WaitVBlank'
 
     def press(self, button, frames=2):
         self.pb.button_press(button)
@@ -150,6 +168,29 @@ for _ in range(40):
             or g['wCarrotCell'] != spot or g.melody() != worldref.melody(s, b):
         bad.append((hex(s), x, y))
 check('40 random screens and their music match the reference', not bad, bad[:3])
+
+# ------------------------------------------------------------------ the nine biomes
+BIOME_SEED = 0x2468
+spots = {}
+for y in range(0, 256, 4):
+    for x in range(0, 256, 4):
+        spots.setdefault(worldref.biome_at(BIOME_SEED, x, y), (x, y))
+    if len(spots) == worldref.NUM_BIOMES:
+        break
+check('all nine biomes turn up in a world', sorted(spots) == list(range(9)), sorted(spots))
+block_bytes, critter_bytes = art.biome_bytes(), art.critter_bytes()
+bad = []
+for b in sorted(spots):
+    g.set_seed(BIOME_SEED)
+    g.go_to(*spots[b])
+    vram_blocks = bytes(g.m[0x8000 + art.BLOCK_TILES * 16 + i] for i in range(256))
+    vram_critter = bytes(g.m[0x8000 + art.SPR_CRITTER * 16 + i] for i in range(128))
+    if g['wBiome'] != b or vram_blocks != block_bytes[b * 256:(b + 1) * 256] \
+            or vram_critter != critter_bytes[b * 128:(b + 1) * 128] or not feet_clear(g):
+        bad.append(art.BIOMES[b])
+    g.tick(20)
+    g.pb.screen.image.save(os.path.join(TMP, f'biome-{art.BIOMES[b].lower()}.png'))
+check("each biome loads its own blocks and critter", not bad, bad)
 
 # ------------------------------------------------------------------ edges
 g.set_seed(0x1234)
@@ -379,10 +420,16 @@ check('Cuddle: critters stay on the screen and out of obstacles', ok, bad)
 check('Cuddle: no carrot is ever lost', carrots(g) >= 50, carrots(g))
 check('Cuddle: critters never warn or leap', not states & {CR_WARN, CR_LEAP, CR_DIZZY}, states)
 
-g['wCritCount'] = 1
-c = crit(g, 0)
-set_crit(g, 0, state=CR_WANDER, timer=20)
-g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
+
+
+def bunny_on_critter():
+    g['wCritCount'] = 1
+    c = crit(g, 0)
+    set_crit(g, 0, state=CR_WANDER, timer=20)
+    g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
+
+
+g.between_frames(bunny_on_critter)
 g.tick(2)
 check('Cuddle: a bump makes a critter happy', crit(g, 0)['state'] == CR_HAPPY)
 check('Cuddle: a heart floats over it', g.m[OAM + 42] == art.SPR_HEART and 0 < g.m[OAM + 40] < 160)
@@ -436,12 +483,18 @@ check('Adventure: critters stay out of obstacles', ok, bad)
 
 # a leap that lands on the bunny
 g.tick(130)
-g['wCritCount'] = 1
-c = crit(g, 0)
-set_carrots(g, 5)
-g['wHop'], g['wBlink'], g['wDropHere'], g['wBoop'] = 0, 0, 0, 0
-g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
-set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0, face=0)
+
+
+def leap_onto_bunny():
+    g['wCritCount'] = 1
+    c = crit(g, 0)
+    set_carrots(g, 5)
+    g['wHop'], g['wBlink'], g['wDropHere'], g['wBoop'] = 0, 0, 0, 0
+    g['wPlayerX'], g['wPlayerY'] = c['x'], c['y']
+    set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0, face=0)
+
+
+g.between_frames(leap_onto_bunny)
 g.tick(2)
 check('Adventure: a leap that lands bumps the bunny', g['wBlink'] > 0 and g['wKnock'] > 0)
 check('Adventure: the bump drops one carrot', carrots(g) == 4 and g['wDropHere'] == 1, carrots(g))
@@ -449,28 +502,46 @@ g.tick(2)
 check('the HUD shows the lower count', tile_text(g, 0x9C00 + 3, 4) == text_tiles('0004'))
 check('the critter rests after a hit', crit(g, 0)['state'] == CR_REST)
 g.tick(70)
-g['wPlayerX'], g['wPlayerY'] = g['wDropX'], g['wDropY']
+g.between_frames(lambda: (g.__setitem__('wPlayerX', g['wDropX']), g.__setitem__('wPlayerY', g['wDropY'])))
 g.tick(2)
 check('Adventure: the dropped carrot can be picked up again', carrots(g) == 5 and g['wDropHere'] == 0)
 
-set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0)
-g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
-g['wHop'] = 12
+
+
+def leap_while_hopping():
+    set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0)
+    g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
+    g['wHop'] = 12
+
+
+g.between_frames(leap_while_hopping)
 g.tick(2)
 check('Adventure: hopping over a leap is safe', carrots(g) == 5 and g['wBlink'] == 0)
 
 g.tick(20)
-set_carrots(g, 0)
-set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0)
-g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
-g['wHop'] = 0
+
+
+def leap_with_no_carrots():
+    set_carrots(g, 0)
+    set_crit(g, 0, state=CR_LEAP, timer=8, sx=0, sy=0)
+    g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
+    g['wHop'] = 0
+
+
+g.between_frames(leap_with_no_carrots)
 g.tick(2)
 check('Adventure: with no carrots a bump drops nothing', carrots(g) == 0 and g['wDropHere'] == 0)
 
 g.tick(70)
-set_crit(g, 0, state=CR_WANDER, timer=30)
-g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
-g['wFacing'], g['wHop'], g['wBoop'] = 0, 0, 0
+
+
+def wander_next_to_bunny():
+    set_crit(g, 0, state=CR_WANDER, timer=30)
+    g['wPlayerX'], g['wPlayerY'] = crit(g, 0)['x'], crit(g, 0)['y']
+    g['wFacing'], g['wHop'], g['wBoop'] = 0, 0, 0
+
+
+g.between_frames(wander_next_to_bunny)
 g.press('b')
 check('Adventure: B boops a critter and it tumbles', crit(g, 0)['state'] == CR_DIZZY)
 check('Adventure: B does not hop', g['wHop'] == 0)
