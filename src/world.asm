@@ -1,0 +1,306 @@
+; world.asm - the seeded world. Mirrors tools/worldref.py step for step.
+
+DEF SALT_TERRAIN EQU $00
+DEF SALT_BIOME   EQU $5B
+DEF SALT_MUSIC   EQU $A7
+
+; Next random number in A. 16-bit xorshift (7, 9, 8), then hi += lo.
+; Keeps BC, DE, HL.
+Rand:
+    push bc
+    push de
+    ld a, [wRngHi]
+    ld b, a
+    ld a, [wRngLo]
+    ld c, a
+    ; x ^= x << 7
+    ld a, b
+    rrca
+    and $80
+    ld d, a                     ; (hi & 1) << 7
+    ld a, c
+    srl a
+    or d
+    xor b
+    ld b, a
+    ld a, c
+    rrca
+    and $80
+    xor c
+    ld c, a
+    ; x ^= x >> 9
+    ld a, b
+    srl a
+    xor c
+    ld c, a
+    ; x ^= x << 8
+    ld a, b
+    xor c
+    ; hi += lo
+    add a, c
+    ld b, a
+    ld [wRngHi], a
+    ld a, c
+    ld [wRngLo], a
+    ld a, b
+    pop de
+    pop bc
+    ret
+
+; The generator can never start from zero.
+RngFix:
+    ld a, [wRngHi]
+    ld b, a
+    ld a, [wRngLo]
+    or b
+    ret nz
+    ld a, $5A
+    ld [wRngLo], a
+    ret
+
+; Seed the generator for place (B, C) with salt D.
+RngFor:
+    push bc
+    ld a, [wSeedHi]
+    xor d
+    ld [wRngHi], a
+    ld a, [wSeedLo]
+    xor b
+    ld [wRngLo], a
+    call RngFix
+    call Rand
+    pop bc
+    push bc
+    ld a, [wRngHi]
+    xor c
+    ld [wRngHi], a
+    call RngFix
+    call Rand
+    call Rand
+    pop bc
+    ret
+
+; Biome of screen (B, C) into A. Biomes come in patches of 4x4 screens.
+BiomeAt:
+    srl b
+    srl b
+    srl c
+    srl c
+    ld d, SALT_BIOME
+    call RngFor
+    call Rand
+    ld e, NUM_BIOMES
+    jp ModE
+
+; Build the current screen: wBiome, wCells, the carrot and whether it is still here.
+GenRegion:
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    call BiomeAt
+    ld [wBiome], a
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    ld d, SALT_TERRAIN
+    call RngFor
+    ; this biome's chances
+    ld a, [wBiome]
+    ld e, a
+    ld d, 0
+    ld hl, ObstacleChance
+    add hl, de
+    ld a, [hl]
+    ld [wTmp], a
+    ld hl, DecorThreshold
+    add hl, de
+    ld a, [hl]
+    ld [wTmp + 1], a
+    ld hl, wCells
+    ld de, PocketMask
+    ld b, 80
+.cell:
+    call Rand
+    ld c, a
+    ld a, [de]                  ; 1 if obstacles may go here
+    inc de
+    and a
+    jr z, .notpocket
+    ld a, [wTmp]
+    ld c, c
+    push bc
+    ld b, a
+    ld a, c
+    cp b                        ; v < chance?
+    pop bc
+    jr nc, .notpocket
+    ld a, c
+    and 1
+    add a, 2
+    jr .store
+.notpocket:
+    ld a, [wTmp + 1]
+    push bc
+    ld b, a
+    ld a, c
+    cp b                        ; v >= threshold?
+    pop bc
+    ld a, 1
+    jr nc, .store
+    xor a
+.store:
+    ld [hl+], a
+    dec b
+    jr nz, .cell
+    ; the carrot: a random cell, moved on to the next walkable one
+    call Rand
+    ld e, 80
+    call ModE
+.find:
+    ld c, a
+    ld e, a
+    ld d, 0
+    ld hl, wCells
+    add hl, de
+    ld a, [hl]
+    cp 2
+    jr c, .found
+    ld a, c
+    inc a
+    cp 80
+    jr c, .find
+    xor a
+    jr .find
+.found:
+    ld a, c
+    ld [wCarrotCell], a
+    ; pixel position: column x16, row x16
+    ld e, 10
+    ld b, 0
+.div:
+    cp e
+    jr c, .divdone
+    sub e
+    inc b
+    jr .div
+.divdone:
+    swap a
+    ld [wCarrotX], a
+    ld a, b
+    swap a
+    ld [wCarrotY], a
+    ; still here unless this screen is in the ring of recent pickups
+    call FindInRing
+    ld a, 0
+    jr c, .gone
+    inc a
+.gone:
+    ld [wCarrotHere], a
+    ret
+
+; Carry set if the current screen is in the ring.
+FindInRing:
+    ld a, [wRingCount]
+    and a
+    ret z                       ; carry is clear after "and"
+    ld b, a
+    ld hl, wRing
+.loop:
+    ld a, [wRegionX]
+    cp [hl]
+    inc hl
+    jr nz, .next
+    ld a, [wRegionY]
+    cp [hl]
+    jr nz, .next
+    scf
+    ret
+.next:
+    inc hl
+    dec b
+    jr nz, .loop
+    and a
+    ret
+
+; Remember that the current screen's carrot is gone (keeps the last 16).
+AddToRing:
+    ld a, [wRingIdx]
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, wRing
+    add hl, de
+    ld a, [wRegionX]
+    ld [hl+], a
+    ld a, [wRegionY]
+    ld [hl], a
+    ld a, [wRingIdx]
+    inc a
+    and 15
+    ld [wRingIdx], a
+    ld a, [wRingCount]
+    cp 16
+    ret nc
+    inc a
+    ld [wRingCount], a
+    ret
+
+; Block kind under pixel (B, C) in A.
+CellAt:
+    ld a, c
+    and $F0                     ; row x 16
+    srl a                       ; row x 8
+    ld e, a
+    srl a
+    srl a                       ; row x 2
+    add a, e                    ; row x 10
+    ld e, a
+    ld a, b
+    swap a
+    and $0F                     ; column
+    add a, e
+    ld e, a
+    ld d, 0
+    ld hl, wCells
+    add hl, de
+    ld a, [hl]
+    ret
+
+; Carry set if the bunny's feet at sprite position (B, C) touch an obstacle.
+; The feet box is x+3..x+12, y+6..y+15.
+Blocked:
+    push bc
+    ld a, b
+    add a, 3
+    ld b, a
+    ld a, c
+    add a, 6
+    ld c, a
+    call .corner
+    jr c, .done
+    ld a, b
+    add a, 9
+    ld b, a
+    call .corner
+    jr c, .done
+    ld a, c
+    add a, 9
+    ld c, a
+    call .corner
+    jr c, .done
+    ld a, b
+    sub 9
+    ld b, a
+    call .corner
+.done:
+    pop bc
+    ret
+.corner:
+    push bc
+    call CellAt
+    pop bc
+    cp 2
+    ccf                         ; carry = kind >= 2
+    ret
