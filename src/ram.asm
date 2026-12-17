@@ -53,6 +53,17 @@ wJobK:          ds 1
 wJobH:          ds 1
 wJobMin:        ds 1
 wJobDl:         ds 1
+wDrawCells:     ds 80           ; wCells as drawn: 4/5 = the next biome's ground at a border
+wNeedA:         ds 1            ; biome + 1 beyond the left or right edge, if not this one
+wSideA:         ds 1            ; 0 left, 1 right
+wNeedB:         ds 1            ; biome + 1 beyond the top or bottom edge, if not this one
+wSideB:         ds 1            ; 0 top, 1 bottom
+wSlotA:         ds 1            ; biome + 1 whose ground is in FRINGE_TILES / BG palette 6
+wSlotB:         ds 1            ; ... in FRINGE_TILES + 4 / BG palette 7
+wLoadA:         ds 1            ; parts of slot A still to copy in VBlank (3, 2, 1)
+wLoadB:         ds 1
+wOldNeedA:      ds 1
+wOldNeedB:      ds 1
 wJobReady:      ds 1            ; the next part is worked out (below)
 wJobD:          ds 1
 wJobE:          ds 1

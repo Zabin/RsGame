@@ -87,8 +87,10 @@ class Game:
         return self['wSeedHi'] << 8 | self['wSeedLo']
 
     def set_seed(self, seed):
-        self['wSeedHi'], self['wSeedLo'] = seed >> 8, seed & 0xFF
-        self['wMusBiome'] = 0xFE        # force the music to be made again
+        def put():
+            self['wSeedHi'], self['wSeedLo'] = seed >> 8, seed & 0xFF
+            self['wMusBiome'] = 0xFE    # force the music to be made again
+        self.between_frames(put)
 
     def cells(self):
         return [self.m[SYMS['wCells'] + i] for i in range(80)]
@@ -98,19 +100,29 @@ class Game:
 
     def go_to(self, x, y):
         """Enter screen (x, y) by walking in from the left edge."""
-        self['wRegionX'], self['wRegionY'] = (x - 1) & 0xFF, y & 0xFF
-        self['wPlayerX'], self['wPlayerY'] = 144, 56
-        self.hold('right', 2)
+        def place():
+            self['wRegionX'], self['wRegionY'] = (x - 1) & 0xFF, y & 0xFF
+            self['wPlayerX'], self['wPlayerY'] = 144, 56
+        self.between_frames(place)
+        self.pb.button_press('right')
+        for _ in range(10):             # a frame or two can go on redrawing
+            self.tick()
+            if (self['wRegionX'], self['wRegionY']) == (x & 0xFF, y & 0xFF):
+                break
+        self.pb.button_release('right')
+        self.tick(4)                    # the redraw starts a frame or two later
         self.settle()
         self.tick(2)
 
     def settle(self, limit=90):
-        """Let a smooth scroll to the next screen finish."""
+        """Let a smooth scroll, or a redraw with the LCD off, finish."""
+        def idle():
+            return self['wScrollDir'] == 0 and self.m[0xFF40] & 0x80
         for _ in range(limit):
-            if self['wScrollDir'] == 0:
+            if idle():
                 return True
             self.tick()
-        return self['wScrollDir'] == 0
+        return bool(idle())
 
     def stop(self, save=True):
         self.pb.stop(save=save)
@@ -233,7 +245,8 @@ check('the world goes on past screen 0', g['wRegionX'] == 255)
 # ------------------------------------------------------------------ smooth scrolling
 def region_on_map(g):
     """The screen's blocks are at its origin in the background map."""
-    cells = g.cells()
+    seed = g['wSeedHi'] << 8 | g['wSeedLo']
+    cells = worldref.draw_cells(seed, g['wRegionX'], g['wRegionY'], g.cells())
     r0, c0 = g['wOrgRow'], g['wOrgCol']
     bad = []
     for r in range(8):
@@ -243,7 +256,8 @@ def region_on_map(g):
             got = [g.m[0x9800 + rr * 32 + cc] for rr, cc in
                    ((row, col), (row, col + 1), (row + 1, col), (row + 1, col + 1))]
             attr = g.m[1, 0x9800 + row * 32 + col]
-            if got != [want, want + 1, want + 2, want + 3] or attr != cells[r * 10 + c] + 1:
+            pal = cells[r * 10 + c] + (1 if cells[r * 10 + c] < 4 else 2)
+            if got != [want, want + 1, want + 2, want + 3] or attr != pal:
                 bad.append((r, c))
     return bad
 
@@ -286,6 +300,79 @@ g.tick(2)
 check('walking into another biome changes screen at once',
       g['wRegionX'] == x + 1 and g['wScrollDir'] == 0 and (g['wOrgRow'], g['wOrgCol']) == (0, 0)
       and not region_on_map(g))
+
+# ------------------------------------------------------------------ biome borders
+# An edge into another biome shows that biome's ground along it.
+def slots_ok(g):
+    """The ground tiles of each border's biome are in its slot."""
+    bad = []
+    seed = g['wSeedHi'] << 8 | g['wSeedLo']
+    for slot, border in enumerate(worldref.borders(seed, g['wRegionX'], g['wRegionY'])):
+        if border:
+            want = block_bytes[border[1] * 256:border[1] * 256 + 64]
+            got = bytes(g.m[0x8000 + (art.FRINGE_TILES + slot * 4) * 16 + i] for i in range(64))
+            if got != want:
+                bad.append(slot)
+    return bad
+
+
+S = SCROLL_SEED
+shown = {0: 0, 1: 0}
+bad = []
+for y in range(0, 24):
+    for x in range(0, 24):
+        lr, ud = worldref.borders(S, x, y)
+        if (lr and not shown[0]) or (ud and not shown[1]) or (lr and ud and shown[0] < 2):
+            g.set_seed(S)
+            g.go_to(x, y)
+            if region_on_map(g) or slots_ok(g):
+                bad.append((x, y))
+            shown[0] += bool(lr)
+            shown[1] += bool(ud)
+check('edges into another biome show its ground', not bad and shown[0] and shown[1], (bad, shown))
+g.pb.screen.image.save(os.path.join(TMP, 'borders.png'))
+
+
+def scroll(g, name, px, py):
+    g['wJobLate'] = 0
+    g.between_frames(lambda: (g.__setitem__('wPlayerX', px), g.__setitem__('wPlayerY', py)))
+    g.pb.button_press(name)
+    lcd_off, seen = 0, set()
+    for _ in range(90):
+        g.tick()
+        g.pb.button_release(name)
+        lcd_off += (g.m[0xFF40] & 0x80) == 0
+        seen.add((g.m[0xFF43], g.m[0xFF42]))
+        if g['wScrollDir'] == 0 and len(seen) > 1:
+            break
+    g.tick(2)
+    return lcd_off, len(seen)
+
+
+for name, (dx, dy, px, py) in MOVES.items():
+    slot = 0 if dx else 1
+    x, y = next((x, y) for y in range(1, 120) for x in range(1, 120)
+                if worldref.biome_at(S, x, y) == worldref.biome_at(S, x + dx, y + dy)
+                and worldref.borders(S, x + dx, y + dy)[slot] and not worldref.borders(S, x, y)[slot]
+                and worldref.borders(S, x, y)[1 - slot] == worldref.borders(S, x + dx, y + dy)[1 - slot])
+    g.set_seed(S)
+    g.go_to(x, y)
+    lcd_off, seen = scroll(g, name, px, py)
+    check(f'scrolling {name} to a border loads its ground on the way',
+          lcd_off == 0 and seen >= 30 and not region_on_map(g) and not slots_ok(g) and g['wJobLate'] == 0,
+          (lcd_off, seen, region_on_map(g)[:3], slots_ok(g), g['wJobLate']))
+
+# two borders of different biomes on one side: one palette, so redrawn at once
+x, y = next((x, y) for y in range(1, 120) for x in range(1, 120)
+            if worldref.biome_at(S, x, y) == worldref.biome_at(S, x + 1, y)
+            and worldref.borders(S, x, y)[1] and worldref.borders(S, x + 1, y)[1]
+            and worldref.borders(S, x, y)[1][1] != worldref.borders(S, x + 1, y)[1][1])
+g.set_seed(S)
+g.go_to(x, y)
+lcd_off, seen = scroll(g, 'right', 144, 56)
+check('a scroll between two different borders redraws at once instead',
+      lcd_off > 0 and (g['wOrgRow'], g['wOrgCol']) == (0, 0) and g['wRegionX'] == x + 1
+      and not region_on_map(g) and not slots_ok(g), (lcd_off, x, y, g['wRegionX']))
 
 # ------------------------------------------------------------------ map
 g.go_to(20, 20)

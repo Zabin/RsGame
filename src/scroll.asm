@@ -60,7 +60,11 @@ DrawBlock:
     ld a, 1
     ldh [rVBK], a
     ld a, e
-    inc a
+    inc a                       ; kinds 0-3: palettes 1-4
+    cp 5
+    jr c, .pal
+    inc a                       ; kinds 4-5 (a border): palettes 6-7
+.pal:
     ld [hl+], a
     ld [hl], a
     pop hl
@@ -75,11 +79,11 @@ DrawBlock:
     pop de
     ret
 
-; Draw E blocks of wCells starting at cell D, at map tile (B, C). After each
+; Draw E blocks of wDrawCells starting at cell D, at map tile (B, C). After each
 ; block the cell moves on by wRunDCell and the tile by (wRunDR, wRunDC).
 DrawRun:
     push de
-    ld hl, wCells
+    ld hl, wDrawCells
     ld a, d
     add a, l
     ld l, a
@@ -313,6 +317,30 @@ ScrollJob:
     ld a, [wScrollDir]
     and a
     ret z
+    ld a, [wLoadA]              ; first the next biome's ground for a border
+    and a
+    jr z, .noloada
+    dec a
+    ld [wLoadA], a
+    ld c, a
+    ld a, [wSlotA]
+    dec a
+    ld b, 0
+    call LoadSlotPart
+    jr .done
+.noloada:
+    ld a, [wLoadB]
+    and a
+    jr z, .noloadb
+    dec a
+    ld [wLoadB], a
+    ld c, a
+    ld a, [wSlotB]
+    dec a
+    ld b, 1
+    call LoadSlotPart
+    jr .done
+.noloadb:
     ld a, [wJobReady]
     and a
     ret z
@@ -336,6 +364,7 @@ ScrollJob:
     call DrawRun
     ld hl, wJobIdx
     inc [hl]
+.done:
     ldh a, [rLY]                ; for the tests: did it finish inside VBlank?
     cp 144
     ret nc
@@ -358,12 +387,53 @@ StartScroll:
     ld a, [wBiome]
     cp b
     jr z, .same
+.redraw:
     xor a                       ; another biome: redraw with the LCD off
     ld [wScrollDir], a
     call EnterRegion
     scf
     ret
 .same:
+    ld a, [wNeedA]              ; the borders of the new screen
+    ld [wOldNeedA], a
+    ld a, [wNeedB]
+    ld [wOldNeedB], a
+    call FringeNeeds
+    ; both screens show a border in the same slot, but of different biomes:
+    ; there is one palette for it, so redraw at once (rare)
+    ld a, [wOldNeedA]
+    ld b, a
+    ld a, [wNeedA]
+    call SlotClash
+    jr c, .redraw
+    ld a, [wOldNeedB]
+    ld b, a
+    ld a, [wNeedB]
+    call SlotClash
+    jr c, .redraw
+    ld a, [wNeedA]              ; load a border's ground before the first part
+    and a
+    jr z, .queueb
+    ld hl, wSlotA
+    cp [hl]
+    jr z, .queueb
+    ld [hl], a
+    ld a, 3
+    ld [wLoadA], a
+.queueb:
+    ld a, [wNeedB]
+    and a
+    jr z, .queued
+    ld hl, wSlotB
+    cp [hl]
+    jr z, .queued
+    ld [hl], a
+    ld a, 3
+    ld [wLoadB], a
+.queued:
+    call MakeDrawCells
+    ld a, [wBiome]
+    ld b, a
     ld a, [wMusBiome]           ; keep the tune right for this seed and biome
     cp b
     ld a, b
@@ -588,3 +658,229 @@ ScrollSprites:
     jr .y
 .draw:
     jp DrawBunny
+
+; ---------------------------------------------------------------- borders
+; An edge that leads into another biome shows that biome's ground along it
+; (one block deep), so the player can see the change coming. Biomes come in
+; 4x4-screen patches, so at most one of left/right and one of up/down differ:
+; slot A (FRINGE_TILES, BG palette 6) is for left/right, slot B
+; (FRINGE_TILES + 4, palette 7) for up/down. Only the drawing changes
+; (wDrawCells); wCells and walking stay as they were.
+
+; wNeedA/wSideA, wNeedB/wSideB for the current screen. Keeps the RNG.
+FringeNeeds:
+    ld a, [wRngHi]
+    push af
+    ld a, [wRngLo]
+    push af
+    xor a
+    ld [wNeedA], a
+    ld [wNeedB], a
+    ld [wSideA], a
+    ld [wSideB], a
+    ld a, [wRegionX]            ; left
+    dec a
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    call .other
+    jr z, .right
+    ld [wNeedA], a
+    jr .up
+.right:
+    ld a, [wRegionX]
+    inc a
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    call .other
+    jr z, .up
+    ld [wNeedA], a
+    ld a, 1
+    ld [wSideA], a
+.up:
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    dec a
+    ld c, a
+    call .other
+    jr z, .down
+    ld [wNeedB], a
+    jr .kept
+.down:
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    inc a
+    ld c, a
+    call .other
+    jr z, .kept
+    ld [wNeedB], a
+    ld a, 1
+    ld [wSideB], a
+.kept:
+    pop af
+    ld [wRngLo], a
+    pop af
+    ld [wRngHi], a
+    ret
+; Z if screen (B, C) is this biome, else A = its biome + 1 (NZ).
+.other:
+    call BiomeAt
+    ld b, a
+    ld a, [wBiome]
+    cp b
+    ret z
+    ld a, b
+    inc a
+    ret
+
+; wDrawCells: wCells with the borders on top.
+MakeDrawCells:
+    ld hl, wDrawCells
+    ld de, wCells
+    ld bc, 80
+    call MemCopy
+    ld a, [wNeedB]
+    and a
+    jr z, .cols
+    ld hl, wDrawCells
+    ld a, [wSideB]
+    and a
+    jr z, .top
+    ld hl, wDrawCells + 70
+.top:
+    ld b, 10
+    ld a, 5
+.row:
+    ld [hl+], a
+    dec b
+    jr nz, .row
+.cols:
+    ld a, [wNeedA]
+    and a
+    ret z
+    ld hl, wDrawCells
+    ld a, [wSideA]
+    and a
+    jr z, .left
+    ld hl, wDrawCells + 9
+.left:
+    ld de, 10
+    ld b, 8
+.col:
+    ld a, 4
+    ld [hl], a
+    add hl, de
+    dec b
+    jr nz, .col
+    ret
+
+; Carry if a new border A and an old one B in the same slot are both there
+; and are different biomes.
+SlotClash:
+    and a
+    ret z
+    ld c, a
+    ld a, b
+    and a
+    ret z
+    cp c
+    ret z
+    scf
+    ret
+
+; Both slots for the current screen, at once (LCD off).
+LoadFringes:
+    xor a
+    ld [wLoadA], a
+    ld [wLoadB], a
+    ld a, [wNeedA]
+    ld [wSlotA], a
+    and a
+    jr z, .b
+    dec a
+    ld b, 0
+    call LoadSlot
+.b:
+    ld a, [wNeedB]
+    ld [wSlotB], a
+    and a
+    ret z
+    dec a
+    ld b, 1
+LoadSlot:                       ; A = biome, B = slot
+    ld c, 3
+.part:
+    dec c
+    push af
+    push bc
+    call LoadSlotPart
+    pop bc
+    pop af
+    inc c
+    dec c
+    jr nz, .part
+    ret
+
+; Biome A's ground into slot B: C = 0 or 1 is half of its 4 tiles (32 bytes),
+; C = 2 its colours. Short enough for VBlank.
+LoadSlotPart:
+    ld e, a
+    ld a, c
+    cp 2
+    jr z, .pal
+    swap a
+    add a, a                    ; part * 32
+    ld l, a
+    ld h, e                     ; biome * 256: the ground is its first 4 tiles
+    push bc
+    ld de, BiomeTiles
+    add hl, de
+    ld d, h
+    ld e, l
+    pop bc
+    ld a, b
+    swap a
+    add a, a
+    add a, a                    ; slot * 64
+    ld l, a
+    ld a, c
+    swap a
+    add a, a
+    add a, l
+    ld l, a
+    ld h, HIGH($8000 + FRINGE_TILES * 16)
+    ld b, 32
+.copy:
+    ld a, [de]
+    ld [hl+], a
+    inc de
+    dec b
+    jr nz, .copy
+    ret
+.pal:
+    ld l, e
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl                  ; x32: the ground's palette is the biome's first
+    ld de, BiomePals
+    add hl, de
+    ld a, b
+    add a, 6
+    add a, a
+    add a, a
+    add a, a
+    or $80
+    ldh [rBCPS], a
+    ld b, 8
+.pals:
+    ld a, [hl+]
+    ldh [rBCPD], a
+    dec b
+    jr nz, .pals
+    ret

@@ -897,7 +897,8 @@ SPR_PUFF = 236
 BG_HEART = 40            # the title's mode pictures (4 background tiles each)
 BG_STAR = 44
 BLOCK_TILES = 48         # the current biome's 16 block tiles are copied here
-MAP_TILES = 64           # the map screen: a 16x16 square in colour 1, 2 and 3
+FRINGE_TILES = 64        # the next biome's ground at a border: 64-67 left/right, 68-71 up/down
+MAP_TILES = 72           # the map screen: a 16x16 square in colour 1, 2 and 3
 
 
 # ---------------------------------------------------------------- encoding

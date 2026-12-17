@@ -15,6 +15,8 @@ PlayEnter:
 EnterRegion:
     call GenRegion
     call StartCritters
+    call FringeNeeds
+    call MakeDrawCells
     ld a, [wBiome]
     ld b, a
     ld a, [wMusBiome]
@@ -32,6 +34,7 @@ EnterRegion:
     ldh [rSCY], a
     call LoadBiomePalettes
     call LoadBiomeTiles
+    call LoadFringes
     call DrawRegion
     call DrawHud
     call UpdateSprites

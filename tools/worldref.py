@@ -86,6 +86,38 @@ def biome_at(seed, x, y):
     return r.next() % NUM_BIOMES
 
 
+def borders(seed, x, y):
+    """Edges that lead into another biome: ((side, biome) or None for left/right,
+    the same for up/down). Side 0 is left/top, 1 right/bottom."""
+    here = biome_at(seed, x, y)
+    out = []
+    for steps in (((0, -1, 0), (1, 1, 0)), ((0, 0, -1), (1, 0, 1))):
+        found = None
+        for side, dx, dy in steps:
+            b = biome_at(seed, x + dx, y + dy)
+            if b != here:
+                found = (side, b)
+                break
+        out.append(found)
+    return tuple(out)
+
+
+def draw_cells(seed, x, y, cells):
+    """The cells as drawn: kind 5 along a top/bottom border, then kind 4 along
+    a left/right one (the next biome's ground)."""
+    cells = list(cells)
+    lr, ud = borders(seed, x, y)
+    if ud:
+        row = 7 if ud[0] else 0
+        for c in range(COLS):
+            cells[row * COLS + c] = 5
+    if lr:
+        col = 9 if lr[0] else 0
+        for r in range(ROWS):
+            cells[r * COLS + col] = 4
+    return cells
+
+
 def region(seed, x, y):
     """Returns (biome, cells[80], carrot cell index)."""
     biome = biome_at(seed, x, y)

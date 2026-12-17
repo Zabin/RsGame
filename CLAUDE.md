@@ -46,14 +46,18 @@ tests/test_game.py headless PyBoy checks
 - Bank 1 (tile attributes) only exists on the Game Boy Color: check `wIsCGB`
   before writing it, or the attributes land on the tiles on an original Game Boy.
 - Tile numbers: 0 blank, 1-37 font, 38-39 HUD carrot, 40-47 title mode
-  pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 192+
+  pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
+  the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
+  map squares, 192+
   sprites (204-211 the current biome's critter, frame*4; icons 228+, puff 236).
   `LoadBiomeTiles` copies a biome's blocks from `BiomeTiles` (256 bytes each)
   and its critter from `CritterTiles` (128 bytes each) on entering a screen,
   so adding a biome costs ROM, not VRAM. BG palettes:
-  0 text, 1-4 the biome's block kinds, 5 HUD carrot, 6-7 title pictures
-  (the map reuses 1-3 from `MapPals`, three biome colours each; map
-  squares are tiles 64-75).
+  0 text, 1-4 the biome's block kinds, 5 HUD carrot, 6-7 title pictures,
+  and while playing 6-7 are the ground of the biome across the left/right
+  and top/bottom border (the map reuses 1-3 from `MapPals`, three biome
+  colours each). David wants each biome to keep 4 palettes: don't trade
+  them away to fit two biomes on screen.
   Sprite palettes: 0 bunny, 1 carrot, 2 the biome's critter, 3 icons, 4 puff.
 - VRAM writes only with the LCD off or at the top of the frame
   (`VBlankWork`); set a dirty flag rather than writing from game logic.
@@ -64,5 +68,9 @@ tests/test_game.py headless PyBoy checks
   Draw blocks with `DrawBlock`/`DrawRun`, which wrap; `VBlankWork` writes
   SCX/SCY from `wSCX`/`wSCY`. Same-biome screen changes scroll
   (`StartScroll`); different-biome ones redraw with the LCD off (`EnterRegion`).
+- Biome borders: an edge into another biome shows that biome's ground one
+  block deep (`FringeNeeds`, `MakeDrawCells`). Only the drawing changes;
+  `wCells` and walking don't. `tools/worldref.py` `borders`/`draw_cells` is
+  the reference.
 - The assembler needs explicit `ldh` for $FF00-$FFFF and errors when a
   `jr` is out of range (use `jp`).

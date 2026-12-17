@@ -22,7 +22,7 @@ docs pipeline and its skills are still on `main`.
 
 | Button | What it does |
 |---|---|
-| D-pad | Walk. Walk off any edge and the world scrolls to the next screen |
+| D-pad | Walk. Walk off any edge and the world scrolls to the next screen. A strip of different ground along an edge means another biome lies that way |
 | A | Hop |
 | B | Hop in Cuddle mode, boop in Adventure mode |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |

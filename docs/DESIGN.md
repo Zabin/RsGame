@@ -49,3 +49,6 @@ finds carrots; the parent can switch on a gentle adventure with critters.
    scrolls smoothly (4 pixels a frame, drawn a few blocks per VBlank). Into a
    different biome the screen still changes at once, since its tiles and
    colours have to be loaded with the LCD off.
+5. **Biome borders (done):** an edge that leads into another biome shows a
+   strip of that biome's ground along it, so the player can see the change
+   coming. Each biome keeps all four of its colour sets.

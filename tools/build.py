@@ -56,6 +56,7 @@ def generate_data():
             f'DEF BG_STAR EQU {art.BG_STAR}',
             f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
             f'DEF MAP_TILES EQU {art.MAP_TILES}',
+            f'DEF FRINGE_TILES EQU {art.FRINGE_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}', '']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
