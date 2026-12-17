@@ -48,6 +48,22 @@ LoadGame:
     inc a
     ld [wLevel], a
 .fill:
+    ld a, [wWeapon]             ; a weapon that isn't learnt is the wand
+    and a
+    jr z, .weapon
+    cp 4
+    jr nc, .wand
+    ld e, a
+    ld d, 0
+    ld hl, wRanks - 1
+    add hl, de
+    ld a, [hl]
+    and a
+    jr nz, .weapon
+.wand:
+    xor a
+    ld [wWeapon], a
+.weapon:
     ld a, [wRanks + SK_BUBBLE]  ; the bubbles start full
     ld [wBubbles], a
     scf

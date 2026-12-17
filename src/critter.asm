@@ -534,16 +534,16 @@ TryHit:
     ld e, HIT_RANGE
     call BunnyWithin
     ret nc
-    ; THORNS: it hurts the critter that leapt (more with BIG SEED)
+    ; THORNS: it hurts the critter that leapt
     ld c, SK_THORNS
     call Rank
     and a
     jr z, .bubble
-    ld b, a
-    ld c, SK_BIG
-    call Rank
-    add a, b
-    ld b, a
+    ld e, a
+    ld d, 0
+    ld hl, ThornsDamage
+    add hl, de
+    ld b, [hl]
     ld hl, wCX
     call HurtCritter
     ld a, [wCHP]

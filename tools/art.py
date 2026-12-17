@@ -161,6 +161,7 @@ FONT = {
 }
 CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.'
 EXTRA_CHARS = {'+': 89}          # characters outside the main font block
+MARK_TILE = 90                   # the skill tree: points at the weapon in use
 
 
 def char_tile(ch):
@@ -917,9 +918,14 @@ HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
 HUD_BUBBLE = 86
 PIP_FULL = 87            # the skill tree's rank pips
 PIP_EMPTY = 88
-SPR_SHOT = 240           # a soap-bubble shot
-SPR_BALLOON = 242        # + (weapon - 1) * 2: a balloon with the weapon's letter
-SPR_CAPSULE = 248        # + (weapon - 1) * 2: the letter in a little gift box
+SPR_SHOT = 240           # the wand's soap bubble
+SPR_BALLOON = 242        # a balloon with a star
+SPR_CAPSULE = 244        # the star in a little gift box
+SPR_SEED = 246           # PUFF's dandelion seed
+SPR_FIZZ = 248           # FIZZ's little soda bubbles
+SPR_ACORN = 250          # ACORN's acorn
+SHOT_TILES = [SPR_SHOT, SPR_SEED, SPR_FIZZ, SPR_ACORN]
+SHOT_ATTRS = [0x14, 0x14, 0x14, 0x11]    # palette 4 (bubbles) or 1 (the carrot's browns)
 
 HUD_STAR_PIC = [
     '...33...', '...33...', '..3113..', '33311333', '31111113', '.311113.', '..3113..', '.311113.',
@@ -927,17 +933,19 @@ HUD_STAR_PIC = [
 ]
 HUD_BUBBLE_PIC = ['........', '..3333..', '.300113.', '.301113.', '.311113.', '.311113.', '..3333..', '........']
 PIP_FULL_PIC = ['........', '..3333..', '.322333.', '.323333.', '.333333.', '.333333.', '..3333..', '........']
+MARK_PIC = ['........', '....33..', '...313..', '..3113..', '.31113..', '..3113..', '...313..', '....33..']
 PIP_EMPTY_PIC = ['........', '..1111..', '.1....1.', '.1....1.', '.1....1.', '.1....1.', '..1111..', '........']
 SHOT_PIC = ['........', '..3333..', '.311223.', '.312223.', '.322223.', '.322223.', '..3333..', '........'] + ['........'] * 8
+SEED_PIC = ['.2.1.2..', '..212...', '2.111.2.', '.21312..', '2.111.2.', '..212...', '.2.3.2..', '...3....'] + ['........'] * 8
+FIZZ_PIC = ['....33..', '...3113.', '...3123.', '.33.33..', '3113....', '3123..3.', '.33..313', '......3.'] + ['........'] * 8
+ACORN_PIC = ['...2....', '..3333..', '.333333.', '.311113.', '.311113.', '..3113..', '...33...', '........'] + ['........'] * 8
 
 
-def letter_pixels(ch, ox, oy):
-    rows = FONT[ch].split()
-    return {(ox + x, oy + y) for y, r in enumerate(rows) for x, v in enumerate(r) if v == '1'}
+STAR5 = {(3, 2), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (2, 4), (3, 4), (4, 4), (2, 5), (4, 5)}
 
 
-def balloon(ch):
-    """8x16: a round red balloon with a yellow letter, and its string."""
+def balloon():
+    """8x16: a round red balloon with a yellow star, and its string."""
     g = [['.'] * 8 for _ in range(16)]
     inside = {(x, y) for y in range(12) for x in range(8)
               if ((x - 3.5) / 3.9) ** 2 + ((y - 5.2) / 5.6) ** 2 <= 1}
@@ -946,25 +954,23 @@ def balloon(ch):
     for x, y in inside:
         if any((x + dx, y + dy) not in inside for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
             g[y][x] = '3'
-    for x, y in letter_pixels(ch, 2, 2):
-        if 0 <= x < 7:
-            g[y][x] = '2'
+    for x, y in STAR5:
+        g[y][x] = '2'
     g[1][2] = '2'                    # a shine
     for y, x in ((11, 3), (12, 4), (13, 3), (14, 4), (15, 3)):
         g[y][x] = '3'
     return [''.join(r) for r in g]
 
 
-def gift(ch):
-    """8x16: the weapon's letter in a little yellow box with a red bow."""
+def gift():
+    """8x16: a star in a little yellow box with a red bow (a gift of stars)."""
     g = [['.'] * 8 for _ in range(16)]
     for y in range(5, 16):
         for x in range(8):
             edge = y in (5, 15) or x in (0, 7)
             g[y][x] = '3' if edge else '2'
-    for x, y in letter_pixels(ch, 1, 7):
-        if 0 < x < 7 and y < 15:
-            g[y][x] = '1'
+    for x, y in STAR5:
+        g[y + 6][x] = '1'
     for y, row in ((2, '.33..33.'), (3, '3113113.'), (4, '.33113..')):
         g[y] = list(row)
     return [''.join(r) for r in g]
@@ -1021,13 +1027,12 @@ def tile_table():
     star = [r.ljust(8, '.') for r in HUD_STAR_PIC]
     t[HUD_STAR], t[HUD_STAR + 1] = star[:8], star[8:]
     t[HUD_BUBBLE], t[PIP_FULL], t[PIP_EMPTY] = HUD_BUBBLE_PIC, PIP_FULL_PIC, PIP_EMPTY_PIC
+    t[MARK_TILE] = MARK_PIC
     t[EXTRA_CHARS['+']] = font_tile('+')
     t[SPR_SHOT], t[SPR_SHOT + 1] = SHOT_PIC[:8], SHOT_PIC[8:]
-    for i, ch in enumerate('SRH'):
-        pic = balloon(ch)
-        t[SPR_BALLOON + i * 2], t[SPR_BALLOON + i * 2 + 1] = pic[:8], pic[8:]
-        pic = gift(ch)
-        t[SPR_CAPSULE + i * 2], t[SPR_CAPSULE + i * 2 + 1] = pic[:8], pic[8:]
+    for base, pic in ((SPR_BALLOON, balloon()), (SPR_CAPSULE, gift()), (SPR_SEED, SEED_PIC),
+                      (SPR_FIZZ, FIZZ_PIC), (SPR_ACORN, ACORN_PIC)):
+        t[base], t[base + 1] = pic[:8], pic[8:]
     for colour in (1, 2, 3):
         for i, tile in enumerate(split16(map_square(colour))):
             t[MAP_TILES + (colour - 1) * 4 + i] = tile

@@ -34,15 +34,8 @@ FIELDS = ('x', 'y', 'state', 'timer', 'dir', 'sx', 'sy', 'face', 'hp', 'flash')
 DIRS = ('up', 'down', 'left', 'right')
 SK = {n: i for i, (n, _, _) in enumerate(balance.SKILLS)}
 
-BUILDS = {
-    # the order a bot spends its points in (each name is one point)
-    'power': ['BIG', 'QUICK', 'BIG', 'PIERCE', 'QUICK', 'BIG', 'PIERCE', 'QUICK', 'PIERCE',
-              'BUBBLE', 'ZOOM', 'BUBBLE', 'MEND', 'HOP', 'MAGNET', 'BUBBLE', 'THORNS', 'MEND', 'ZOOM'],
-    'guard': ['BUBBLE', 'BIG', 'MEND', 'BUBBLE', 'THORNS', 'BUBBLE', 'MEND', 'THORNS', 'MEND',
-              'THORNS', 'QUICK', 'BIG', 'PIERCE', 'ZOOM', 'BIG', 'QUICK', 'HOP', 'MAGNET', 'ZOOM'],
-    'speed': ['ZOOM', 'BIG', 'HOP', 'ZOOM', 'MAGNET', 'QUICK', 'ZOOM', 'HOP', 'MAGNET', 'HOP',
-              'MAGNET', 'BIG', 'PIERCE', 'BUBBLE', 'BIG', 'QUICK', 'MEND', 'BUBBLE', 'THORNS'],
-}
+# the order a bot spends its points in (each name is one point), shared with the model
+from montecarlo import BUILDS, best_distance  # noqa: E402
 
 
 class Game:
@@ -100,6 +93,8 @@ def learnable(g, skill):
     rk, level = g.ranks(), g['wLevel']
     if rk[skill] >= balance.MAX_RANK:
         return False
+    if skill < 3:                       # the WEAPON branch is always open
+        return True
     tier = skill % 3
     if tier == 1 and (level < balance.TIER2_LEVEL or rk[skill - 1] == 0):
         return False
@@ -109,7 +104,7 @@ def learnable(g, skill):
 
 
 class Bot:
-    def __init__(self, style, seed, build='power', rng_seed=1, rom=ROM):
+    def __init__(self, style, seed, build='puff', rng_seed=1, rom=ROM):
         self.rom = rom
         self.style, self.seed, self.build = style, seed, build
         self.rnd = random.Random(rng_seed)
@@ -146,7 +141,6 @@ class Bot:
         self.log['screens'] += 1
         self.log['max_tier'] = max(self.log['max_tier'], g['wTier'])
         self.engaged = {}
-        self.reach = balance.SHOT_LIFE * 3 - 12     # how far a shot flies, less a margin
         self.detour = 0
         self.last_pos = (g['wPlayerX'], g['wPlayerY'])
         self.still = 0
@@ -335,8 +329,15 @@ class Bot:
         px, py = self.player()
         return abs(c['y'] - py) <= 5 or abs(c['x'] - px) <= 5
 
+    def reach(self):
+        """Where this weapon is best fired from, plus a little slack."""
+        g = self.g
+        w = g['wWeapon']
+        return best_distance(w, g.ranks()[w - 1] if w else 0) + 6
+
     def fight(self, c):
         g = self.g
+        reach = self.reach()
         px, py = self.player()
         dx, dy = c['x'] - px, c['y'] - py
         if abs(dx) >= abs(dy):              # shoot sideways
@@ -344,7 +345,7 @@ class Bot:
                 return self.steer(px, c['y'], 2)
             if abs(dx) < 12:                # too close: back off
                 return ['left'] if dx > 0 else ['right']
-            if abs(dx) > self.reach:        # out of range: walk closer
+            if abs(dx) > reach:        # out of range: walk closer
                 return ['right'] if dx > 0 else ['left']
             aim = 0 if dx > 0 else 4
             face = 'right' if dx > 0 else 'left'
@@ -353,7 +354,7 @@ class Bot:
                 return self.steer(c['x'], py, 2)
             if abs(dy) < 12:
                 return ['up'] if dy > 0 else ['down']
-            if abs(dy) > self.reach:
+            if abs(dy) > reach:
                 return ['down'] if dy > 0 else ['up']
             aim = 2 if dy > 0 else 6
             face = 'down' if dy > 0 else 'up'
@@ -405,7 +406,7 @@ class Bot:
         self.start()
         g = self.g
         prev = {'blink': 0, 'bubbles': g['wBubbles'], 'hp': {}, 'level': g['wLevel'],
-                'weap': (g['wWeapon'], [g.m[SYMS['wWeapLv'] + k] for k in range(4)])}
+                'bal': g['wBalState']}
         self.log['level_at'][1] = 0
         end = g.frame + frames
         while g.frame < end:
@@ -432,6 +433,7 @@ class Bot:
                     self.log['stuck_screens'] += 1
                 self.enter_screen()
                 prev['hp'] = {}
+                prev['bal'] = g['wBalState']
             self.act()
             g.tick()
             pc = g.pb.register_file.PC
@@ -459,14 +461,15 @@ class Bot:
                 for k in range(prev['level'] + 1, lv + 1):
                     self.log['level_at'][k] = g.frame
                 prev['level'] = lv
-            weap = (g['wWeapon'], [g.m[SYMS['wWeapLv'] + k] for k in range(4)])
-            if weap != prev['weap']:
+            bal = g['wBalState']
+            if prev['bal'] == 3 and bal == 0:   # a star gift picked up
                 self.log['gifts'] += 1
-                prev['weap'] = weap
+            prev['bal'] = bal
         self.log['frames'] = frames
         self.log['level'] = g['wLevel']
         self.log['ranks'] = g.ranks()
-        self.log['weapon'] = (g['wWeapon'], [g.m[SYMS['wWeapLv'] + k] for k in range(4)])
+        w = g['wWeapon']
+        self.log['weapon'] = (balance.WEAPONS[w], g.ranks()[w - 1] if w else 0)
         self.log['carrots'] = int(f"{g['wCarrotsHi']:02X}{g['wCarrotsLo']:02X}")
         g.stop()
         for f in (self.path, ram):
@@ -477,8 +480,9 @@ class Bot:
 
 def summary(logs):
     out = {}
-    for style in sorted({lg['style'] for lg in logs}):
-        ls = [lg for lg in logs if lg['style'] == style]
+    for style in sorted({(lg['style'], lg['build']) for lg in logs}):
+        ls = [lg for lg in logs if (lg['style'], lg['build']) == style]
+        style = f"{style[0]} {style[1]}"
         mins = ls[0]['frames'] / 3600
         calms = [c for lg in ls for c in lg['calms']]
         by_tier = {}
@@ -514,7 +518,7 @@ def main():
     ap.add_argument('--minutes', type=float, default=6)
     ap.add_argument('--seeds', type=int, default=4)
     ap.add_argument('--styles', default='careful,rusher,masher')
-    ap.add_argument('--build', default='power')
+    ap.add_argument('--build', default='puff')
     ap.add_argument('--json')
     ap.add_argument('--rom', default=ROM)
     a = ap.parse_args()
@@ -523,10 +527,10 @@ def main():
     seeds = [0x1234 + 0x3B1 * k for k in range(a.seeds)]
     for style in a.styles.split(','):
         for k, seed in enumerate(seeds):
-            build = a.build if style != 'careful' else list(BUILDS)[k % len(BUILDS)] \
+            build = list(BUILDS)[k % len(BUILDS)] \
                 if a.build == 'mix' else a.build
             log = Bot(style, seed, build, rng_seed=k, rom=a.rom).run(frames)
-            print(f"{style:8s} seed {seed:04X} {build:6s} level {log['level']:2d} "
+            print(f"{style:8s} seed {seed:04X} {build:5s} level {log['level']:2d} "
                   f"screens {log['screens']:3d} calms {len(log['calms']):3d} hits {log['hits']:3d} "
                   f"gifts {log['gifts']:2d} gave up {log['gave_up']} crash {log['crash']}", flush=True)
             logs.append(log)

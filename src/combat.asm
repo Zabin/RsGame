@@ -4,9 +4,11 @@
 ; Shots calm critters down: each has a few hit points by the screen's tier,
 ; and at 0 it giggles and becomes a friend for the rest of the visit, which
 ; gives stars. Stars make levels, and each level gives a skill point for the
-; tree (tree.asm). Some screens have a balloon with a letter; popping it
-; drops the letter, and picking that up changes the weapon or raises its
-; level (Contra style). Every number lives in tools/balance.py.
+; tree (tree.asm), where the WEAPON branch holds three ways to shoot: PUFF (a
+; short, wide burst), FIZZ (fast and wobbly) and ACORN (slow, far, strong).
+; Until one is learnt the bunny has its bubble wand. Some screens have a
+; balloon; popping it drops a gift of stars. Every number lives in
+; tools/balance.py.
 ; Nothing here runs in Cuddle mode.
 
 DEF SHOT_SIZE   EQU 6           ; x, y (centre), vx, vy, life, flags
@@ -14,7 +16,7 @@ DEF SF_HIT0     EQU 0           ; flags: already went through critter 0 / 1
 DEF SF_HIT1     EQU 1
 DEF SF_PIERCE   EQU 2
 DEF SF_FAST     EQU 3
-DEF SF_HOMING   EQU 4
+DEF SF_WOBBLE   EQU 4           ; only in FlagTable: turn each shot a little
 
 DEF BAL_NONE    EQU 0
 DEF BAL_FLY     EQU 1
@@ -24,9 +26,9 @@ DEF POP_LEN     EQU 12
 DEF FLASH_LEN   EQU 8
 DEF LVL_FLASH   EQU 90
 
-DEF SK_BIG      EQU 0
-DEF SK_QUICK    EQU 1
-DEF SK_PIERCE   EQU 2
+DEF SK_PUFF     EQU 0
+DEF SK_FIZZ     EQU 1
+DEF SK_ACORN    EQU 2
 DEF SK_BUBBLE   EQU 3
 DEF SK_MEND     EQU 4
 DEF SK_THORNS   EQU 5
@@ -186,109 +188,50 @@ CombatTick:
     dec [hl]
     ret
 
-; DE = rank(skill C) * 16 + weapon * 4 + that weapon's level: an index into
-; the tables build.py makes from tools/balance.py.
-WeaponIndex:
-    call Rank
-    swap a
-    ld b, a
+; DE = weapon * 4 + its rank (the wand is 0): an index into the weapon
+; tables build.py makes from tools/balance.py.
+WeaponSlot:
     ld a, [wWeapon]
+    and a
+    jr z, .wand
     ld e, a
     ld d, 0
-    ld hl, wWeapLv
+    ld hl, wRanks - 1
     add hl, de
     ld a, e
     add a, a
     add a, a
-    add a, b
     add a, [hl]
+.wand:
     ld e, a
     ld d, 0
     ret
 
 ; A = the damage one shot does now.
 ShotDamage:
-    ld c, SK_BIG
-    call WeaponIndex
+    call WeaponSlot
     ld hl, DamageTable
-    add hl, de
-    ld a, [hl]
-    ret
-
-; A = the weapon level of the current weapon (0 for the seed shooter).
-WeaponLevel:
-    ld a, [wWeapon]
-    ld e, a
-    ld d, 0
-    ld hl, wWeapLv
     add hl, de
     ld a, [hl]
     ret
 
 ; One volley of the current weapon.
 FireVolley:
-    ld c, SK_QUICK
-    call WeaponIndex
+    call WeaponSlot
     ld hl, FireCdTable
     add hl, de
     ld a, [hl]
     ld [wFireCD], a
-    ; flags and life
-    ld c, SK_PIERCE
-    call Rank
-    ld b, a                     ; B = pierce rank
-    ld c, 0                     ; C = flags
-    and a
-    jr z, .nopierce
-    set SF_PIERCE, c
-.nopierce:
-    ld a, b                     ; life = SHOT_LIFE + PIERCE_LIFE * rank
-    ld d, SHOT_LIFE
-    and a
-    jr z, .lifed
-.lifeadd:
-    ld a, d
-    add a, PIERCE_LIFE
-    ld d, a
-    dec b
-    jr nz, .lifeadd
-.lifed:
-    push de
-    call WeaponLevel
-    pop de
-    ld b, a                     ; B = weapon level
-    ld a, [wWeapon]
-    cp 2
-    jr nz, .notrapid
-    ld a, b
-    cp 2
-    jr c, .flagsdone
-    set SF_FAST, c
-    cp 3
-    jr c, .flagsdone
-    set SF_PIERCE, c
-    jr .flagsdone
-.notrapid:
-    cp 3
-    jr nz, .flagsdone
-    set SF_HOMING, c
-    ld a, d
-    add a, HOMING_LIFE
-    ld d, a
-.flagsdone:
-    ld a, d
+    ld hl, LifeTable
+    add hl, de
+    ld a, [hl]
     ld [wTmp], a                ; life
-    ld a, c
+    ld hl, FlagTable
+    add hl, de
+    ld a, [hl]
     ld [wTmp + 1], a            ; flags
-    ; the directions: VolleyTable[weapon * 4 + level] points at offsets ending in $80
-    ld a, [wWeapon]
-    add a, a
-    add a, a
-    add a, b
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, VolleyTable
+    ld hl, VolleyTable          ; its directions, as offsets ending in $80
+    add hl, de
     add hl, de
     ld a, [hl+]
     ld h, [hl]
@@ -299,6 +242,21 @@ FireVolley:
     jr z, .sound
     push hl
     ld b, a
+    ld a, [wTmp + 1]            ; wobble: a sixteenth either way, in turn
+    bit SF_WOBBLE, a
+    jr z, .aim
+    ld hl, wWobble
+    inc [hl]
+    ld a, [hl]
+    and 15
+    ld e, a
+    ld d, 0
+    ld hl, WobbleTable
+    add hl, de
+    ld a, [hl]
+    add a, b
+    ld b, a
+.aim:
     ld a, [wAim]
     add a, a
     add a, b
@@ -414,13 +372,6 @@ ShotTick:
     call ShotMove
     jr c, .kill
 .moved:
-    ; homing: steer toward the first critter that is not calm yet
-    ld bc, 5
-    add hl, bc
-    bit SF_HOMING, [hl]
-    ld h, d
-    ld l, e
-    call nz, ShotSteer
     ; the balloon
     call ShotBalloon
     jr c, .used
@@ -475,79 +426,6 @@ ShotMove:
 .out:
     pop hl
     scf
-    ret
-
-; Turn the homing shot at HL (= DE) a little toward its target.
-ShotSteer:
-    ld a, [wFrame]
-    and 3
-    ret nz
-    ld a, [wCritCount]
-    ld b, a
-    ld hl, wCritters
-.find:
-    push hl
-    ld a, l
-    add a, 8
-    ld l, a
-    ld a, h
-    adc a, 0
-    ld h, a
-    ld a, [hl]                  ; HP
-    pop hl
-    and a
-    jr nz, .found
-    ld a, l
-    add a, CRIT_SIZE
-    ld l, a
-    ld a, h
-    adc a, 0
-    ld h, a
-    dec b
-    jr nz, .find
-    ld h, d
-    ld l, e
-    ret
-.found:
-    ld a, [hl+]                 ; target centre
-    add a, 8
-    ld b, a
-    ld a, [hl]
-    add a, 8
-    ld c, a
-    ld h, d
-    ld l, e
-    ld a, [hl+]                 ; x
-    inc hl
-    push hl                     ; HL = vx
-    call .turn
-    pop hl
-    ld h, d
-    ld l, e
-    inc hl
-    ld a, [hl+]                 ; y
-    inc hl
-    ld b, c
-    call .turn
-    ld h, d
-    ld l, e
-    ret
-.turn:                          ; nudge the speed at HL toward B from A, -3..3
-    cp b
-    ld a, [hl]
-    jr z, .done
-    jr nc, .less
-    cp 3
-    ret z
-    inc a
-    jr .store
-.less:
-    cp $FD
-    ret z
-    dec a
-.store:
-    ld [hl], a
-.done:
     ret
 
 ; Carry set if the shot at DE popped the balloon.
@@ -768,7 +646,7 @@ BalloonTick:
     jr z, .pop
     cp BAL_CAPSULE
     ret nz
-    ; the letter on the ground: walk onto it
+    ; the gift on the ground: walk onto it
     ld a, [wBalX]
     ld b, a
     ld a, [wPlayerX]
@@ -782,8 +660,7 @@ BalloonTick:
     ret nc
     xor a
     ld [wBalState], a
-    ld a, [wBalType]
-    jp GainWeapon
+    jp GiftStars
 .fly:
     ld hl, wBalTimer
     ld a, [hl]
@@ -818,7 +695,7 @@ BalloonTick:
     ld hl, wBalTimer
     dec [hl]
     ret nz
-    ; the letter drops where the balloon was, onto open ground
+    ; the gift drops where the balloon was, onto open ground
     ld a, [wBalX]
     cp EDGE_RIGHT + 4
     jr c, .xok
@@ -845,30 +722,15 @@ BalloonTick:
     ld [wBalState], a
     ret
 
-; Pick up weapon A: the same one goes up a level (to 3), another one is
-; switched to, keeping the level it had (at least 1).
-GainWeapon:
-    ld b, a
+; The gift: a handful of stars, more on harder screens.
+GiftStars:
+    ld a, [wTier]
     ld e, a
     ld d, 0
-    ld hl, wWeapLv
+    ld hl, GiftStarTable
     add hl, de
-    ld a, [wWeapon]
-    cp b
-    jr nz, .switch
     ld a, [hl]
-    cp MAX_RANK
-    jr nc, .done
-    inc [hl]
-    jr .done
-.switch:
-    ld a, b
-    ld [wWeapon], a
-    ld a, [hl]
-    and a
-    jr nz, .done
-    inc [hl]
-.done:
+    call AddXP
     ld a, 1
     ld [wHudDirty], a
     ld hl, SfxPower
@@ -932,7 +794,7 @@ MendTick:
     ld hl, SfxPick
     jp SfxPlay
 
-; MAGNET: carrots and letters close to the bunny drift toward it.
+; MAGNET: carrots and gifts close to the bunny drift toward it.
 MagnetTick:
     ld c, SK_MAGNET
     call Rank
@@ -1009,9 +871,20 @@ MagnetTick:
 
 ; ---------------------------------------------------------------- drawing
 
-; Shots (objects 16-21), the balloon or its letter (22, with the pop puff at
+; Shots (objects 16-21), the balloon or its gift (22, with the pop puff at
 ; 12-13) and the level-up star over the bunny (23).
 DrawCombat:
+    ld a, [wWeapon]             ; each weapon's own shot picture
+    ld e, a
+    ld d, 0
+    ld hl, ShotTiles
+    add hl, de
+    ld a, [hl]
+    ld [wTmp + 4], a
+    ld hl, ShotAttrs
+    add hl, de
+    ld a, [hl]
+    ld [wTmp + 5], a
     ld hl, ShadowOAM + 16 * 4
     ld de, wShots
     ld b, MAX_SHOTS
@@ -1038,9 +911,9 @@ DrawCombat:
     ld [hl+], a
     ld a, b
     ld [hl+], a
-    ld a, SPR_SHOT
+    ld a, [wTmp + 4]
     ld [hl+], a
-    ld a, $14                   ; soap bubbles, in the puff's palette
+    ld a, [wTmp + 5]
     ld [hl+], a
     jr .nextshot
 .hide:
@@ -1090,15 +963,10 @@ DrawCombat:
     jr .star
 .balloon:
     ld d, SPR_BALLOON
-    jr .letter
+    jr .gift
 .capsule:
     ld d, SPR_CAPSULE
-.letter:
-    ld a, [wBalType]
-    dec a
-    add a, a
-    add a, d
-    ld d, a
+.gift:
     ld a, [wBalY]
     add a, 16
     ld [hl+], a
@@ -1164,17 +1032,3 @@ ShotVel:
 AimTable:
     db $FF, 0, 4, $FF, 6, 7, 5, $FF, 2, 1, 3, $FF, $FF, $FF, $FF, $FF
 
-; Each weapon's directions, as offsets from the aim in sixteenths.
-VolleyTable:
-    dw VolOne, VolOne, VolOne, VolOne               ; seed
-    dw VolThree, VolThree, VolFive, VolFive         ; spread
-    dw VolOne, VolOne, VolOne, VolOne               ; rapid
-    dw VolOne, VolOne, VolTwo, VolThree             ; homing
-VolOne:
-    db 0, $80
-VolTwo:
-    db $FF, 1, $80
-VolThree:
-    db $FF, 0, 1, $80
-VolFive:
-    db $FE, $FF, 0, 1, 2, $80

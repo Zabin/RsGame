@@ -23,20 +23,39 @@ TIER3_LEVEL = 6                 # the bottom row at level 6
 MAX_RANK = 3
 
 # ---- shots
-SHOT_LIFE = 28                  # frames (about 84 pixels)
-PIERCE_LIFE = 8                 # more frames per rank of PIERCE
-HOMING_LIFE = 10
-FIRE_CD = 16                    # frames between shots
-QUICK_CD = 3                    # fewer frames per rank of QUICK PAW
-MIN_CD = 4
 MAX_SHOTS = 6
 SHOT_HIT = 11                   # how near a shot's centre must come to a critter's
+# A shot steps about 3 pixels a frame (4.5 for a fast one).
 
-# ---- weapons from balloons: 0 seed (start), 1 spread, 2 rapid, 3 homing
-WEAPON_LETTERS = '.SRH'
+# ---- weapons: the bubble wand to start, and three styles learnt in the tree's
+# WEAPON branch. Each rank is (frames between volleys, frames a shot lives,
+# calm per hit, directions in sixteenths from the aim, wobble, fast, pierce).
+# Wobble turns some shots a sixteenth either way, in a fixed pattern.
+WEAPONS = ['WAND', 'PUFF', 'FIZZ', 'ACORN']
+WEAPON_LETTERS = '.PFA'
+_WAND = (16, 28, 1, [0], 0, 0, 0)
+WEAPON_RANKS = {
+    0: [_WAND] * 4,
+    # dandelion puff: a short, wide burst. Strong up close, nothing far off.
+    1: [_WAND, (24, 12, 1, [-1, 0, 1], 0, 0, 0),
+        (18, 14, 1, [-2, -1, 0, 1, 2], 0, 0, 0),
+        (13, 14, 1, [-2, -1, 0, 1, 2], 0, 0, 0)],
+    # fizz: soda bubbles, fast and wobbly. Many miss from far away.
+    2: [_WAND, (10, 22, 1, [0], 1, 0, 0),
+        (7, 24, 1, [0], 1, 0, 0),
+        (5, 26, 1, [0], 1, 0, 0)],
+    # acorn: slow, straight, far and strong; it goes through at rank 3.
+    3: [_WAND, (40, 32, 3, [0], 0, 1, 0),
+        (34, 32, 4, [0], 0, 1, 0),
+        (28, 32, 5, [0], 0, 1, 1)],
+}
+WOBBLE = [0, 1, 0, -1] * 4   # FIZZ: each shot in turn (half go straight)
+
+# ---- balloons: a gift of stars
 BALLOON_ODDS = 4                # 1 in this many screens with a carrot has a balloon
 BALLOON_RISE = 3                # frames per pixel up
 BALLOON_DELAY = 30              # frames before it starts rising
+GIFT_STARS = [3, 4, 6, 8, 10, 12]   # stars in a gift, by tier
 
 # ---- guard and speed
 BUBBLE_BLINK = 30               # frames of blinking after a bubble pops
@@ -47,41 +66,28 @@ MAGNET_RANGE = [0, 24, 40, 56]
 
 # The skill tree: three branches of three, top to bottom. Index = branch * 3 + tier.
 SKILLS = [
-    ('BIG',    'BIG SEED',  'DAMAGE +1 A RANK'),
-    ('QUICK',  'QUICK PAW', 'FIRE FASTER'),
-    ('PIERCE', 'PIERCE',    'GOES THROUGH. FARTHER'),
+    ('PUFF',   'PUFF',      'CLOSE WIDE BURST'),
+    ('FIZZ',   'FIZZ',      'FAST BUT WOBBLY'),
+    ('ACORN',  'ACORN',     'FAR STRONG BUT SLOW'),
     ('BUBBLE', 'BUBBLE',    'BLOCKS 1 HIT A RANK'),
-    ('MEND',   'MEND',      'BUBBLES REFILL FASTER'),
+    ('MEND',   'MEND',      'BUBBLES COME BACK'),
     ('THORNS', 'THORNS',    'LEAPERS GET HURT'),
     ('ZOOM',   'ZOOM',      'WALK FASTER'),
     ('HOP',    'BIG HOP',   'LONGER SAFE HOPS'),
     ('MAGNET', 'MAGNET',    'PULLS CARROTS NEAR'),
 ]
-BRANCHES = ['POWER', 'GUARD', 'SPEED']
-SK_BIG, SK_QUICK, SK_PIERCE, SK_BUBBLE, SK_MEND, SK_THORNS, SK_ZOOM, SK_HOP, SK_MAGNET = range(9)
+BRANCHES = ['WEAPON', 'GUARD', 'SPEED']
+SK_PUFF, SK_FIZZ, SK_ACORN, SK_BUBBLE, SK_MEND, SK_THORNS, SK_ZOOM, SK_HOP, SK_MAGNET = range(9)
+THORNS_DAMAGE = [0, 2, 3, 5]
 
 
-def fire_cd(quick, weapon, wlevel):
-    cd = FIRE_CD - QUICK_CD * quick
-    if weapon == 2:
-        cd = cd - cd // 4 if wlevel == 1 else cd // 2
-    return max(MIN_CD, cd)
+def weapon(w, rank):
+    """(cooldown, life, damage, directions, wobble, fast, pierce) of weapon w at a rank."""
+    return WEAPON_RANKS[w][rank if w else 0]
 
 
-def damage(big, weapon, wlevel):
-    return 1 + big + (1 if weapon == 1 and wlevel == 3 else 0)
-
-
-def shots_per_volley(weapon, wlevel):
-    if weapon == 1:
-        return 3 if wlevel == 1 else 5
-    if weapon == 3:
-        return wlevel
-    return 1
-
-
-def thorns_damage(thorns, big):
-    return thorns + big if thorns else 0
+def thorns_damage(thorns):
+    return THORNS_DAMAGE[thorns]
 
 
 def tier(x, y):
@@ -89,3 +95,7 @@ def tier(x, y):
         v &= 0xFF
         return min(v, 256 - v)
     return min(NUM_TIERS - 1, max(d(x), d(y)) // TIER_STEP)
+
+
+for _name, _, _effect in SKILLS:
+    assert len(_name) <= 6 and len(_effect) <= 20, (_name, _effect)

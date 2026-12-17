@@ -52,20 +52,45 @@ RUSHER = Player(align=6.0, accuracy=0.3, dodge=0.0, leap_reach=0.6, walk=8.0, ba
 def learnable(ranks, level, skill):
     if ranks[skill] >= B.MAX_RANK:
         return False
+    if skill < 3:                       # the WEAPON branch is open from the start
+        return True
     tier = skill % 3
     need = {1: B.TIER2_LEVEL, 2: B.TIER3_LEVEL}.get(tier, 1)
     return level >= need and (tier == 0 or ranks[skill - 1] > 0)
 
 
-BUILDS = {
-    'power': ['BIG', 'QUICK', 'BIG', 'PIERCE', 'QUICK', 'BIG', 'PIERCE', 'QUICK', 'PIERCE',
-              'BUBBLE', 'ZOOM', 'BUBBLE', 'MEND', 'HOP', 'MAGNET', 'BUBBLE', 'THORNS', 'MEND', 'ZOOM'],
-    'guard': ['BUBBLE', 'BIG', 'MEND', 'BUBBLE', 'THORNS', 'BUBBLE', 'MEND', 'THORNS', 'MEND',
-              'THORNS', 'QUICK', 'BIG', 'PIERCE', 'ZOOM', 'BIG', 'QUICK', 'HOP', 'MAGNET', 'ZOOM'],
-    'speed': ['ZOOM', 'BIG', 'HOP', 'ZOOM', 'MAGNET', 'QUICK', 'ZOOM', 'HOP', 'MAGNET', 'HOP',
-              'MAGNET', 'BIG', 'PIERCE', 'BUBBLE', 'BIG', 'QUICK', 'MEND', 'BUBBLE', 'THORNS'],
-    'none': [],
-}
+def build(weapon):
+    """A weapon first, with GUARD and SPEED between its ranks."""
+    w = [weapon] * 3 if weapon else []
+    rest = ['BUBBLE', 'ZOOM', 'BUBBLE', 'MEND', 'BUBBLE', 'THORNS', 'ZOOM', 'HOP', 'MEND',
+            'THORNS', 'MAGNET', 'ZOOM', 'HOP', 'MEND', 'THORNS', 'MAGNET', 'HOP', 'MAGNET']
+    if not w:
+        return rest
+    return [w[0], 'BUBBLE', w[1], 'ZOOM', w[2]] + rest[2:]
+
+
+BUILDS = {'puff': build('PUFF'), 'fizz': build('FIZZ'), 'acorn': build('ACORN'), 'wand': build(None)}
+
+
+def volley_hits(w, rank, dist, bal=B):
+    """How many shots of one volley reach a critter DIST pixels away, if the
+    bunny is lined up on it (a shot turned k sixteenths passes it by
+    dist * tan(k * 22.5 degrees))."""
+    _, life, _, dirs, wob, fast, _ = bal.weapon(w, rank)
+    if dist > life * (4.5 if fast else 3):
+        return 0.0
+    offs = bal.WOBBLE if wob else [0]
+    hit = 0.0
+    for d in dirs:
+        hit += sum(dist * math.tan(math.pi / 8 * abs(d + o)) <= bal.SHOT_HIT for o in offs) / len(offs)
+    return hit
+
+
+def best_distance(w, rank, bal=B):
+    """Where a sensible player stands to shoot: as far off as still lands most
+    of what it can, at least 16 and at most 60 pixels."""
+    top = max(volley_hits(w, rank, d, bal) for d in range(16, 61, 2))
+    return max(d for d in range(16, 61, 2) if volley_hits(w, rank, d, bal) >= 0.8 * top)
 
 
 class Session:
@@ -73,7 +98,7 @@ class Session:
         self.p, self.build, self.seed, self.r, self.route, self.B = player, build, seed, rnd, route, bal
         self.level, self.xp, self.points = 1, 0, 0
         self.ranks = [0] * 9
-        self.weapon, self.wlv = 0, [0, 0, 0, 0]
+        self.weapon = 0
         self.bubbles = 0
         self.t = 0.0
         self.x, self.y = 0, 0
@@ -91,6 +116,8 @@ class Session:
                 return
             self.ranks[want] += 1
             self.points -= 1
+            if want < 3:
+                self.weapon = want + 1
             if want == SK['BUBBLE']:
                 self.bubbles += 1
 
@@ -103,14 +130,6 @@ class Session:
             self.points += 1
             self.log['level_at'][self.level] = self.t
         self.spend()
-
-    def gift(self, w):
-        if self.weapon == w:
-            self.wlv[w] = min(self.B.MAX_RANK, self.wlv[w] + 1)
-        else:
-            self.weapon = w
-            self.wlv[w] = max(1, self.wlv[w])
-        self.log['gifts'] += 1
 
     def next_screen(self):
         if self.route == 'right':
@@ -137,15 +156,16 @@ class Session:
         gift = worldref.balloon(self.seed, x, y)
         if gift and r.random() < p.balloon:
             self.t += 1.0 / zoom
-            self.gift(gift[0])
+            self.log['gifts'] += 1
+            self.gain(b.GIFT_STARS[tier])
 
-        w, lv = self.weapon, self.wlv[self.weapon]
-        cd = b.fire_cd(self.rank('QUICK'), w, lv) / FPS
-        dmg = b.damage(self.rank('BIG'), w, lv)
-        vol = b.shots_per_volley(w, lv)
-        acc = p.accuracy + (0.25 if w == 3 else 0) + 0.05 * self.rank('PIERCE')
-        acc = min(0.95, acc)
-        extra = 0.35 if w == 1 else (0.5 if w == 3 else 0)  # more of a volley lands
+        w = self.weapon
+        rank = self.ranks[w - 1] if w else 0
+        cdf, _, dmg, dirs, _, _, _ = b.weapon(w, rank)
+        cd = cdf / FPS
+        dist = best_distance(w, rank, b)
+        per_shot = volley_hits(w, rank, dist, b) / len(dirs)
+        reach = min(0.95, p.leap_reach * 48 / dist)     # leaps land more often up close
         hp = b.CRITTER_HP[tier]
         cycle = (b.REST_BY_TIER[tier] + WARN_LEN + LEAP_LEN) / FPS
 
@@ -162,16 +182,15 @@ class Session:
             left = hp
             while left > 0:
                 fight += cd
-                landed = r.random() < acc
-                if landed:
-                    left -= dmg * (1 + sum(r.random() < extra for _ in range(vol - 1)))
+                if r.random() < p.accuracy:           # lined up well enough
+                    left -= dmg * sum(r.random() < per_shot for _ in dirs)
             # leaps while it was being fought (every critter on the screen may leap)
             leaps = fight / cycle * min(crits, 2)
             for _ in range(int(leaps) + (r.random() < leaps % 1)):
-                if r.random() > p.leap_reach or r.random() < hop_safe:
+                if r.random() > reach or r.random() < hop_safe:
                     continue
                 if self.rank('THORNS'):
-                    left -= b.thorns_damage(self.rank('THORNS'), self.rank('BIG'))
+                    left -= b.thorns_damage(self.rank('THORNS'))
                 if self.bubbles:
                     self.bubbles -= 1
                     self.log['saves'] += 1
@@ -244,7 +263,7 @@ def fit(bot_json, minutes=20, n=12):
                 for walk in (4.0, 6.0, 8.0):
                     for skip in (0.0, 0.15, 0.3):
                         pl = Player(align=align, accuracy=acc, leap_reach=reach, walk=walk, skip=skip)
-                        rp = report(sessions(pl, 'power', minutes, n, 'right'))
+                        rp = report(sessions(pl, 'wand', minutes, n, 'right'))
                         got = (rp['calms_per_min'], rp['hits_per_min'], rp['screens_per_min'],
                                rp['minutes_to_level'].get(10, minutes * 2))
                         err = sum(((g - t) / max(t, 0.3)) ** 2 for g, t in zip(got, target))
@@ -270,11 +289,12 @@ def main():
         return
     pl = Player(**json.loads(a.player)) if a.player else CAREFUL
     for route in ('right',):
-        for build in ('power', 'guard', 'speed', 'none'):
+        for build in BUILDS:
             rp = report(sessions(pl, build, a.minutes, a.n, route))
             print(f'{route:6s} {build:6s}', json.dumps(rp))
-    rp = report(sessions(RUSHER, 'none', a.minutes, a.n, 'right'))
-    print('rusher', json.dumps(rp))
+    for build in BUILDS:
+        rp = report(sessions(RUSHER, build, a.minutes, a.n, 'right'))
+        print(f'rusher {build:6s}', json.dumps(rp))
 
 
 if __name__ == '__main__':

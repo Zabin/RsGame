@@ -65,12 +65,13 @@ def generate_data():
             f'DEF HUD_BUBBLE EQU {art.HUD_BUBBLE}',
             f'DEF PIP_FULL EQU {art.PIP_FULL}',
             f'DEF PIP_EMPTY EQU {art.PIP_EMPTY}',
+            f'DEF MARK_TILE EQU {art.MARK_TILE}',
             f'DEF SPR_SHOT EQU {art.SPR_SHOT}',
             f'DEF SPR_BALLOON EQU {art.SPR_BALLOON}',
             f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}']
     b = balance
     for name in ('TIER_STEP', 'NUM_TIERS', 'MAX_LEVEL', 'TIER2_LEVEL', 'TIER3_LEVEL', 'MAX_RANK',
-                 'SHOT_LIFE', 'PIERCE_LIFE', 'HOMING_LIFE', 'MAX_SHOTS', 'SHOT_HIT', 'BALLOON_ODDS',
+                 'MAX_SHOTS', 'SHOT_HIT', 'BALLOON_ODDS',
                  'BALLOON_RISE', 'BALLOON_DELAY', 'BUBBLE_BLINK'):
         out.append(f'DEF {name} EQU {getattr(b, name)}')
     out += ['']
@@ -100,14 +101,28 @@ def generate_data():
     out += ['ZoomBits:'] + db_lines(b.ZOOM_BITS)
     out += ['HopRate:'] + db_lines(b.HOP_RATE)
     out += ['MagnetRange:'] + db_lines(b.MAGNET_RANGE)
-    # indexed by rank * 16 + weapon * 4 + weapon level
-    out += ['FireCdTable:'] + db_lines([b.fire_cd(r, w, lv) for r in range(4) for w in range(4) for lv in range(4)])
-    out += ['DamageTable:'] + db_lines([b.damage(r, w, lv) for r in range(4) for w in range(4) for lv in range(4)])
+    # weapons: every table is indexed by weapon * 4 + rank
+    ranks = [b.weapon(w, r) for w in range(4) for r in range(4)]
+    out += ['FireCdTable:'] + db_lines([r[0] for r in ranks])
+    out += ['LifeTable:'] + db_lines([r[1] for r in ranks])
+    out += ['DamageTable:'] + db_lines([r[2] for r in ranks])
+    # flags: bit 2 pierce, 3 fast, 4 wobble (the same bits as a shot's flags)
+    out += ['FlagTable:'] + db_lines([(4 if r[6] else 0) | (8 if r[5] else 0) | (16 if r[4] else 0)
+                                      for r in ranks])
+    out += ['VolleyTable:'] + [f'    dw Volley{i}' for i in range(16)]
+    for i, r in enumerate(ranks):
+        out += [f'Volley{i}:', '    db ' + ', '.join(f'${d & 0xFF:02X}' for d in r[3]) + ', $80']
+    out += ['WobbleTable:'] + db_lines([d & 0xFF for d in b.WOBBLE])
+    out += ['ShotTiles:'] + db_lines(art.SHOT_TILES)
+    out += ['ShotAttrs:'] + db_lines(art.SHOT_ATTRS)
+    out += ['ThornsDamage:'] + db_lines(b.THORNS_DAMAGE)
+    out += ['GiftStarTable:'] + db_lines(b.GIFT_STARS)
     out += ['WeaponTiles:'] + db_lines([art.char_tile(c) if c != '.' else 0 for c in b.WEAPON_LETTERS])
     out += ['SkillNames:'] + db_lines(text(''.join(n.ljust(6) for n, _, _ in b.SKILLS))[:-1])
     out += ['SkillEffects:'] + db_lines(text(''.join(e.ljust(20) for _, _, e in b.SKILLS))[:-1])
     states = ['PRESS A TO LEARN', 'MASTERED', f'LEVEL {b.TIER2_LEVEL} + ONE ABOVE',
-              f'LEVEL {b.TIER3_LEVEL} + ONE ABOVE', 'EARN A LEVEL FIRST']
+              f'LEVEL {b.TIER3_LEVEL} + ONE ABOVE', 'EARN A LEVEL FIRST',
+              'PRESS A TO USE', 'IN USE']
     out += ['StateTexts:'] + db_lines(text(''.join(t.ljust(20) for t in states))[:-1])
     out += ['BranchNames:'] + db_lines(text(''.join(n.ljust(6) for n in b.BRANCHES))[:-1])
     out += ['ObstacleChance:'] + db_lines(worldref.OBSTACLE_CHANCE)

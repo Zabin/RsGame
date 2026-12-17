@@ -191,14 +191,14 @@ DrawHudDigits:
     add hl, de
     ld a, [hl]
     ld [MAP1 + 12], a
-    ld hl, wWeapLv
+    ld hl, wRanks - 1           ; its rank in the tree (the wand has none)
     add hl, de
     ld a, e
     and a
-    jr z, .seed
+    jr z, .wand
     ld a, [hl]
     inc a
-.seed:
+.wand:
     ld [MAP1 + 13], a
     ld hl, MAP1 + 15            ; one bubble each
     ld a, [wBubbles]

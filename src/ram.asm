@@ -37,8 +37,8 @@ wLevel:         ds 1            ; 1-MAX_LEVEL
 wXP:            ds 1            ; stars toward the next level
 wPoints:        ds 1            ; skill points not spent yet
 wRanks:         ds 9            ; the skill tree, branch * 3 + tier, 0-3 each
-wWeapon:        ds 1            ; 0 seed, 1 spread, 2 rapid, 3 homing
-wWeapLv:        ds 4            ; each weapon's level (0-3)
+wWeapon:        ds 1            ; in use: 0 wand, 1 PUFF, 2 FIZZ, 3 ACORN
+wWeapLv:        ds 4            ; unused (kept so saves line up)
 wSaveEnd:
 
 ; ---- the current screen
@@ -130,7 +130,7 @@ wMendTimer:     ds 1            ; counts down in fours of frames to the next bub
 wHopSub:        ds 1
 wLvlFlash:      ds 1            ; frames of the level-up star over the bunny
 wBalState:      ds 1            ; BAL_NONE / FLY / POP / CAPSULE
-wBalType:       ds 1            ; weapon 1-3
+wBalType:       ds 1            ; unused (the draw that picks it keeps the world the same)
 wBalX:          ds 1
 wBalY:          ds 1
 wBalTimer:      ds 1
@@ -151,7 +151,8 @@ wSfxPtrHi:      ds 1            ; 0 = no sound effect playing
 wSfxTimer:      ds 1
 
 ; ---- scratch
-wTmp:           ds 4
+wWobble:        ds 1            ; FIZZ: which way the next shot turns
+wTmp:           ds 6
 
 SECTION "HRAM", HRAM[$FF8A]
 hVBlank:        ds 1            ; set by the VBlank interrupt

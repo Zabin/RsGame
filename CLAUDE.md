@@ -13,7 +13,7 @@ src/ram.asm       every variable (WRAM $C000+, HRAM $FF8A); the save block
 src/world.asm     Rand, seeded screens (GenRegion), carrot ring, collision
 src/play.asm      walking, hopping, knock-back, screen changes, carrots, sprites
 src/critter.asm   critters: placing from the seed, Cuddle and Adventure behaviour, drawing
-src/combat.asm    Adventure only: bubble shots, weapons, balloons and gifts, stars and levels, skills
+src/combat.asm    Adventure only: bubble shots, the four weapons, balloons and star gifts, stars and levels, skills
 src/tree.asm      the skill tree screen (STATE_TREE, Start in Adventure)
 src/scroll.asm    drawing blocks at the screen's origin, smooth scrolling to the next screen
 src/map.asm       the Select map (STATE_MAP)
@@ -40,8 +40,8 @@ tests/test_game.py headless PyBoy checks
   4-5 are always walkable; obstacles only go in the four 3x2 pockets. That
   keeps every exit open and nothing walled in. Keep that true.
 - Only the seed, mode, best count, position, carrot count, the last 16
-  emptied screens and the growth (level, stars, points, skill ranks, weapon
-  levels) are saved (magic "BQ5!": change it when the save block changes,
+  emptied screens and the growth (level, stars, points, skill ranks, the weapon
+  in use) are saved (magic "BQ5!": change it when the save block changes,
   and keep loading the old one, as `LoadGame` does for "BQ4!"); screens are
   rebuilt from the seed on entry (the Ember Deep idea).
 - Nothing in Cuddle mode can hurt the bunny or end the game. In Adventure a
@@ -52,7 +52,11 @@ tests/test_game.py headless PyBoy checks
   last 8 such screens (`wFriends`, not saved), so walking back and forth earns
   no stars (the bots found that).
 - Shots, balloons, stars, levels and the tree exist only in Adventure. Cuddle
-  must stay as it is: no shots, B hops, Start does nothing. Calming a critter
+  must stay as it is: no shots, B hops, Start does nothing. The weapons
+  (WAND, PUFF, FIZZ, ACORN) live in the tree's WEAPON branch; every number
+  for them is in `WEAPON_RANKS` in `tools/balance.py`, and the ROM reads it
+  through tables indexed weapon*4+rank (`FireCdTable`, `LifeTable`,
+  `DamageTable`, `FlagTable`, `VolleyTable`). Calming a critter
   never hurts it: it turns happy and becomes a friend (the fluffy look David
   asked for: soap bubbles, balloons, gift boxes, stars).
 - Change a combat number in `tools/balance.py`, rebuild, run the tests, then
@@ -66,9 +70,10 @@ tests/test_game.py headless PyBoy checks
 - Tile numbers: 0 blank, 1-37 font, 38-39 HUD carrot, 40-47 title mode
   pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
   the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
-  map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 192+
+  map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark, 192+
   sprites (204-211 the current biome's critter, frame*4; icons 228+, puff 236,
-  shot 240, balloons 242-246, gifts 248-252).
+  wand bubble 240, star balloon 242, star gift 244, dandelion seed 246, fizz
+  drop 248, acorn 250).
   `LoadBiomeTiles` copies a biome's blocks from `BiomeTiles` (256 bytes each)
   and its critter from `CritterTiles` (128 bytes each) on entering a screen,
   so adding a biome costs ROM, not VRAM. BG palettes:

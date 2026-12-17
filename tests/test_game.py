@@ -806,7 +806,7 @@ def row_has(g, row, s):
 
 def fresh_bunny():
     g['wCritCount'] = 0
-    g['wLevel'], g['wXP'], g['wPoints'] = 1, 0, 0
+    g['wLevel'], g['wXP'], g['wPoints'], g['wWeapon'] = 1, 0, 0, 0
     for i in range(9):
         g.m[SYMS['wRanks'] + i] = 0
     g['wBubbles'], g['wHop'], g['wBlink'], g['wKnock'] = 0, 0, 0, 0
@@ -820,13 +820,16 @@ g.press('start')
 g.tick(3)
 check('Adventure: Start opens the skill tree', g['wGameState'] == 3)
 check('the tree shows its three branches',
-      tile_text(g, 0x9800 + 3 * 32, 5) == text_tiles('POWER') and
+      tile_text(g, 0x9800 + 3 * 32, 6) == text_tiles('WEAPON') and
       tile_text(g, 0x9800 + 3 * 32 + 7, 5) == text_tiles('GUARD') and
       tile_text(g, 0x9800 + 3 * 32 + 14, 5) == text_tiles('SPEED'))
 check('the tree shows a skill name under each branch',
-      tile_text(g, 0x9800 + 5 * 32, 3) == text_tiles('BIG') and
+      tile_text(g, 0x9800 + 5 * 32, 4) == text_tiles('PUFF') and
       tile_text(g, 0x9800 + 5 * 32 + 7, 6) == text_tiles('BUBBLE') and
       tile_text(g, 0x9800 + 5 * 32 + 14, 4) == text_tiles('ZOOM'))
+check('the WEAPON branch lists three ways to shoot',
+      tile_text(g, 0x9800 + 8 * 32, 4) == text_tiles('FIZZ') and
+      tile_text(g, 0x9800 + 11 * 32, 5) == text_tiles('ACORN'))
 check('the tree says a point is needed first', row_has(g, 14, 'EARN A LEVEL FIRST'))
 g.press('a')
 check('the tree: with no points, A learns nothing', ranks(g) == [0] * 9 and g['wPoints'] == 0)
@@ -834,17 +837,32 @@ g['wPoints'] = 2     # (the tree screen only reads it on A)
 g.press('a')
 g.tick(2)
 check('the tree: A learns the skill under the cursor',
-      ranks(g)[SK['BIG']] == 1 and g['wPoints'] == 1, (ranks(g), g['wPoints']))
+      ranks(g)[SK['PUFF']] == 1 and g['wPoints'] == 1, (ranks(g), g['wPoints']))
 check('the tree draws a full pip for it', g.m[0x9800 + 6 * 32 + 2] == art.PIP_FULL)
+check('learning a weapon puts it in use, with a mark by its name',
+      g['wWeapon'] == 1 and g.m[0x9800 + 5 * 32 + 5] == art.MARK_TILE, g['wWeapon'])
+g.press('down')
+g.press('a')
+g.tick(2)
+check('the tree: every weapon is open from level 1',
+      ranks(g)[SK['FIZZ']] == 1 and g['wPoints'] == 0 and g['wWeapon'] == 2, (ranks(g), g['wWeapon']))
+check('the mark moves to the new weapon',
+      g.m[0x9800 + 8 * 32 + 5] == art.MARK_TILE and g.m[0x9800 + 5 * 32 + 5] == 0)
+g.press('up')
+g.tick(2)
+check('a learnt weapon not in use says A uses it', row_has(g, 14, 'PRESS A TO USE'))
+g.press('a')
+g.tick(2)
+check('A switches back to it for free',
+      g['wWeapon'] == 1 and g['wPoints'] == 0 and ranks(g)[SK['PUFF']] == 1, (g['wWeapon'], g['wPoints']))
+check('the weapon in use says so', row_has(g, 14, 'IN USE'))
+g['wPoints'] = 5
+g.press('right')
 g.press('down')
 g.press('a')
 check('the tree: a second-row skill waits for level 3',
-      ranks(g)[SK['QUICK']] == 0 and g['wPoints'] == 1 and row_has(g, 14, 'LEVEL 3'))
+      ranks(g)[SK['MEND']] == 0 and g['wPoints'] == 5 and row_has(g, 14, 'LEVEL 3'))
 g['wLevel'] = 3
-g.press('a')
-check('the tree: at level 3 with a point above, it opens', ranks(g)[SK['QUICK']] == 1 and g['wPoints'] == 0)
-g['wPoints'] = 5
-g.press('right')
 g.press('a')
 check('the tree: a skill needs a point in the one above it',
       ranks(g)[SK['MEND']] == 0 and g['wPoints'] == 5)
@@ -854,13 +872,17 @@ for _ in range(4):
 check('the tree: a skill stops at its top rank (3)',
       ranks(g)[SK['BUBBLE']] == 3 and g['wPoints'] == 2 and row_has(g, 14, 'MASTERED'), ranks(g))
 check('the tree: each BUBBLE rank adds a bubble', g['wBubbles'] == 3)
+g.press('down')
+g.press('a')
+check('the tree: at level 3 with a point above, it opens', ranks(g)[SK['MEND']] == 1 and g['wPoints'] == 1)
 g.press('b')
 g.tick(3)
 check('the tree: B goes back to the same screen',
       g['wGameState'] == 1 and (g['wRegionX'], g['wRegionY']) == region and g.m[0xFF40] & 0x80)
-check('the HUD shows the level and three bubbles',
+check('the HUD shows the level, the weapon and three bubbles',
       tile_text(g, 0x9C00 + 9, 2) == text_tiles('03') and
-      tile_text(g, 0x9C00 + 15, 3) == [art.HUD_BUBBLE] * 3)
+      tile_text(g, 0x9C00 + 12, 2) == text_tiles('P1') and
+      tile_text(g, 0x9C00 + 15, 3) == [art.HUD_BUBBLE] * 3, tile_text(g, 0x9C00 + 9, 8))
 
 # ------------------------------------------------------------------ guard skills
 
@@ -882,7 +904,7 @@ g.tick(80)
 
 
 def thorny():
-    set_ranks(g, BUBBLE=0, THORNS=1, BIG=0)
+    set_ranks(g, BUBBLE=0, THORNS=1)
     g['wBubbles'] = 0
     leap_here(hp=3)
 
@@ -890,7 +912,8 @@ def thorny():
 g.between_frames(thorny)
 g.tick(2)
 check('THORNS: a leaper that lands gets hurt and dizzy',
-      crit(g, 0)['hp'] == 2 and crit(g, 0)['state'] == CR_DIZZY and carrots(g) == 4, (crit(g, 0), carrots(g)))
+      crit(g, 0)['hp'] == 3 - balance.THORNS_DAMAGE[1] and crit(g, 0)['state'] == CR_DIZZY and carrots(g) == 4,
+      (crit(g, 0), carrots(g)))
 g.tick(120)
 
 
@@ -933,56 +956,92 @@ g.tick(2)
 # ------------------------------------------------------------------ weapons
 
 
-def gift(kind):
+def gift():
     def put():
         g['wCritCount'] = 0
         g['wPlayerX'], g['wPlayerY'] = 72, 56
         g['wHop'], g['wKnock'] = 0, 0
-        g['wBalState'], g['wBalType'] = 3, kind
+        g['wLevel'], g['wXP'], g['wTier'] = 1, 0, 2
+        g['wBalState'] = 3
         g['wBalX'], g['wBalY'] = 76, 56
     return put
 
 
-g.between_frames(lambda: (g.__setitem__('wWeapon', 0),
-                          [g.m.__setitem__(SYMS['wWeapLv'] + i, 0) for i in range(4)]))
-g.between_frames(gift(1))
+weapon_before = g['wWeapon']
+g.between_frames(gift())
 g.tick(3)
-check('a gift box gives its weapon', g['wWeapon'] == 1 and g.m[SYMS['wWeapLv'] + 1] == 1 and g['wBalState'] == 0)
-check('the HUD shows the weapon letter and level',
-      tile_text(g, 0x9C00 + 12, 2) == text_tiles('S1'), tile_text(g, 0x9C00 + 12, 2))
+check('a gift box gives stars', g['wXP'] == balance.GIFT_STARS[2] and g['wBalState'] == 0, g['wXP'])
+check('a gift box leaves the weapon alone', g['wWeapon'] == weapon_before)
 
 
-def fire_ready():
-    for k in range(6 * 6):
-        g.m[SYMS['wShots'] + k] = 0
-    g['wFireCD'], g['wAim'], g['wFacing'] = 0, 0, 0
-    g['wPlayerX'], g['wPlayerY'] = 72, 56
+def arm(weapon, rank):
+    def put():
+        for k in range(6 * 6):
+            g.m[SYMS['wShots'] + k] = 0
+        for i in range(3):
+            g.m[SYMS['wRanks'] + i] = 0
+        if weapon:
+            g.m[SYMS['wRanks'] + weapon - 1] = rank
+        g['wWeapon'] = weapon
+        g['wCritCount'] = 0
+        g['wFireCD'], g['wAim'], g['wFacing'], g['wHop'], g['wKnock'] = 0, 0, 0, 0, 0
+        g['wPlayerX'], g['wPlayerY'] = 40, 56
+        g['wHudDirty'] = 1
+    return put
 
 
-def live_shots():
-    return sum(1 for k in range(6) if g.m[SYMS['wShots'] + k * 6 + 4])
+def shots():
+    out = []
+    for k in range(6):
+        base = SYMS['wShots'] + k * 6
+        if g.m[base + 4]:
+            out.append([g.m[base + i] for i in range(6)])
+    return out
 
 
-g.between_frames(fire_ready)
+def fire(weapon, rank, frames=1):
+    g.between_frames(arm(weapon, rank))
+    g.press('b', frames)
+    return shots()
+
+
+check('the wand fires one bubble', len(fire(0, 0)) == 1)
+check('PUFF 1 fires a burst of three', len(fire(1, 1)) == 3)
+check('PUFF 2 fires five', len(fire(1, 2)) == 5)
+s1 = fire(1, 1)
+g.tick(balance.weapon(1, 1)[1] + 2)
+check('a PUFF burst is short', shots() == [], (s1, shots()))
+dirs = set()
+g.between_frames(arm(2, 3))
+for _ in range(6):
+    g.hold('b', balance.weapon(2, 3)[0])
+    for sh in shots():
+        dirs.add((sh[2], sh[3]))
+check('FIZZ fires fast, and its bubbles wobble', len(dirs) >= 2, dirs)
+g.tick(40)
+a1 = fire(3, 1)
+check('ACORN fires one fast acorn', len(a1) == 1 and a1[0][5] & 8, a1)
+g.tick(19)
+far = shots()
+check('an acorn flies further than the wand reaches', far and far[0][0] > 48 + 28 * 3, far)
+g.tick(40)
+
+
+def acorn_target():
+    arm(3, 1)()
+    g['wCritCount'] = 1
+    g['wTier'] = 0
+    set_crit(g, 0, x=104, y=56, state=CR_REST, timer=200, hp=5, flash=0)
+
+
+g.between_frames(acorn_target)
 g.press('b', 1)
-check('SPREAD 1 fires three shots', live_shots() == 3, live_shots())
-g.between_frames(gift(1))
-g.tick(3)
-g.between_frames(fire_ready)
-g.press('b', 1)
-check('a second SPREAD gift levels it up to five shots',
-      g.m[SYMS['wWeapLv'] + 1] == 2 and live_shots() == 5, live_shots())
+g.tick(20)
+check('an acorn calms a lot at once', crit(g, 0)['hp'] == 5 - balance.weapon(3, 1)[2], crit(g, 0))
+check('the HUD shows the weapon in use and its rank', tile_text(g, 0x9C00 + 12, 2) == text_tiles('A1'),
+      tile_text(g, 0x9C00 + 12, 2))
+g.between_frames(arm(0, 0))
 g.tick(30)
-g.between_frames(gift(3))
-g.tick(3)
-check('a different gift switches weapon', g['wWeapon'] == 3 and g.m[SYMS['wWeapLv'] + 3] == 1)
-g.between_frames(gift(1))
-g.tick(3)
-check('switching back keeps the old level', g['wWeapon'] == 1 and g.m[SYMS['wWeapLv'] + 1] == 2)
-for _ in range(3):
-    g.between_frames(gift(1))
-    g.tick(3)
-check('a weapon tops out at level 3', g.m[SYMS['wWeapLv'] + 1] == 3)
 
 # ------------------------------------------------------------------ balloons
 ok, bad, seen = True, None, 0
@@ -990,14 +1049,14 @@ g.set_seed(0x5151)
 for x in range(20, 32):
     g.go_to(x, 3)
     want = worldref.balloon(0x5151, x, 3)
-    st, kind, bx = g['wBalState'], g['wBalType'], g['wBalX']
+    st, bx = g['wBalState'], g['wBalX']
     if want is None:
         good = st == 0
     else:
         seen += 1
-        good = st == 1 and kind == want[0] and abs(bx - want[1]) <= 4
+        good = st == 1 and abs(bx - want[1]) <= 4
     if not good:
-        ok, bad = False, (x, want, st, kind, bx)
+        ok, bad = False, (x, want, st, bx)
         break
 check('balloons sit where the Python model says', ok and seen > 0, (bad, seen))
 

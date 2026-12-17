@@ -67,22 +67,30 @@ finds carrots; the parent can switch on a gentle adventure with critters.
    - *Danger grows with distance.* The world is cut into rings of 5 screens
      around home; each ring out gives critters more bubbles to calm and
      shorter rests, and pays more stars. Staying near home stays gentle.
-   - *Weapons* come from balloons: one screen in four has a balloon rising
-     from the bottom while its carrot is still there. Pop it and it drops a
-     gift box with a letter: S spread (3 then 5 bubbles), R rapid (faster,
-     then quicker bubbles, then bubbles that go through), H homing (bubbles
-     that curve toward a critter, more of them each level). The same gift
-     levels the weapon up to 3; another one switches and remembers each
-     weapon's level. The plain bubble wand is always the fallback.
+   - *Weapons* are a play style, chosen in the tree (David asked for weapon
+     types there, like a short-range shotgun, an inaccurate rapid fire and a
+     slow, accurate long shot). The WEAPON branch is always open and holds
+     three weapons, three ranks each; the plain bubble WAND is where every
+     bunny starts. PUFF (dandelion) blows a short, wide burst: 3 seeds, then
+     5, then 5 that calm twice as much. FIZZ (soda) sprays fast drops that
+     wobble, so half go a little off line; each rank sprays faster. ACORN
+     fires one slow, far, strong shot that also flies faster; rank 3 goes
+     through critters. A on a new weapon learns it and puts it in use; A on
+     a learnt weapon switches to it for free (a mark shows the one in use);
+     A on the weapon in use learns its next rank. Points spent on a weapon
+     you then set down stay spent, like a D2 skill you stop using.
+   - *Balloons* still rise on one screen in four. Popping one now drops a
+     gift of stars (3 near home up to 12 far out). Weapons moved into the
+     tree, so a gift that changed the weapon would have fought the build;
+     stars still make the balloon worth chasing.
    - *Skill tree* (Start in Adventure): three branches of three skills, three
      ranks each, 20 levels, so a full game fills about two thirds of it.
-     POWER: BIG SEED (+1 calm per bubble), QUICK PAW (blow faster), PIERCE
-     (bubbles go through and fly further). GUARD: BUBBLE (a shield bubble
-     that takes a hit, one per rank), MEND (shields come back sooner),
-     THORNS (a critter that lands on the bunny gets calmed a bit and goes
-     dizzy; BIG SEED adds to it). SPEED: ZOOM (walk faster), BIG HOP (longer
-     hops), MAGNET (carrots and gifts drift in). The second row opens at
-     level 3, the third at level 6, each with a point in the skill above.
+     WEAPON: PUFF, FIZZ, ACORN (above). GUARD: BUBBLE (a shield bubble that
+     takes a hit, one per rank), MEND (shields come back sooner), THORNS (a
+     critter that lands on the bunny gets calmed a bit and goes dizzy).
+     SPEED: ZOOM (walk faster), BIG HOP (longer hops), MAGNET (carrots and
+     gifts drift in). In GUARD and SPEED the second row opens at level 3,
+     the third at level 6, each with a point in the skill above.
    - *Friends stay friends.* A screen where every critter was calmed keeps
      them calm when the bunny comes back (the last 8 such screens), so
      stars come from exploring, not from walking back and forth.
@@ -103,3 +111,15 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      give up on half as many screens. A bot that never dodges is hit about
      7 times a minute, down from 12. A masher (random buttons, like a
      toddler) played 20 minutes on every seed and the game never crashed.
+   - *Round 3, weapon styles* (8 seeds, 20 minutes, each bot spending
+     its first points on one weapon). Careful bots: ACORN level 12, calming
+     8 critters a minute and hit about once in 8 minutes; FIZZ level 11,
+     7 a minute, hit about once in 2.5 minutes; PUFF level 11, 5.6 a minute,
+     hit about once in 7 minutes but giving up on more screens, since it
+     has to walk up to critters that wander; the plain WAND only reaches
+     level 8. The model agrees on the order of risk: up close (PUFF, FIZZ)
+     levels a little faster but takes two to three times the hits of ACORN.
+     Rushers are hit 10 to 13 times a minute whatever they carry, and a
+     masher played every seed without a crash. PUFF and FIZZ were made a
+     little slower to fire after the first model run, and PUFF's burst a
+     little longer after the bots.

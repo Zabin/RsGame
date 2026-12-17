@@ -1,6 +1,9 @@
 ; tree.asm - Adventure mode's skill tree (Start). Three branches of three
-; skills, like a Diablo 2 tab: the middle row opens at level TIER2_LEVEL and
-; the bottom row at TIER3_LEVEL, each after one point in the skill above it.
+; skills, like a Diablo 2 tab. WEAPON holds three ways to shoot, open from
+; the start: A on one learns it and puts it in use; A on a learnt one that
+; isn't in use switches to it for free. In GUARD and SPEED the middle row
+; opens at level TIER2_LEVEL and the bottom row at TIER3_LEVEL, each after
+; one point in the skill above it.
 ; Every level gives one point; a skill takes up to MAX_RANK of them, so the
 ; tree can't all be filled and the player chooses a way to grow.
 ; D-pad moves, A learns, B / Start / Select goes back.
@@ -8,13 +11,26 @@
 DEF TREE_ROW0   EQU 5           ; the name rows are 5, 8 and 11; pips under them
 
 ; A = the state of skill C: 0 can learn, 1 mastered, 2 needs level 3 and the
-; one above, 3 needs level 6 and the one above, 4 no points. Keeps C.
+; one above, 3 needs level 6 and the one above, 4 no points, 5 a weapon that
+; is learnt but not in use. Keeps C.
 SkillState:
     call SkillLocked
     ret nz
     ld b, 0
     ld hl, wRanks
     add hl, bc
+    ld a, c                     ; a learnt weapon not in use: A switches to it
+    cp 3
+    jr nc, .rank
+    ld a, [hl]
+    and a
+    jr z, .rank
+    ld a, [wWeapon]
+    dec a
+    cp c
+    ld a, 5
+    ret nz
+.rank:
     ld a, [hl]
     cp MAX_RANK
     ld a, 1
@@ -28,6 +44,12 @@ SkillState:
 
 ; NZ (and A = 2 or 3) if skill C is still locked. Keeps C.
 SkillLocked:
+    ld a, c                     ; the WEAPON branch is always open
+    cp 3
+    jr nc, .branch
+    xor a
+    ret
+.branch:
     ld a, c                     ; tier = C mod 3
     ld b, 0
 .mod:
@@ -62,6 +84,25 @@ SkillLocked:
 .locked:
     ld a, d
     inc a                       ; 2 or 3
+    ret
+
+; For the text: state A of skill C becomes 6 ("in use") for the weapon in
+; use when there is nothing to learn on it.
+InUse:
+    cp 1
+    jr z, .maybe
+    cp 4
+    ret nz
+.maybe:
+    ld b, a
+    ld a, c
+    inc a
+    ld e, a
+    ld a, [wWeapon]
+    cp e
+    ld a, b
+    ret nz
+    ld a, 6
     ret
 
 TreeEnter:
@@ -220,6 +261,17 @@ TreeDraw:
     push hl
     ld b, 6
     call PrintFixed
+    ld a, c                     ; a mark after the weapon in use
+    cp 3
+    jr nc, .nomark
+    inc a
+    ld b, a
+    ld a, [wWeapon]
+    cp b
+    jr nz, .nomark
+    dec hl                      ; right after the name
+    ld [hl], MARK_TILE
+.nomark:
     pop hl
     push hl
     ld de, 32 + 2               ; the pips under it
@@ -300,6 +352,7 @@ TreeText:
     ld b, 20
     call PrintFixed
     call SkillState
+    call InUse
     ld l, a                     ; x20
     ld h, 0
     add hl, hl
@@ -484,6 +537,8 @@ TreeUpdate:
     bit 0, b                    ; A: learn
     jp z, TreeCursor
     call SkillState
+    cp 5
+    jr z, .use
     and a
     jr nz, .cant
     ld b, 0
@@ -494,9 +549,17 @@ TreeUpdate:
     dec [hl]
     ld a, c
     cp SK_BUBBLE
-    jr nz, .learnt
+    jr nz, .weapon
     ld hl, wBubbles
     inc [hl]
+.weapon:
+    ld a, c                     ; a weapon just learnt is put in use
+    cp 3
+    jr nc, .learnt
+.use:
+    ld a, c
+    inc a
+    ld [wWeapon], a
 .learnt:
     ld a, 1
     ld [wHudDirty], a

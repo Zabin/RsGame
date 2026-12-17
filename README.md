@@ -16,8 +16,9 @@ There are two ways to play, picked on the title screen:
   critter that sees the bunny stops, shows "!", then leaps; hop over it or
   step aside. A hit only knocks the bunny back and drops a carrot to pick up
   again. No game over. Calming critters earns stars and levels, levels earn
-  points for a skill tree, and balloons drop gift boxes that change and level
-  up the bubble wand. Critters get tougher, and pay more stars, the further
+  points for a skill tree whose WEAPON branch picks how the bunny plays: a
+  close dandelion burst (PUFF), a fast wobbly soda spray (FIZZ) or a slow,
+  far, strong acorn (ACORN). Balloons drop a gift of stars. Critters get tougher, and pay more stars, the further
   the bunny goes from home.
 
 This branch (`fresh-start`) is a rebuild from scratch. The old version, its
@@ -52,7 +53,7 @@ python3 tests/test_game.py      # plays the ROM headlessly and checks it
 ```
 
 In Adventure the top line shows the carrots, the level star and level, the
-weapon (a letter and its level) and the shield bubbles.
+weapon in use (P, F or A and its rank; blank for the plain wand) and the shield bubbles.
 
 ## Playtesting
 
