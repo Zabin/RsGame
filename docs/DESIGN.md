@@ -123,3 +123,13 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      masher played every seed without a crash. PUFF and FIZZ were made a
      little slower to fire after the first model run, and PUFF's burst a
      little longer after the bots.
+   - *Round 4, upgrade orders* (`tools/strategies.py`: 10 orders of
+     spending points, 4 seeds each for the careful bot and 2 for the
+     rusher, 20 minutes, plus the model over an hour). Careful bots: PUFF
+     then SPEED, or PUFF spread evenly with GUARD and SPEED, reach level 12;
+     ACORN then GUARD reaches 12 and loses almost no carrots; no weapon
+     points at all only reaches 8 or 9, and starting with GUARD is about as
+     slow. The model puts every weapon-first order at level 17 to 19 after
+     an hour. For a rusher, GUARD's bubbles matter most: SPEED first loses
+     about 11 carrots a minute against 1 to 3 for weapon-first orders. The
+     model now counts THORNS during a fight; MAGNET isn't modelled.

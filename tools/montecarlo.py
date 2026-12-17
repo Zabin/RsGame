@@ -69,7 +69,47 @@ def build(weapon):
     return [w[0], 'BUBBLE', w[1], 'ZOOM', w[2]] + rest[2:]
 
 
+GUARD = ['BUBBLE', 'BUBBLE', 'BUBBLE', 'MEND', 'MEND', 'MEND', 'THORNS', 'THORNS', 'THORNS']
+SPEED = ['ZOOM', 'ZOOM', 'ZOOM', 'HOP', 'HOP', 'HOP', 'MAGNET', 'MAGNET', 'MAGNET']
+
+
+def mix(*parts):
+    """Take one point from each part in turn."""
+    out, parts = [], [list(p) for p in parts]
+    while any(parts):
+        for p in parts:
+            if p:
+                out.append(p.pop(0))
+    return out
+
+
+def next_skill(order, ranks, level):
+    """The order is a list of points to spend, in turn. A point whose skill
+    is still locked is skipped for now and taken once it opens."""
+    seen = {}
+    for n in order:
+        seen[n] = seen.get(n, 0) + 1
+        k = SK[n]
+        if seen[n] > ranks[k] and learnable(ranks, level, k):
+            return k
+    return None
+
+
 BUILDS = {'puff': build('PUFF'), 'fizz': build('FIZZ'), 'acorn': build('ACORN'), 'wand': build(None)}
+# upgrade strategies to compare (tools/strategies.py)
+STRATEGIES = {
+    'puff-guard': ['PUFF'] * 3 + GUARD + SPEED,
+    'puff-speed': ['PUFF'] * 3 + SPEED + GUARD,
+    'puff-even': mix(['PUFF'] * 3, GUARD, SPEED),
+    'fizz-guard': ['FIZZ'] * 3 + GUARD + SPEED,
+    'fizz-speed': ['FIZZ'] * 3 + SPEED + GUARD,
+    'acorn-guard': ['ACORN'] * 3 + GUARD + SPEED,
+    'acorn-speed': ['ACORN'] * 3 + SPEED + GUARD,
+    'guard-first': GUARD + ['PUFF'] * 3 + SPEED,
+    'speed-first': SPEED + ['PUFF'] * 3 + GUARD,
+    'no-weapon': mix(GUARD, SPEED),
+}
+BUILDS.update(STRATEGIES)
 
 
 def volley_hits(w, rank, dist, bal=B):
@@ -111,7 +151,7 @@ class Session:
 
     def spend(self):
         while self.points:
-            want = next((SK[n] for n in BUILDS[self.build] if learnable(self.ranks, self.level, SK[n])), None)
+            want = next_skill(BUILDS[self.build], self.ranks, self.level)
             if want is None:
                 return
             self.ranks[want] += 1
@@ -180,17 +220,23 @@ class Session:
             # line up, then shoot until it is calm
             fight = r.expovariate(1 / p.align) / zoom
             left = hp
+            # leaps come every cycle while it is fought (up to two critters
+            # on the screen may leap); THORNS calms a critter that lands
+            leap_every = cycle / min(crits, 2)
+            next_leap = r.random() * leap_every
+            landed = []
             while left > 0:
                 fight += cd
                 if r.random() < p.accuracy:           # lined up well enough
                     left -= dmg * sum(r.random() < per_shot for _ in dirs)
-            # leaps while it was being fought (every critter on the screen may leap)
-            leaps = fight / cycle * min(crits, 2)
-            for _ in range(int(leaps) + (r.random() < leaps % 1)):
-                if r.random() > reach or r.random() < hop_safe:
-                    continue
-                if self.rank('THORNS'):
-                    left -= b.thorns_damage(self.rank('THORNS'))
+                while fight >= next_leap and left > 0:
+                    next_leap += leap_every
+                    if r.random() > reach or r.random() < hop_safe:
+                        continue
+                    landed.append(1)
+                    if self.rank('THORNS'):
+                        left -= b.thorns_damage(self.rank('THORNS'))
+            for _ in landed:
                 if self.bubbles:
                     self.bubbles -= 1
                     self.log['saves'] += 1

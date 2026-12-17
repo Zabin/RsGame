@@ -35,7 +35,7 @@ DIRS = ('up', 'down', 'left', 'right')
 SK = {n: i for i, (n, _, _) in enumerate(balance.SKILLS)}
 
 # the order a bot spends its points in (each name is one point), shared with the model
-from montecarlo import BUILDS, best_distance  # noqa: E402
+from montecarlo import BUILDS, best_distance, next_skill  # noqa: E402
 
 
 class Game:
@@ -210,7 +210,7 @@ class Bot:
         if g['wPoints'] == 0:
             g.press('b')
             return
-        want = next((SK[n] for n in BUILDS[self.build] if learnable(g, SK[n])), None)
+        want = next_skill(BUILDS[self.build], g.ranks(), g['wLevel'])
         if want is None:
             g.press('b')
             return
@@ -237,7 +237,7 @@ class Bot:
                 g.hold(self.rnd.sample(pool, self.rnd.randrange(0, 4)))
             return
 
-        if g['wPoints'] and self.style == 'careful' and not self.danger():
+        if g['wPoints'] and self.style in ('careful', 'rusher') and not self.danger():
             g.hold([])
             g.press('start')
             self.log['tree_visits'] += 1
@@ -526,14 +526,14 @@ def main():
     logs = []
     seeds = [0x1234 + 0x3B1 * k for k in range(a.seeds)]
     for style in a.styles.split(','):
-        for k, seed in enumerate(seeds):
-            build = list(BUILDS)[k % len(BUILDS)] \
-                if a.build == 'mix' else a.build
-            log = Bot(style, seed, build, rng_seed=k, rom=a.rom).run(frames)
-            print(f"{style:8s} seed {seed:04X} {build:5s} level {log['level']:2d} "
-                  f"screens {log['screens']:3d} calms {len(log['calms']):3d} hits {log['hits']:3d} "
-                  f"gifts {log['gifts']:2d} gave up {log['gave_up']} crash {log['crash']}", flush=True)
-            logs.append(log)
+        for name in (['mix'] if a.build == 'mix' else a.build.split(',')):
+            for k, seed in enumerate(seeds):
+                build = ['puff', 'fizz', 'acorn', 'wand'][k % 4] if name == 'mix' else name
+                log = Bot(style, seed, build, rng_seed=k, rom=a.rom).run(frames)
+                print(f"{style:8s} seed {seed:04X} {build:11s} level {log['level']:2d} "
+                      f"screens {log['screens']:3d} calms {len(log['calms']):3d} hits {log['hits']:3d} "
+                      f"gifts {log['gifts']:2d} gave up {log['gave_up']} crash {log['crash']}", flush=True)
+                logs.append(log)
     s = summary(logs)
     print(json.dumps(s, indent=1))
     if a.json:
