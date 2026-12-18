@@ -51,11 +51,22 @@ GenCritters:
     ld a, [wRegionY]
     ld c, a
     ld d, SALT_CRITTER
+    ld a, [wUnder]
+    and a
+    jr z, .salt
+    ld d, SALT_DEEP_CRITTER
+.salt:
     call RngFor
     call Rand
     and 1
     inc a
     ld [wCritCount], a
+    ld a, [wUnder]              ; three in a room below
+    and a
+    jr z, .count
+    ld a, DEEP_CRITTERS
+    ld [wCritCount], a
+.count:
     xor a
     ld [wCIdx], a
 .next:
@@ -130,6 +141,35 @@ CritterCellOk:
     ld a, [hl]
     cp 2
     jr nc, .no
+    ld a, [wUnder]              ; below: not within 2 blocks of the way up
+    and a
+    jr z, .far
+    ld a, c
+    call CellRowCol
+    ld d, a
+    ld a, [wBurrowX]
+    swap a
+    ld e, a
+    ld a, d
+    sub e
+    jr nc, .dx
+    cpl
+    inc a
+.dx:
+    cp 3
+    jr nc, .far
+    ld a, [wBurrowY]
+    swap a
+    ld e, a
+    ld a, b
+    sub e
+    jr nc, .dy
+    cpl
+    inc a
+.dy:
+    cp 3
+    jr c, .no
+.far:
     ld a, [wCIdx]
     and a
     jr z, .yes
@@ -166,7 +206,7 @@ StartCritters:
     and a
     jr z, .hp
     push bc                     ; calmed here not long ago: still friends
-    ld hl, wFriendCount
+    call FriendList
     call FindPair
     pop bc
     jr nc, .hp
@@ -785,15 +825,22 @@ Squished:
 DrawCritters:
     ld hl, ShadowOAM + 24       ; hide all critters and icons first
     ld b, 6
-    xor a
+    call .hide
+    ld hl, ShadowOAM + 120      ; (the third, below a burrow)
+    ld b, 3
+    call .hide
+    ld [wCIdx], a
+    jr .loop
 .hide:
+    xor a
+.h:
     ld [hl+], a
     inc hl
     inc hl
     inc hl
     dec b
-    jr nz, .hide
-    ld [wCIdx], a
+    jr nz, .h
+    ret
 .loop:
     ld a, [wCritCount]
     ld b, a
@@ -808,11 +855,11 @@ DrawCritters:
 
 DrawCritter:
     ld a, [wCIdx]
-    add a, a
-    add a, a
-    add a, a
-    add a, 24
-    ld l, a
+    ld e, a
+    ld d, 0
+    ld hl, CritOam
+    add hl, de
+    ld l, [hl]
     ld h, HIGH(ShadowOAM)
     ld a, [wCFlash]             ; hit by a shot: flicker
     and 2
@@ -890,10 +937,11 @@ DrawCritter:
     pop bc
     ; the icon over it
     ld a, [wCIdx]
-    add a, a
-    add a, a
-    add a, 40
-    ld l, a
+    ld e, a
+    ld d, 0
+    ld hl, IconOam
+    add hl, de
+    ld l, [hl]
     ld h, HIGH(ShadowOAM)
     ld a, [wCState]
     cp CR_HAPPY
@@ -950,6 +998,13 @@ DrawCritter:
     ld a, $13                   ; palette 3 / OBP1
     ld [hl], a
     ret
+
+; Where each critter and its icon go in the sprite table (the third one,
+; only in a room below a burrow, sits after the star burst).
+CritOam:
+    db 24, 32, 120
+IconOam:
+    db 40, 44, 128
 
 ; ---------------------------------------------------------------- star burst
 

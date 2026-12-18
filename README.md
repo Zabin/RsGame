@@ -21,7 +21,10 @@ There are two ways to play, picked on the title screen:
   far, strong acorn (ACORN). Balloons drop a gift of stars. Calmed critters follow the bunny in a
   line. Some screens are hedge or block mazes to explore, with the carrot
   in one of the rooms. Critters get tougher, and pay more stars, the further
-  the bunny goes from home.
+  the bunny goes from home. About one screen in ten has a burrow: hop on it
+  to go down to a dim room with three tougher critters and a treasure (a
+  golden carrot, a pearl shell, a crown...) worth 5 carrots and a lot of
+  stars, then hop on the hole again to come back up.
 
 This branch (`fresh-start`) is a rebuild from scratch. The old version, its
 docs pipeline and its skills are still on `main`.

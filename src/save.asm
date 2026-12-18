@@ -3,7 +3,27 @@
 
 DEF SRAM_START EQU $A000
 
+; Below a burrow the save puts the bunny back on the burrow up above (where
+; the room is isn't saved: a loaded game starts above ground).
 SaveGame:
+    ld a, [wUnder]
+    and a
+    jr z, .save
+    ld a, [wPlayerX]
+    push af
+    ld a, [wPlayerY]
+    push af
+    ld a, [wUpX]
+    ld [wPlayerX], a
+    ld a, [wUpY]
+    ld [wPlayerY], a
+    call .save
+    pop af
+    ld [wPlayerY], a
+    pop af
+    ld [wPlayerX], a
+    ret
+.save:
     ld a, $0A
     ld [SRAM_ENABLE], a
     ld hl, SRAM_START

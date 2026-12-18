@@ -7,6 +7,7 @@ tools/montecarlo.py):
 
   careful  lines up on a critter, shoots, hops a leap, picks up carrots and
            gifts, spends points on a build, then walks on to the next screen
+           (and goes down each burrow it finds, for the treasure, then back up)
   rusher   heads for the carrot and the next screen, shoots only when a critter
            happens to be in line, never hops
   masher   random buttons, a few at a time (looks for crashes and stuck spots)
@@ -39,8 +40,9 @@ from montecarlo import BUILDS, best_distance, next_skill  # noqa: E402
 
 
 class Game:
-    def __init__(self, path):
+    def __init__(self, path, syms=SYMS):
         from pyboy import PyBoy
+        self.syms = syms
         self.pb = PyBoy(path, window='null', sound_emulated=False, cgb=True)
         self.pb.set_emulation_speed(0)
         self.m = self.pb.memory
@@ -49,10 +51,14 @@ class Game:
         self.tick(120)
 
     def __getitem__(self, name):
-        return self.m[SYMS[name]]
+        return self.m[self.syms[name]]
 
     def __setitem__(self, name, value):
-        self.m[SYMS[name]] = value
+        self.m[self.syms[name]] = value
+
+    def get(self, name, default=0):
+        """For names an older ROM may not have (the rooms below)."""
+        return self[name] if name in self.syms else default
 
     def tick(self, n=1):
         for _ in range(n):
@@ -75,14 +81,14 @@ class Game:
         self.tick(1)
 
     def crit(self, i):
-        base = SYMS['wCritters'] + i * 10
+        base = self.syms['wCritters'] + i * 10
         return {f: self.m[base + n] for n, f in enumerate(FIELDS)}
 
     def ranks(self):
-        return [self.m[SYMS['wRanks'] + i] for i in range(9)]
+        return [self.m[self.syms['wRanks'] + i] for i in range(9)]
 
     def cells(self):
-        return [self.m[SYMS['wCells'] + i] for i in range(80)]
+        return [self.m[self.syms['wCells'] + i] for i in range(80)]
 
     def stop(self):
         self.pb.stop(save=False)
@@ -106,18 +112,21 @@ def learnable(g, skill):
 class Bot:
     def __init__(self, style, seed, build='puff', rng_seed=1, rom=ROM):
         self.rom = rom
+        self.syms = json.load(open(os.path.splitext(rom)[0] + '.sym.json'))
         self.style, self.seed, self.build = style, seed, build
         self.rnd = random.Random(rng_seed)
+        self.been_down = set()
         self.log = {
             'style': style, 'seed': seed, 'build': build,
             'calms': [], 'hits': 0, 'bubble_saves': 0, 'gifts': 0, 'screens': 0,
             'level_at': {}, 'stuck_screens': 0, 'gave_up': 0, 'crash': None,
             'tree_visits': 0, 'max_tier': 0, 'shots_fired': 0,
+            'burrows_seen': 0, 'rooms': 0, 'treasures': 0, 'room_hits': 0, 'burrows_missed': 0,
         }
 
     # ------------------------------------------------------------ start-up
     def start(self):
-        g = self.g = Game(self.path)
+        g = self.g = Game(self.path, self.syms)
         g.press('right')                # Adventure
         g.press('start')
         g.tick(10)
@@ -137,16 +146,27 @@ class Bot:
     def enter_screen(self):
         g = self.g
         self.screen_start = g.frame
-        self.region = (g['wRegionX'], g['wRegionY'])
-        self.log['screens'] += 1
+        self.region = self.where()
+        self.under = g.get('wUnder')
+        if self.under:
+            self.log['rooms'] += 1
+            self.been_down.add(self.region[:2])   # once a screen is enough
+        else:
+            self.log['screens'] += 1
+            self.log['burrows_seen'] += g.get('wBurrowHere')
         self.log['max_tier'] = max(self.log['max_tier'], g['wTier'])
         self.engaged = {}
         self.detour = 0
         self.last_pos = (g['wPlayerX'], g['wPlayerY'])
         self.still = 0
         self.giving_up = False
+        self.burrow_from = 0
 
     # ------------------------------------------------------------ helpers
+    def where(self):
+        g = self.g
+        return g['wRegionX'], g['wRegionY'], g.get('wUnder')
+
     def player(self):
         return self.g['wPlayerX'], self.g['wPlayerY']
 
@@ -171,9 +191,17 @@ class Bot:
                 return self.go(nxt[0] * 16, nxt[1] * 16, 1)
         return self.go(tx, ty, slack)
 
-    def next_cell(self, start, goal):
+    def next_cell(self, start, goal, edges=False):
+        """The next block on a shortest path. The bot keeps off the screen's
+        edge rows and columns when it can: lining up on row 0 means standing at
+        y = 0, a pixel from walking off the screen."""
         cells = self.g.cells()
         free = [c < 2 for c in cells]
+        if not edges:
+            for i in range(80):
+                r, c = divmod(i, 10)
+                if (r in (0, 7) or c in (0, 9)) and (c, r) not in (start, goal):
+                    free[i] = False
         prev = {start: None}
         todo = [start]
         for cur in todo:
@@ -185,7 +213,7 @@ class Bot:
                     prev[n] = cur
                     todo.append(n)
         if goal not in prev:
-            return None
+            return None if edges else self.next_cell(start, goal, True)
         cur = goal
         while prev[cur] != start and prev[cur] is not None:
             cur = prev[cur]
@@ -270,6 +298,10 @@ class Bot:
             i, c = min(foes, key=lambda f: abs(f[1]['x'] - px) + abs(f[1]['y'] - py))
             self.engaged.setdefault(i, g.frame)
             buttons = self.fight(c)
+        elif self.giving_up and self.under:     # 45 s in a room: back up
+            buttons = self.burrow(px, py)
+            if buttons is None:
+                return
         elif self.giving_up:                # 45 s on one screen: just leave
             leaving = True
             buttons = self.leave(px, py)
@@ -281,6 +313,11 @@ class Bot:
             buttons = self.steer(g['wCarrotX'], g['wCarrotY'], 2)
         elif g['wDropHere']:
             buttons = self.steer(g['wDropX'], g['wDropY'], 2)
+        elif self.under or (self.style == 'careful' and g.get('wBurrowHere')
+                            and self.region[:2] not in self.been_down):
+            buttons = self.burrow(px, py)   # down to the room, or back up
+            if buttons is None:
+                return
         else:
             leaving = True
             buttons = self.leave(px, py)
@@ -288,6 +325,22 @@ class Bot:
         if not leaving:
             buttons = self.stay_on_screen(buttons)
         g.hold(buttons)
+
+    def burrow(self, px, py):
+        """Walk onto the burrow (or a room's way up) and press A on it.
+        Returns None once A is held this frame."""
+        g = self.g
+        bx, by = g['wBurrowX'], g['wBurrowY']
+        if not self.under:
+            self.burrow_from = self.burrow_from or g.frame
+            if g.frame - self.burrow_from > 60 * 20:  # boxed in by the edge rows,
+                self.been_down.add(self.region[:2])  # where this bot is clumsy
+                self.log['burrows_missed'] += 1
+                return []
+        if abs(bx - px) < 6 and abs(by - py) < 6 and g['wHop'] == 0:
+            g.hold(['a'] if g.frame % 2 else [])   # a fresh press every other frame
+            return None
+        return self.steer(bx, by, 2)
 
     def leave(self, px, py):
         if px < 134 or abs(py - 56) > 3:   # find the way to the right edge
@@ -459,7 +512,7 @@ class Bot:
             if g['wScrollDir']:
                 g.tick()
                 continue
-            if (g['wRegionX'], g['wRegionY']) != self.region:
+            if self.where() != self.region:
                 if g.frame - self.screen_start > 60 * 60:
                     self.log['stuck_screens'] += 1
                 self.enter_screen()
@@ -475,6 +528,7 @@ class Bot:
             blink = g['wBlink']
             if blink > prev['blink'] and g['wKnock']:
                 self.log['hits'] += 1
+                self.log['room_hits'] += bool(self.under)
             prev['blink'] = blink
             bub = g['wBubbles']
             if bub < prev['bubbles']:
@@ -492,6 +546,10 @@ class Bot:
                 for k in range(prev['level'] + 1, lv + 1):
                     self.log['level_at'][k] = g.frame
                 prev['level'] = lv
+            treasure = self.under and g['wCarrotHere']
+            if prev.get('treasure') and not treasure and self.under and self.where() == self.region:
+                self.log['treasures'] += 1
+            prev['treasure'] = treasure
             bal = g['wBalState']
             if prev['bal'] == 3 and bal == 0:   # a star gift picked up
                 self.log['gifts'] += 1

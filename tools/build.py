@@ -72,7 +72,18 @@ def generate_data():
             f'DEF SKILL_ICONS EQU {art.SKILL_ICONS}',
             f'DEF SPR_SHOT EQU {art.SPR_SHOT}',
             f'DEF SPR_BALLOON EQU {art.SPR_BALLOON}',
-            f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}']
+            f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}',
+            f'DEF SPR_TREASURE EQU {art.SPR_TREASURE}',
+            f'DEF SPR_BURROW EQU {art.SPR_BURROW}',
+            f'DEF SALT_BURROW EQU ${worldref.SALT_BURROW:02X}',
+            f'DEF SALT_DEEP EQU ${worldref.SALT_DEEP:02X}',
+            f'DEF SALT_DEEP_CRITTER EQU ${worldref.SALT_DEEP_CRITTER:02X}',
+            f'DEF BURROW_ODDS EQU {worldref.BURROW_ODDS}',
+            f'DEF DEEP_DECOR EQU {worldref.DEEP_DECOR}',
+            f'DEF DEEP_CRITTERS EQU {worldref.DEEP_CRITTERS}',
+            f'DEF DEEP_TIERS EQU {worldref.DEEP_TIERS}',
+            f'DEF TREASURE_CARROTS EQU {worldref.TREASURE_CARROTS}',
+            f'DEF TREASURE_GIFTS EQU {worldref.TREASURE_GIFTS}']
     b = balance
     for name in ('TIER_STEP', 'NUM_TIERS', 'MAX_LEVEL', 'TIER2_LEVEL', 'TIER3_LEVEL', 'MAX_RANK',
                  'MAX_SHOTS', 'SHOT_HIT', 'BALLOON_ODDS',
@@ -85,7 +96,13 @@ def generate_data():
     out += ['PalText:'] + dw_lines(art.PAL_TEXT)
     out += ['PalHudCarrot:'] + dw_lines(art.PAL_HUD_CARROT)
     out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT + art.CRITTER_PALS['MEADOW']
-                                      + art.PAL_ICONS + art.PAL_PUFF + art.PAL_BUNNY_BUBBLE)
+                                      + art.PAL_ICONS + art.PAL_PUFF + art.PAL_BUNNY_BUBBLE
+                                      + art.TREASURE_PALS['MEADOW'] + art.PAL_BURROW)
+    out += ['TreasurePals:']
+    for name in art.BIOMES:
+        out += dw_lines(art.TREASURE_PALS[name])
+    out += ['DeepPillars:'] + db_lines(worldref.DEEP_PILLARS)
+    out += ['DeepCorners:'] + db_lines(worldref.DEEP_CORNERS)
     out += ['MapPals:'] + dw_lines(sum(art.MAP_PALS, []))
     out += ['TreePals:'] + dw_lines(sum(art.PAL_TREE, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
@@ -186,6 +203,11 @@ def generate_data():
             ang = math.radians(30 + 60 * k)
             row += [round(-r * math.sin(ang)) & 0xFF, round(r * math.cos(ang)) & 0xFF]
         out += db_lines(row)
+    # down a burrow (falling), back up (rising), and the treasure (a sparkly run)
+    sfx('SfxDown', [(3, 0, 0xB1, 43), (3, 0, 0xB1, 38), (3, 0, 0xB1, 33), (10, 0x1F, 0xB2, 26)])
+    sfx('SfxUp', [(3, 0, 0xB1, 26), (3, 0, 0xB1, 31), (3, 0, 0xB1, 38), (10, 0x17, 0xB2, 43)])
+    sfx('SfxTreasure', [(3, 0, 0xD1, 43), (3, 0, 0xD1, 47), (3, 0, 0xD1, 50), (3, 0, 0xD1, 55),
+                        (3, 0, 0xD1, 50), (3, 0, 0xD1, 55), (14, 0, 0xD3, 59)])
     sfx('SfxLevel', [(5, 0, 0xD1, 36), (5, 0, 0xD1, 40), (5, 0, 0xD1, 43), (5, 0, 0xD1, 48), (12, 0, 0xD3, 52)])
     out += ['']
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),

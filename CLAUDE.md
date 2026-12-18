@@ -46,6 +46,21 @@ tests/test_game.py headless PyBoy checks
   room. The outer ring stays walkable and the tests walk 3000 mazes to
   check nothing is walled in. Shots stop at hedges; a gift that pops over
   one lands on the top row (`BalloonStep` .pop).
+  The second exception is a room below a burrow (`GenRoom`/`worldref.room`,
+  `wUnder` = 1): a ring of walls (no edge leads out), six pillars with an arm
+  each, the way up and the treasure in opposite inner corners. The tests
+  walk 3000 rooms to check nothing inside is shut away.
+- Underground (Adventure only): `GenBurrow`/`worldref.burrow` puts a burrow
+  on about 1 screen in 10 (never home, never a maze: `wIsMaze`). A on it
+  (`AtBurrow`, `GoThrough`) toggles `wUnder` and rebuilds the screen from
+  the seed; `wBurrowX/Y` is the burrow above and the way up below. Below,
+  the treasure uses the carrot slot (`TakeTreasure`: 5 carrots, three star
+  gifts of stars, then the burrow is closed in `wDug`), critters are 3,
+  DEEP_TIERS tougher, start 3 blocks from the way up (`worldref.deep_critters`),
+  there is no balloon, and calmed rooms go in `wDeep` (`FriendList` picks the
+  list). BG palettes 1-4 are dimmed (`Dim`). `wDug`, `wDeep`, `wUnder`,
+  `wUpX/Y` are not saved: `SaveGame` below writes the burrow's spot
+  (`wUpX/Y`) as the position, so a load starts above, on the burrow.
 - Only the seed, mode, best count, position, carrot count, the last 16
   emptied screens and the growth (level, stars, points, skill ranks, the weapon
   in use) are saved (magic "BQ5!": change it when the save block changes,
@@ -71,8 +86,9 @@ tests/test_game.py headless PyBoy checks
 - Sprite table (bytes into ShadowOAM): 0 bunny, 8 carrot, 16 dropped carrot,
   24 critters (8 each), 40 critter icons (4 each), 48 balloon pop puff,
   56 title bunny / tree cursor, 64-87 shots (one object each), 88 balloon or
-  gift, 92 level-up star, 96-119 the star burst when a critter is calmed.
-  `MapSprites`/`ScrollSprites` hide 28 objects from object 2.
+  gift, 92 level-up star, 96-119 the star burst when a critter is calmed,
+  120 a room's third critter (`CritOam`), 128 its icon (`IconOam`), 132 the
+  burrow. `MapSprites`/`ScrollSprites` hide 33 objects from object 2.
 - Calmed critters in Adventure become CR_FOLLOW and walk behind the bunny in
   a line: `TrailTick` keeps the bunny's last 64 steps in `wTrail`, and
   friend k stands FOLLOW_GAP*(k+1) steps back (`wCDir` holds k). Friends
@@ -87,7 +103,8 @@ tests/test_game.py headless PyBoy checks
   map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark,
   91-99 skill icons on the tree, 192+
   sprites (204-215 the current biome's critter: two walk frames, then the
-  squish when calmed, frame*4; icons 228+, puff 236,
+  squish when calmed, frame*4, then the biome's treasure at 216; the
+  burrow 220; icons 228+, puff 236,
   wand bubble 240, star balloon 242, star gift 244, dandelion seed 246, fizz
   drop 248, acorn 250).
   `LoadBiomeTiles` copies a biome's blocks from `BiomeTiles` (256 bytes each)
@@ -102,7 +119,8 @@ tests/test_game.py headless PyBoy checks
   The tree screen loads its own BG palettes (`TreePals`: grey for locked, then
   one per branch) and puts the biome's back when it closes.
   Sprite palettes: 0 bunny, 1 carrot, 2 the biome's critter, 3 icons, balloons
-  and gifts, 4 puff and soap-bubble shots, 5 the bunny inside a bubble.
+  and gifts, 4 puff and soap-bubble shots, 5 the bunny inside a bubble,
+  6 the biome's treasure (`TreasurePals`, loaded with the biome), 7 the burrow.
 - VRAM writes only with the LCD off or at the top of the frame
   (`VBlankWork`); set a dirty flag rather than writing from game logic.
   VBlank is short: `ScrollJob` only draws parts that `PrepJob` worked out

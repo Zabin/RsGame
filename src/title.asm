@@ -170,6 +170,10 @@ NewWorld:
     ld [wRingIdx], a
     ld [wFriendCount], a
     ld [wFriendIdx], a
+    ld [wDugCount], a
+    ld [wDugIdx], a
+    ld [wDeepCount], a
+    ld [wDeepIdx], a
     ld a, 72
     ld [wPlayerX], a
     ld a, 56

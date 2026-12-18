@@ -8,6 +8,7 @@ PlayEnter:
     ld a, STATE_PLAY
     ld [wGameState], a
     xor a
+    ld [wUnder], a              ; a game always starts above ground
     ld [ShadowOAM + 56], a      ; the title's arrow
     ; fall through
 
@@ -25,6 +26,13 @@ EnterRegion:
 .clear:
     call StartCritters
     call FringeNeeds
+    ld a, [wUnder]              ; below: walls all round, no borders to show
+    and a
+    jr z, .borders
+    xor a
+    ld [wNeedA], a
+    ld [wNeedB], a
+.borders:
     call MakeDrawCells
     ld a, [wBiome]
     ld b, a
@@ -90,6 +98,10 @@ PlayUpdate:
     jr z, .cuddle
     ld a, [wJoyPressed]         ; Adventure: A hops, B (held) fires
     and PAD_A
+    jr z, .hopkey
+    call AtBurrow               ; A on a burrow (or the way up): through it
+    jp c, GoThrough
+    or 1
     jr .hopkey
 .cuddle:
     ld a, [wJoyPressed]         ; Cuddle: A or B hops
@@ -139,6 +151,51 @@ PlayUpdate:
     call TrailTick
     call ThinkCritters
     jp UpdateSprites
+
+; Carry set if the bunny stands on a burrow (or, below, the way up), on the ground.
+AtBurrow:
+    ld a, [wBurrowHere]
+    and a
+    ret z
+    ld a, [wHop]
+    and a
+    ret nz
+    ld a, [wBurrowX]
+    ld b, a
+    ld a, [wPlayerX]
+    call Near
+    ret nc
+    ld a, [wBurrowY]
+    ld b, a
+    ld a, [wPlayerY]
+    jp Near
+
+; Down the burrow into the room below, or back up out of it onto the burrow.
+GoThrough:
+    ld a, [wUnder]
+    xor 1
+    ld [wUnder], a
+    ld hl, SfxUp
+    jr z, .built
+    ld a, [wBurrowX]            ; remember where the burrow is: a save made
+    ld [wUpX], a                ; below puts the bunny back on it
+    ld a, [wBurrowY]
+    ld [wUpY], a
+    ld hl, SfxDown
+.built:
+    push hl
+    call GenRegion              ; where the other end is
+    ld a, [wBurrowX]
+    ld [wPlayerX], a
+    ld a, [wBurrowY]
+    ld [wPlayerY], a
+    xor a
+    ld [wHop], a
+    call EnterRegion
+    pop hl
+    call SfxPlay
+    scf
+    ret
 
 StartHop:
     ld a, [wHop]
@@ -311,9 +368,45 @@ CheckCarrot:
     ret nc
     xor a
     ld [wCarrotHere], a
+    ld a, [wUnder]
+    and a
+    jr nz, TakeTreasure
     call AddCarrot
     call AddToRing
     ld hl, SfxCarrot
+    call SfxPlay
+    jp SaveGame
+
+; The treasure of a room below: TREASURE_CARROTS carrots and the stars of
+; TREASURE_GIFTS star gifts. The room is remembered, so its burrow closes.
+TakeTreasure:
+    ld b, TREASURE_CARROTS
+.carrot:
+    push bc
+    call AddCarrot
+    pop bc
+    dec b
+    jr nz, .carrot
+    ld hl, wDugCount
+    ld c, 8
+    call AddPair
+    ld a, [wTier]
+    ld e, a
+    ld d, 0
+    ld hl, GiftStarTable
+    add hl, de
+    ld a, [hl]
+    ld b, a
+    xor a
+    ld c, TREASURE_GIFTS
+.stars:
+    add a, b
+    dec c
+    jr nz, .stars
+    call AddXP
+    ld a, 1
+    ld [wHudDirty], a
+    ld hl, SfxTreasure
     call SfxPlay
     jp SaveGame
 
@@ -384,9 +477,10 @@ Near:
     ret
 
 ; Sprite table layout (bytes into ShadowOAM):
-;   0 bunny, 8 carrot, 16 dropped carrot, 24 critters (8 each),
-;   40 critter icons (4 each), 48 balloon pop puff, 56 title arrow / tree
-;   cursor, 64 shots (one object each), 88 balloon or letter, 92 level-up star.
+;   0 bunny, 8 carrot (or a room's treasure), 16 dropped carrot, 24 critters
+;   (8 each), 40 critter icons (4 each), 48 balloon pop puff, 56 title arrow /
+;   tree cursor, 64 shots (one object each), 88 balloon or gift, 92 level-up
+;   star, 96 star burst, 120 a room's third critter, 128 its icon, 132 burrow.
 
 ; Every sprite of the play screen.
 UpdateSprites:
@@ -410,7 +504,13 @@ UpdateSprites:
     ld b, a
     ld a, [wCarrotY]
     ld c, a
-    call DrawCarrotAt
+    ld a, [wUnder]              ; below: the treasure
+    and a
+    ld de, SPR_TREASURE * 256 + $16
+    jr nz, .prize
+    ld de, SPR_CARROT * 256 + $11
+.prize:
+    call DrawBobbing
     jr .drop
 .nocarrot:
     call HideTwo
@@ -424,8 +524,24 @@ UpdateSprites:
     ld a, [wDropY]
     ld c, a
     call DrawCarrotAt
-    jr .rest
+    jr .burrow
 .nodrop:
+    call HideTwo
+.burrow:
+    ld hl, ShadowOAM + 132      ; the burrow, under everything else
+    ld a, [wBurrowHere]
+    and a
+    jr z, .noburrow
+    ld a, [wBurrowX]
+    add a, 8
+    ld b, a
+    ld a, [wBurrowY]
+    add a, 16
+    ld c, a
+    ld de, SPR_BURROW * 256 + $17   ; palette 7 / OBP1
+    call TwoObjects
+    jr .rest
+.noburrow:
     call HideTwo
 .rest:
     call DrawCritters
@@ -436,10 +552,16 @@ UpdateSprites:
 
 ; A carrot at pixel (B, C) into the two objects at HL. It bobs gently.
 DrawCarrotAt:
+    ld de, SPR_CARROT * 256 + $11   ; palette 1 (colour) / OBP1 (grey)
+    ; fall through
+
+; Tiles D (flags E) at pixel (B, C) into the two objects at HL, bobbing gently.
+DrawBobbing:
     ld a, [wFrame]
     and 32
     swap a
     rrca
+    push de
     ld d, a
     ld a, c
     add a, 16
@@ -448,8 +570,7 @@ DrawCarrotAt:
     ld a, b
     add a, 8
     ld b, a
-    ld d, SPR_CARROT
-    ld e, $11                   ; palette 1 (colour) / OBP1 (grey)
+    pop de
     jp TwoObjects
 
 HideCarrot:

@@ -907,6 +907,8 @@ SPR_BUNNY_A = 192
 SPR_BUNNY_B = 196
 SPR_CARROT = 200
 SPR_CRITTER = 204        # + frame * 4; the current biome's critter is copied here
+SPR_TREASURE = 216       # ... and, after its three frames, the treasure of its room below
+SPR_BURROW = 220         # a burrow, and the way up in the room below
 SPR_HEART = 228
 SPR_WARN = 230
 SPR_STAR = 232
@@ -1033,7 +1035,8 @@ def tile_table():
         t[BLOCK_TILES + n] = tile
     for n, tile in enumerate(critter_tiles(BIOMES[0])):
         t[SPR_CRITTER + n] = tile
-    pics = [(SPR_BUNNY_A, BUNNY_A), (SPR_BUNNY_B, BUNNY_B), (SPR_CARROT, CARROT), (SPR_PUFF, puff())]
+    pics = [(SPR_BUNNY_A, BUNNY_A), (SPR_BUNNY_B, BUNNY_B), (SPR_CARROT, CARROT), (SPR_PUFF, puff()),
+            (SPR_BURROW, burrow())]
     for base, pic in pics:
         for i, tile in enumerate(sprite16(pic)):
             t[base + i] = tile
@@ -1094,12 +1097,161 @@ def squish(rows):
     return out
 
 
+# ---------------------------------------------------------------- underground
+# Each biome's room below has a treasure (sprite palette 6, colours 1 body,
+# 2 shine, 3 outline); it rides in the critter's spare 16x16 slot.
+def golden_carrot():
+    rows = [list(r) for r in CARROT]
+    for x, y in ((12, 2), (13, 1), (13, 3), (14, 2), (5, 5), (6, 6)):
+        if rows[y][x] in '.1':
+            rows[y][x] = '2' if rows[y][x] == '.' else '3'
+    return [''.join(r) for r in rows]
+
+
+def pearl_shell():
+    c = Canvas(0)
+    for y in range(16):
+        for x in range(16):
+            if (x - 7.5) ** 2 + (y - 11.5) ** 2 <= 50 and y <= 12:
+                c.dot(x, y, 1)
+    c.rect(6, 12, 9, 13, 1)
+    c.outline(3)
+    for x0 in (3, 5.5, 10, 12.5):
+        for y in range(6, 11):
+            x = round(7.5 + (x0 - 7.5) * (y - 3) / 8)
+            c.dot(x, y, 3, solid=False)
+    c.disc(7.5, 11.2, 1.8, 2)
+    return c.rows()
+
+
+def acorn_hoard():
+    c = Canvas(0)
+    for cx, cy in ((4.5, 10.5), (11, 10.5), (7.8, 6)):
+        c.ellipse(cx, cy + 1, 2.6, 3, 1)
+        c.ellipse(cx, cy - 1.5, 3, 1.6, 2)
+    c.outline(3)
+    for cx, cy in ((4, 9), (11, 9), (8, 4)):
+        c.dot(int(cx), int(cy) - 2, 3)
+    return c.rows()
+
+
+def crystal():
+    c = Canvas(0)
+    for y in range(1, 15):
+        w = y if y < 6 else (15 - y) * 0.6
+        for x in range(16):
+            if abs(x - 7.5) <= w:
+                c.dot(x, y, 1)
+    c.outline(3)
+    for y in range(3, 11):
+        c.dot(6, y, 2, solid=False)
+    c.dot(5, 4, 2, solid=False)
+    return c.rows()
+
+
+def lily_pearl():
+    c = Canvas(0)
+    c.ellipse(7.5, 11, 7, 3.6, 1)
+    c.outline(3)
+    c.dot(7, 13, 3, solid=False)
+    c.dot(8, 14, 3, solid=False)
+    c.disc(7.5, 8, 2.8, 2)
+    for x in range(16):
+        for y in range(16):
+            if (x - 7.5) ** 2 + (y - 8) ** 2 <= 9.5 and (x - 7.5) ** 2 + (y - 8) ** 2 > 6:
+                c.p[y][x] = 3
+    c.dot(6, 7, 0, solid=False)
+    return c.rows()
+
+
+def jam_jar():
+    c = Canvas(0)
+    c.rect(3, 5, 12, 14, 1)
+    c.rect(4, 2, 11, 4, 2)
+    c.outline(3)
+    c.rect(4, 4, 11, 4, 3)
+    c.rect(5, 8, 10, 11, 2)
+    c.dot(4, 6, 2, solid=False)
+    c.dot(4, 7, 2, solid=False)
+    return c.rows()
+
+
+def glow_stone():
+    c = Canvas(0)
+    c.ellipse(7.5, 9, 5, 4.6, 1)
+    c.outline(3)
+    c.disc(6, 8, 1.5, 2)
+    for x, y in ((1, 3), (14, 4), (2, 14), (13, 13), (8, 1)):
+        c.dot(x, y, 2)
+    return c.rows()
+
+
+def old_coin():
+    c = Canvas(0)
+    c.disc(7.5, 8, 6.5, 1)
+    c.outline(3)
+    for x in range(16):
+        for y in range(16):
+            d = (x - 7.5) ** 2 + (y - 8) ** 2
+            if 13 <= d <= 22:
+                c.p[y][x] = 2
+    c.rect(7, 5, 8, 11, 3)
+    return c.rows()
+
+
+def crown():
+    return ['................',
+            '................',
+            '................',
+            '.3....33....3...',
+            '323..3223..323..',
+            '.3...3113...3...',
+            '.31.311113.13...',
+            '.3113111113113..',
+            '.3111112111113..',
+            '.3111122211113..',
+            '.3111112111113..',
+            '.33333333333333.',
+            '.3222222222223..',
+            '.33333333333333.',
+            '................',
+            '................']
+
+
+TREASURE_ART = {'MEADOW': golden_carrot, 'BEACH': pearl_shell, 'FOREST': acorn_hoard,
+                'MOUNTAIN': crystal, 'LAKE': lily_pearl, 'VILLAGE': jam_jar, 'CAVE': glow_stone,
+                'DESERT': old_coin, 'CASTLE': crown}
+TREASURE_PALS = {
+    'MEADOW': [0, rgb(31, 26, 4), rgb(8, 24, 6), rgb(12, 6, 1)],       # golden carrot
+    'BEACH': [0, rgb(31, 20, 22), rgb(31, 31, 31), rgb(12, 4, 8)],     # pearl shell
+    'FOREST': [0, rgb(22, 13, 5), rgb(13, 8, 3), rgb(5, 3, 1)],        # acorn hoard
+    'MOUNTAIN': [0, rgb(16, 26, 31), rgb(31, 31, 31), rgb(3, 6, 16)],  # crystal
+    'LAKE': [0, rgb(10, 24, 8), rgb(31, 31, 30), rgb(2, 9, 3)],        # lily pad and pearl
+    'VILLAGE': [0, rgb(28, 30, 31), rgb(29, 5, 10), rgb(8, 4, 6)],     # jam jar
+    'CAVE': [0, rgb(18, 31, 20), rgb(31, 31, 24), rgb(3, 10, 6)],      # glow stone
+    'DESERT': [0, rgb(31, 24, 6), rgb(31, 30, 18), rgb(11, 6, 1)],     # old coin
+    'CASTLE': [0, rgb(31, 25, 4), rgb(29, 6, 12), rgb(11, 6, 1)],      # crown
+}
+# The burrow (sprite palette 7): 1 the dark inside, 2 the dug earth, 3 its edge.
+PAL_BURROW = [0, rgb(4, 2, 2), rgb(20, 13, 6), rgb(10, 6, 3)]
+
+
+def burrow():
+    c = Canvas(0)
+    c.ellipse(7.5, 10.5, 7.4, 4.6, 2)
+    c.outline(3)
+    c.ellipse(7.5, 11, 5, 2.6, 1)
+    for x, y in ((2, 8), (13, 9), (4, 14), (11, 14)):
+        c.dot(x, y, 3, solid=False)
+    return c.rows()
+
+
 def critter_tiles(name):
-    """16 tiles: two walking frames, then the squished frame, of 8x16 halves
-    (the last four are blank, so each biome's critters take 256 bytes)."""
-    frames = [CRITTER_ART[name](0), CRITTER_ART[name](1), squish(CRITTER_ART[name](0))]
-    blank = ['.' * 8] * 8
-    return [tile for f in frames for tile in sprite16(f)] + [blank] * 4
+    """16 tiles: two walking frames, the squished frame, and the treasure of the
+    biome's room below, as 8x16 halves (256 bytes per biome)."""
+    frames = [CRITTER_ART[name](0), CRITTER_ART[name](1), squish(CRITTER_ART[name](0)),
+              TREASURE_ART[name]()]
+    return [tile for f in frames for tile in sprite16(f)]
 
 
 def biome_bytes():

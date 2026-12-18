@@ -37,10 +37,10 @@ InitPalettes:
     ld hl, PalTitle
     ld b, 16
     call .copybg
-    ld a, $80                   ; sprite palettes 0-4: bunny, carrot, critter,
-    ldh [rOCPS], a              ; icons, puff and shots, bunny in a bubble
+    ld a, $80                   ; sprite palettes 0-7: bunny, carrot, critter, icons,
+    ldh [rOCPS], a              ; puff and shots, bunny in a bubble, treasure, burrow
     ld hl, PalSprites
-    ld b, 48
+    ld b, 64
 .obj:
     ld a, [hl+]
     ldh [rOCPD], a
@@ -78,9 +78,18 @@ LoadBiomePalettes:
     add hl, de
     ld a, $80 | 8               ; palette 1, colour 0
     ldh [rBCPS], a
-    ld b, 32
+    ld b, 16
 .loop:
     ld a, [hl+]
+    ld e, a
+    ld a, [hl+]
+    ld d, a
+    ld a, [wUnder]              ; a room below: the same colours, dimmer
+    and a
+    call nz, Dim
+    ld a, e
+    ldh [rBCPD], a
+    ld a, d
     ldh [rBCPD], a
     dec b
     jr nz, .loop
@@ -100,13 +109,60 @@ LoadBiomePalettes:
     ldh [rOCPD], a
     dec b
     jr nz, .crit
+    ld a, [wBiome]              ; sprite palette 6: the treasure of its rooms below
+    add a, a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, TreasurePals
+    add hl, de
+    ld a, $80 | (6 * 8)
+    ldh [rOCPS], a
+    ld b, 8
+.treasure:
+    ld a, [hl+]
+    ldh [rOCPD], a
+    dec b
+    jr nz, .treasure
     ret
+
 .colour0:
     ldh [rBCPS], a
     ld a, [hl+]
     ldh [rBCPD], a
     ld a, [hl]
     ldh [rBCPD], a
+    ret
+
+; Colour DE (BGR 5-5-5) at three quarters of its brightness: (c >> 1) + (c >> 2),
+; each part masked to its own channel so nothing spills into the next.
+Dim:
+    push hl
+    ld h, d
+    ld l, e
+    srl h
+    rr l
+    ld a, l
+    and $EF
+    ld l, a
+    ld a, h
+    and $3D
+    ld h, a
+    srl d
+    rr e
+    srl d
+    rr e
+    ld a, e
+    and $E7
+    ld e, a
+    ld a, d
+    and $1C
+    ld d, a
+    add hl, de
+    ld d, h
+    ld e, l
+    pop hl
     ret
 
 ; Copy the current biome's block and critter tiles into their VRAM slots

@@ -1205,6 +1205,253 @@ check('Adventure: 3000 frames of button mashing, no crash, count stays sound', o
 g.pb.screen.image.save(os.path.join(TMP, 'adventure.png'))
 g.stop(save=False)
 
+# ------------------------------------------------------------------ burrows and rooms below (Adventure)
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+
+
+def burrow_screens(rnd, n, want=True):
+    out = []
+    while len(out) < n:
+        s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 256), rnd.randrange(256)
+        if (worldref.burrow(s, x, y) is not None) == want:
+            out.append((s, x, y))
+    return out
+
+
+def on_burrow(g):
+    return g['wBurrowHere'], g['wBurrowX'], g['wBurrowY']
+
+
+rnd = random.Random(31)
+bad = []
+for s, x, y in burrow_screens(rnd, 20) + burrow_screens(rnd, 20, want=False):
+    g.set_seed(s)
+    g.go_to(x, y)
+    c = worldref.burrow(s, x, y)
+    want = (0, None, None) if c is None else (1, (c % 10) * 16, (c // 10) * 16)
+    got = on_burrow(g)
+    if got[0] != want[0] or (c is not None and got != want):
+        bad.append((hex(s), x, y, want, got))
+check('Adventure: burrows sit where the reference says (40 screens)', not bad, bad[:3])
+
+rnd = random.Random(32)
+n = home = on_maze = misplaced = 0
+for _ in range(5000):
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
+    c = worldref.burrow(s, x, y)
+    if c is None:
+        continue
+    n += 1
+    _, cells, spot = worldref.region(s, x, y, adventure=True)
+    on_maze += cells != worldref.region(s, x, y)[1]
+    misplaced += cells[c] >= 2 or not worldref.interior(c) or c == spot
+home = sum(worldref.burrow(s, 0, 0) is not None for s in range(1, 400))
+check('about 1 Adventure screen in 10 has a burrow, never home or a maze (5000 screens)',
+      350 < n < 650 and home == 0 and on_maze == 0 and misplaced == 0, (n, home, on_maze, misplaced))
+
+s, x, y = burrow_screens(random.Random(33), 1)[0]
+g.between_frames(lambda: g.__setitem__('wMode', 0))
+g.set_seed(s)
+g.go_to(x, y)
+check('Cuddle: no burrows', g['wBurrowHere'] == 0)
+g.between_frames(lambda: g.__setitem__('wMode', 1))
+
+# the room's walls never shut the bunny away from the treasure or the critters
+rnd = random.Random(34)
+bad = []
+for _ in range(3000):
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
+    cells, up, treasure = worldref.room(s, x, y)
+    ring = all(cells[i] >= 2 for i in range(80) if not worldref.interior(i))
+    seen, todo = {up}, [up]
+    while todo:
+        i = todo.pop()
+        for j in (i - 10, i + 10, i - 1, i + 1):
+            if 0 <= j < 80 and j not in seen and cells[j] < 2:
+                seen.add(j)
+                todo.append(j)
+    shut = any(cells[i] < 2 and i not in seen for i in range(80))
+    crits = worldref.deep_critters(s, x, y, cells, up)
+    near = any(max(abs(c // 10 - up // 10), abs(c % 10 - up % 10)) < 3 for c in crits)
+    if not ring or shut or treasure not in seen or near or len(set(crits)) != 3 \
+            or any(cells[c] >= 2 for c in crits):
+        bad.append((hex(s), x, y))
+check('rooms below: walled all round, nothing shut away, critters start 3 blocks from the way up '
+      '(3000 rooms)', not bad, bad[:3])
+
+
+def stand(g, x, y, quiet=True):
+    def put():
+        if quiet:
+            g['wCritCount'] = 0
+        g['wPlayerX'], g['wPlayerY'] = x, y
+        g['wHop'] = 0
+    g.between_frames(put)
+    g.tick(2)
+
+
+def through(g, quiet=True):
+    """Stand on the burrow (or the way up) and press A."""
+    stand(g, g['wBurrowX'], g['wBurrowY'], quiet)
+    g.press('a')
+    g.tick(5)
+    g.settle()
+    g.tick(3)
+
+
+def bg_pals(g):
+    out = []
+    for i in range(8, 40, 2):
+        g.m[0xFF68] = i
+        lo = g.m[0xFF69]
+        g.m[0xFF68] = i + 1
+        out.append(g.m[0xFF69] << 8 | lo)
+    return out
+
+
+def dim(c):
+    return ((c >> 1) & 0x3DEF) + ((c >> 2) & 0x1CE7)
+
+
+rnd = random.Random(35)
+bad = []
+for s, x, y in burrow_screens(rnd, 6):
+    g.set_seed(s)
+    g.go_to(x, y)
+    tier, region = g['wTier'], (g['wRegionX'], g['wRegionY'])
+    through(g)
+    cells, up, treasure = worldref.room(s, x, y)
+    want = (1, cells, ((up % 10) * 16, (up // 10) * 16), treasure, worldref.deep_critters(s, x, y, cells, up),
+            min(tier + 2, 5), 0, region)
+    got = (g['wUnder'], g.cells(), (g['wBurrowX'], g['wBurrowY']), g['wCarrotCell'],
+           [g.m[SYMS['wCritCell'] + k] for k in range(g['wCritCount'])], g['wTier'], g['wBalState'],
+           (g['wRegionX'], g['wRegionY']))
+    if got != want or (g['wPlayerX'], g['wPlayerY']) != got[2]:
+        bad.append((hex(s), x, y, [k for k in range(8) if got[k] != want[k]]))
+    through(g)
+check('A on a burrow goes down to the room the reference says (6 rooms)', not bad, bad[:3])
+check('the room: three critters, two tiers tougher, no gift balloon', not bad)
+
+# one room looked at closely
+s, x, y = burrow_screens(random.Random(36), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+above = bg_pals(g)
+check('the burrow is drawn on the screen above', g.m[OAM + 134] == art.SPR_BURROW and
+      g.m[OAM + 132] == g['wBurrowY'] + 16, (g.m[OAM + 132], g.m[OAM + 134]))
+up_there = (g['wBurrowX'], g['wBurrowY'])
+through(g)
+g.tick(10)
+below = bg_pals(g)
+check('the room is the screen\'s own colours, dimmer', below == [dim(c) for c in above] and below != above)
+c0, c2 = crit(g, 0), crit(g, 2)
+check('the third critter is drawn', g['wCritCount'] == 3 and
+      g.m[OAM + 121] - c2['x'] == g.m[OAM + 25] - c0['x'] and g.m[OAM + 120] - c2['y'] == g.m[OAM + 24] - c0['y'],
+      (c0, c2, [g.m[OAM + k] for k in (24, 25, 120, 121)]))
+check('the treasure and the way up are drawn',
+      g.m[OAM + 134] == art.SPR_BURROW and g.m[OAM + 10] == art.SPR_TREASURE and g['wCarrotHere'] == 1,
+      [g.m[OAM + k] for k in (8, 9, 10, 134)])
+g.pb.screen.image.save(os.path.join(TMP, 'room.png'))
+
+friends, deep = g['wFriendCount'], g['wDeepCount']
+g.between_frames(lambda: [set_crit(g, k, hp=0, state=CR_WANDER, timer=10) for k in range(g['wCritCount'])])
+g.tick(3)
+check('calming the room\'s critters is remembered apart from the screens above',
+      g['wFriendDone'] == 1 and g['wDeepCount'] == deep + 1 and g['wFriendCount'] == friends,
+      (g['wFriendDone'], deep, g['wDeepCount'], friends, g['wFriendCount']))
+
+through(g)
+check('A on the way up comes back up onto the burrow',
+      g['wUnder'] == 0 and (g['wPlayerX'], g['wPlayerY']) == up_there and g['wBurrowHere'] == 1,
+      (g['wUnder'], g['wPlayerX'], g['wPlayerY'], up_there))
+check('above, the colours are back', bg_pals(g) == above)
+through(g)
+check('going down again, the calmed critters are still friends',
+      all(crit(g, k)['hp'] == 0 for k in range(g['wCritCount'])),
+      [crit(g, k) for k in range(g['wCritCount'])])
+
+before = (carrots(g), g['wLevel'], g['wXP'])
+stand(g, g['wCarrotX'], g['wCarrotY'])
+g.tick(3)
+after = (carrots(g), g['wLevel'], g['wXP'])
+check('the treasure gives 5 carrots and stars', g['wCarrotHere'] == 0 and after[0] == before[0] + 5 and
+      after[1:] > before[1:], (before, after))
+through(g)
+gone = g['wBurrowHere']
+g.go_to(x + 1, y)
+g.go_to(x, y)
+check('once its treasure is taken, the burrow is closed for good', gone == 0 and g['wBurrowHere'] == 0)
+
+# every leap below comes after a warning, and nobody walks into a wall (another room)
+s, x, y = burrow_screens(random.Random(39), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+through(g)
+rnd = random.Random(37)
+ok, bad, leaps = True, None, 0
+prev = [crit(g, k) for k in range(3)]
+warn_run = [0, 0, 0]
+for i in range(2000):
+    if i % 15 == 0:
+        for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+            g.pb.button_release(btn)
+        g.pb.button_press(rnd.choice(('up', 'down', 'left', 'right')))
+        if rnd.random() < 0.1:
+            g.pb.button_press('b')
+    g.tick()
+    now = [crit(g, k) for k in range(3)]
+    for k in range(g['wCritCount']):
+        if now[k]['state'] == CR_WARN:
+            warn_run[k] += 1
+        if now[k]['state'] == CR_LEAP and prev[k]['state'] != CR_LEAP:
+            leaps += 1
+            if prev[k]['state'] != CR_WARN or warn_run[k] < 30:
+                ok, bad = False, ('leap without warning', i, k)
+        if now[k]['state'] != CR_WARN:
+            warn_run[k] = 0
+        if not crit_feet_clear(g, now[k]):
+            ok, bad = False, ('critter in a wall', i, k, now[k])
+    if not feet_clear(g) or g['wUnder'] != 1 or (g['wRegionX'], g['wRegionY']) != (x & 0xFF, y & 0xFF):
+        ok, bad = False, ('bunny', i, g['wUnder'], g['wPlayerX'], g['wPlayerY'])
+    prev = now
+    if not ok:
+        break
+for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+    g.pb.button_release(btn)
+check('the room: every leap comes after a warning, nobody walks into a wall', ok and leaps > 0, (bad, leaps))
+
+for d in ('right', 'left', 'up', 'down'):
+    stand(g, 72, 48)
+    g.hold(d, 120)
+    g.tick(5)
+    if g['wUnder'] != 1 or (g['wRegionX'], g['wRegionY']) != (x & 0xFF, y & 0xFF) or g['wScrollDir']:
+        break
+check('no edge leads out of a room', g['wUnder'] == 1 and (g['wRegionX'], g['wRegionY']) == (x & 0xFF, y & 0xFF),
+      (d, g['wUnder'], g['wRegionX'], g['wRegionY']))
+through(g)
+check('and the way up still works after all that', g['wUnder'] == 0)
+
+
+# a game saved below carries on above, on the burrow
+s, x, y = burrow_screens(random.Random(38), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+up_there = (g['wBurrowX'], g['wBurrowY'])
+through(g)
+check('a save is made below', g['wUnder'] == 1)
+g.stop(save=True)
+g = Game(keep_save=True)
+g.press('b')
+g.tick(5)
+check('a game saved below carries on above, on the burrow',
+      g['wUnder'] == 0 and (g['wRegionX'], g['wRegionY']) == (x, y) and
+      (g['wPlayerX'], g['wPlayerY']) == up_there and g['wBurrowHere'] == 1,
+      (g['wUnder'], g['wRegionX'], g['wRegionY'], g['wPlayerX'], g['wPlayerY'], up_there))
+g.stop(save=False)
+
 # ------------------------------------------------------------------ original Game Boy
 g = Game(cgb=False)
 check('original Game Boy: the title pictures are intact',

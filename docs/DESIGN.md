@@ -172,9 +172,9 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      a little less. No run crashed or got stuck, and a masher played 4 x 20
      minutes without a crash. (The new bots move better, so these numbers
      are not comparable with round 4's.)
-8. **Underground (proposed, not built):** a burrow on some Adventure
-   screens leads to one room below, with harder critters and a bigger
-   reward. One mechanic for every biome, each with its own look:
+8. **Underground (built Dec 18):** a burrow on some Adventure screens
+   leads to one room below, with harder critters and a bigger reward. One
+   mechanic for every biome, each with its own treasure:
 
    | Biome | Below | Treasure |
    |---|---|---|
@@ -188,16 +188,29 @@ finds carrots; the parent can switch on a gentle adventure with critters.
    | Desert | sand-buried ruin | old coin |
    | Castle | dungeon vault | crown |
 
-   - *Getting in.* A burrow block on about 1 screen in 10 (never home, never
-     a maze screen), from its own seed salt. Hop (A) on it to go down; the
-     same hole in the room brings the bunny back to the same spot.
-   - *The risk.* The room is a small maze of the biome's blocks in darker
-     colours (its four palettes dimmed, no new palettes), with three
-     critters two rings tougher than the screen above and shorter rests.
-     A hit still only drops one carrot, and there is still no game over.
-   - *The reward.* The treasure counts as 5 carrots and a big star gift
-     (three times a balloon's), and each room has a few loose carrots. A
-     room once emptied stays empty (like friends staying friends).
-   - *Cost.* About 2 KB of ROM for the room maker, the treasure pictures and
-     the dimming; nothing new in the save block, because rooms are rebuilt
-     from the seed and only the emptied ones are remembered (like `wFriends`).
+   - *Getting in.* A burrow (a dark hole) on about 1 Adventure screen in 10
+     (8.5% in the reference), never home, never a maze screen, from its own
+     seed salt, on an inner walkable block that is not the carrot's. Hop (A)
+     on it to go down; the same hole in the room's corner brings the bunny
+     back onto the burrow. Cuddle has no burrows.
+   - *The room.* A ring of walls, six pillars with an arm each (right or
+     down, from the seed), a few decorations, the way up in one corner and
+     the treasure in the opposite one. The biome's own blocks and palettes,
+     dimmed to three quarters (no new palettes). The tests walk 3000 rooms:
+     everything inside can be reached. No edge leads out; the way up is the
+     only door.
+   - *The risk.* Three critters, two tiers tougher than the screen above
+     (so more hits to calm, shorter rests and more stars each), starting at
+     least 3 blocks from the way up. Every leap still comes after a "!"
+     warning, a hit still only drops one carrot, and there is no game over.
+     No gift balloon below. Calming them all is remembered apart from the
+     screens above (`wDeep`, last 8 rooms).
+   - *The reward.* The treasure gives 5 carrots and three star gifts' worth
+     of stars at the room's tier, plays a fanfare and saves. Once it is
+     taken, that burrow is closed (`wDug`, last 8). Left out on purpose: the
+     loose carrots in the plan. A carrot that comes back on every visit
+     could be farmed by going up and down, so the treasure is the one prize.
+   - *Saving.* Nothing new in the save block. A save made below records the
+     burrow's spot above, so a reloaded game starts above, on the burrow.
+   - *Cost.* About 1 KB of ROM (10,726 bytes still free). The third critter
+     is drawn with objects 120-131 and the burrow with 132-139.

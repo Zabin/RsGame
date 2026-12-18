@@ -140,7 +140,7 @@ MapCellAddr:
 ; The bunny on the middle screen, blinking; nothing else.
 MapSprites:
     ld hl, ShadowOAM + 8
-    ld b, 28
+    ld b, 33
     xor a
 .hide:
     ld [hl+], a

@@ -53,6 +53,20 @@ wFollowers:     ds 1            ; friends in the line on this screen
 wBurstX:        ds 1            ; the star burst when a critter calms down
 wBurstY:        ds 1
 wBurstT:        ds 1            ; frames left
+; ---- Adventure: burrows and the rooms below them
+wUnder:         ds 1            ; 1 while in the room under this screen
+wBurrowHere:    ds 1            ; a burrow (or, below, the way up) to hop into
+wBurrowX:       ds 1            ; its top-left, in pixels
+wBurrowY:       ds 1
+wUpX:           ds 1            ; below: where the burrow is up above (saved instead)
+wUpY:           ds 1
+wIsMaze:        ds 1            ; this screen is a hedge maze (no burrow then)
+wDugCount:      ds 1            ; rooms whose treasure is taken (last 8): their
+wDugIdx:        ds 1            ; burrows are closed
+wDug:           ds 16           ; (x, y) pairs
+wDeepCount:     ds 1            ; rooms where every critter was calmed (last 8)
+wDeepIdx:       ds 1
+wDeep:          ds 16
 
 ; ---- the current screen
 wRngHi:         ds 1
@@ -118,8 +132,8 @@ wDropY:         ds 1
 
 ; ---- critters: MAX_CRITTERS records of CRIT_SIZE bytes (see critter.asm)
 wCritCount:     ds 1
-wCritCell:      ds 2            ; the blocks they started on
-wCritters:      ds 20
+wCritCell:      ds 3            ; the blocks they started on (MAX_CRITTERS)
+wCritters:      ds 30           ; MAX_CRITTERS x CRIT_SIZE
 ; the one being worked on is copied here and back
 wCX:            ds 1            ; top-left, like the bunny
 wCY:            ds 1

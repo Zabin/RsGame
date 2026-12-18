@@ -95,16 +95,24 @@ StartCombat:
     inc b
     jr .div
 .divided:
+    ld a, [wUnder]              ; a room below: DEEP_TIERS tougher
+    and a
     ld a, b
+    jr z, .cap
+    add a, DEEP_TIERS
+.cap:
     cp NUM_TIERS
     jr c, .tier
     ld a, NUM_TIERS - 1
 .tier:
     ld [wTier], a
-    ; a balloon, only in Adventure and while the carrot is still here
+    ; a balloon, only in Adventure, never below, and while the carrot is still here
     ld a, [wMode]
     and a
     ret z
+    ld a, [wUnder]
+    and a
+    ret nz
     ld a, [wCarrotHere]
     and a
     ret z
@@ -779,9 +787,19 @@ FriendTick:
     jr nz, .each
     ld a, 1
     ld [wFriendDone], a
-    ld hl, wFriendCount
+    call FriendList
     ld c, 8
     jp AddPair
+
+; HL = the list of screens whose critters are friends: the rooms below
+; burrows keep their own.
+FriendList:
+    ld hl, wFriendCount
+    ld a, [wUnder]
+    and a
+    ret z
+    ld hl, wDeepCount
+    ret
 
 ; MEND: refill one bubble every MendTime[rank] x 4 frames, up to BUBBLE's rank.
 MendTick:

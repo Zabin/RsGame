@@ -25,7 +25,11 @@ BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2
 SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
 SALT_BALLOON = 0xD1
 SALT_MAZE = 0x6E
-MAX_CRITTERS = 2
+SALT_BURROW = 0x8B
+SALT_DEEP = 0x29                 # the room under a burrow
+SALT_DEEP_CRITTER = SALT_CRITTER ^ 0x80
+MAX_CRITTERS = 3                 # one or two on a screen, three in a room below
+DEEP_CRITTERS = 3
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
 # walkable cell gets a decoration (out of 256).
@@ -34,6 +38,17 @@ DECOR_CHANCE = [0x18, 0x14, 0x14, 0x14, 0x18, 0x14, 0x18, 0x10, 0x14]
 # Adventure: how likely a screen is a hedge maze (out of 256), per biome.
 MAZE_CHANCE = [0x30, 0x20, 0x50, 0x30, 0x20, 0x50, 0x50, 0x28, 0x60]
 MAZE_ROWS, MAZE_COLS = 5, 7
+# Adventure: about 1 screen in BURROW_ODDS (never home, never a maze) has a
+# burrow down to a room. The room: a wall all round, six pillars each with an
+# arm to the right or below, the way up in one inside corner and the treasure
+# in the opposite one.
+BURROW_ODDS = 10
+DEEP_DECOR = 20          # out of 256: a decoration on the room's floor
+DEEP_PILLARS = [22, 24, 26, 42, 44, 46]
+DEEP_CORNERS = [11, 18, 61, 68]
+DEEP_TIERS = 2           # the room's critters are this many tiers tougher
+TREASURE_CARROTS = 5
+TREASURE_GIFTS = 3       # the treasure's stars: this many star gifts
 
 # Music per biome: root (semitones above C), scale, frames per step.
 MAJOR_PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
@@ -171,6 +186,59 @@ def maze(seed, x, y, biome, cells, spot):
     cells[at(MAZE_ROWS - 1, 1 + 2 * (r.next() % 3))] = 0
     k = r.next() % 6
     return at(1 + 2 * (k // 3), 1 + 2 * (k % 3))
+
+
+def is_maze(seed, x, y, biome):
+    if x == 0 and y == 0:
+        return False
+    return rng_for(seed, x, y, SALT_MAZE).next() < MAZE_CHANCE[biome]
+
+
+def burrow(seed, x, y):
+    """Adventure: the block of this screen's burrow down to a room, or None."""
+    biome, cells, spot = region(seed, x, y, adventure=True)
+    if (x == 0 and y == 0) or is_maze(seed, x, y, biome):
+        return None
+    r = rng_for(seed, x, y, SALT_BURROW)
+    if r.next() % BURROW_ODDS:
+        return None
+    cell = r.next() % (COLS * ROWS)
+    while not (cells[cell] < 2 and interior(cell) and cell != spot):
+        cell = (cell + 1) % (COLS * ROWS)
+    return cell
+
+
+def room(seed, x, y):
+    """The room under screen (x, y)'s burrow: (cells[80], way up, treasure)."""
+    r = rng_for(seed, x, y, SALT_DEEP)
+    cells = []
+    for i in range(COLS * ROWS):
+        if interior(i):
+            cells.append(1 if r.next() >= 256 - DEEP_DECOR else 0)
+        else:
+            cells.append(3)
+    for p in DEEP_PILLARS:
+        cells[p] = 2
+        cells[p + (1 if r.next() & 1 else COLS)] = 2
+    k = r.next() & 3
+    up, treasure = DEEP_CORNERS[k], DEEP_CORNERS[3 - k]
+    cells[up] = cells[treasure] = 0
+    return cells, up, treasure
+
+
+def deep_critters(seed, x, y, cells, up):
+    """The blocks the room's three critters start on, away from the way up."""
+    r = rng_for(seed, x, y, SALT_DEEP_CRITTER)
+    r.next()
+    ur, uc = divmod(up, COLS)
+    out = []
+    for _ in range(DEEP_CRITTERS):
+        cell = r.next() % (COLS * ROWS)
+        while not (critter_ok(cells, cell, out)
+                   and (abs(cell // COLS - ur) >= 3 or abs(cell % COLS - uc) >= 3)):
+            cell = (cell + 1) % (COLS * ROWS)
+        out.append(cell)
+    return out
 
 
 def region(seed, x, y, adventure=False):

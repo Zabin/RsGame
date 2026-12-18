@@ -102,6 +102,9 @@ GenRegion:
     ld c, a
     call BiomeAt
     ld [wBiome], a
+    ld a, [wUnder]              ; in the room below this screen
+    and a
+    jp nz, GenRoom
     ld a, [wRegionX]
     ld b, a
     ld a, [wRegionY]
@@ -202,12 +205,217 @@ GenRegion:
     inc a
 .gone:
     ld [wCarrotHere], a
+    call GenBurrow
+    jp GenCritters
+
+; Adventure: on about 1 screen in BURROW_ODDS (never the first, never a maze)
+; a burrow on a walkable block inside the ring, not the carrot's. It is closed
+; once its room's treasure is taken. Mirrors worldref.burrow().
+GenBurrow:
+    xor a
+    ld [wBurrowHere], a
+    ld a, [wMode]
+    and a
+    ret z
+    ld a, [wIsMaze]
+    and a
+    ret nz
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    or b
+    ret z
+    ld d, SALT_BURROW
+    call RngFor
+    call Rand
+    ld e, BURROW_ODDS
+    call ModE
+    and a
+    ret nz
+    call Rand
+    ld e, 80
+    call ModE
+.try:
+    ld c, a
+    call BurrowCellOk
+    jr c, .ok
+    ld a, c
+    inc a
+    cp 80
+    jr c, .try
+    xor a
+    jr .try
+.ok:
+    ld a, c
+    call CellXY
+    ld a, d
+    ld [wBurrowX], a
+    ld a, e
+    ld [wBurrowY], a
+    ld hl, wDugCount            ; open unless its treasure is taken
+    call FindPair
+    ret c
+    ld a, 1
+    ld [wBurrowHere], a
+    ret
+
+; Carry set if block C may hold the burrow: walkable, inside the ring and not
+; the carrot's. Keeps C.
+BurrowCellOk:
+    ld a, c
+    call CellRowCol
+    cp 1
+    jr c, .no
+    cp 9
+    jr nc, .no
+    ld a, b
+    cp 1
+    jr c, .no
+    cp 7
+    jr nc, .no
+    ld a, [wCarrotCell]
+    cp c
+    jr z, .no
+    ld e, c
+    ld d, 0
+    ld hl, wCells
+    add hl, de
+    ld a, [hl]
+    cp 2
+    jr nc, .no
+    scf
+    ret
+.no:
+    and a
+    ret
+
+; Block A into pixels: D = x, E = y (its top-left).
+CellXY:
+    call CellRowCol
+    swap a
+    ld d, a
+    ld a, b
+    swap a
+    ld e, a
+    ret
+
+; The room under the current screen's burrow: a wall all round, six pillars
+; each with an arm to the right or below, a few decorations, the way up in one
+; inside corner and the treasure in the opposite one. Mirrors worldref.room().
+GenRoom:
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    ld d, SALT_DEEP
+    call RngFor
+    ld hl, wCells
+    ld c, 0
+.cell:
+    ld a, c
+    call CellRowCol             ; B = row, A = column
+    and a
+    jr z, .wall
+    cp 9
+    jr z, .wall
+    ld a, b
+    and a
+    jr z, .wall
+    cp 7
+    jr z, .wall
+    call Rand
+    cp 256 - DEEP_DECOR
+    ld a, 1
+    jr nc, .store
+    xor a
+    jr .store
+.wall:
+    ld a, 3
+.store:
+    ld [hl+], a
+    inc c
+    ld a, c
+    cp 80
+    jr nz, .cell
+    ld hl, DeepPillars
+    ld b, 6
+.pillar:
+    push bc
+    ld a, [hl+]
+    push hl
+    ld e, a
+    ld d, 0
+    ld hl, wCells
+    add hl, de
+    ld [hl], 2
+    call Rand
+    and 1
+    ld de, 1                    ; its arm: right ...
+    jr nz, .arm
+    ld de, 10                   ; ... or below
+.arm:
+    add hl, de
+    ld [hl], 2
+    pop hl
+    pop bc
+    dec b
+    jr nz, .pillar
+    call Rand                   ; which corner is the way up
+    and 3
+    ld c, a
+    ld e, a
+    ld d, 0
+    ld hl, DeepCorners
+    add hl, de
+    ld a, [hl]
+    ld [wTmp], a                ; the way up
+    ld a, 3
+    sub c
+    ld e, a
+    ld hl, DeepCorners
+    add hl, de
+    ld a, [hl]
+    ld [wCarrotCell], a         ; the treasure
+    ld e, a
+    ld hl, wCells
+    add hl, de
+    ld [hl], 0
+    ld a, [wTmp]
+    ld e, a
+    ld hl, wCells
+    add hl, de
+    ld [hl], 0
+    call CellXY
+    ld a, d
+    ld [wBurrowX], a
+    ld a, e
+    ld [wBurrowY], a
+    ld a, 1
+    ld [wBurrowHere], a
+    ld a, [wCarrotCell]
+    call CellXY
+    ld a, d
+    ld [wCarrotX], a
+    ld a, e
+    ld [wCarrotY], a
+    xor a
+    ld [wIsMaze], a
+    ld hl, wDugCount            ; the treasure, unless it is taken
+    call FindPair
+    ld a, 0
+    jr c, .taken
+    inc a
+.taken:
+    ld [wCarrotHere], a
     jp GenCritters
 
 ; Adventure: on some screens (never the very first) the inside is cleared of
 ; obstacles and a 7x5 hedge maze of six rooms goes in, with a gate at its top
 ; and bottom and the carrot in one of the rooms. Mirrors worldref.maze().
 GenMaze:
+    xor a
+    ld [wIsMaze], a
     ld a, [wMode]
     and a
     ret z
@@ -229,6 +437,8 @@ GenMaze:
     ld a, b
     cp [hl]
     ret nc
+    ld a, 1
+    ld [wIsMaze], a
     call Rand                   ; where it sits and what it is made of
     ld b, a
     and 1
