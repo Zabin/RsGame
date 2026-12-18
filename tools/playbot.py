@@ -193,6 +193,7 @@ class Bot:
 
     def go(self, tx, ty, slack):
         px, py = self.player()
+        tx = max(tx, 3)                     # inside stay_on_screen's margin
         b = []
         if tx > px + slack:
             b.append('right')
@@ -269,6 +270,9 @@ class Bot:
             i, c = min(foes, key=lambda f: abs(f[1]['x'] - px) + abs(f[1]['y'] - py))
             self.engaged.setdefault(i, g.frame)
             buttons = self.fight(c)
+        elif self.giving_up:                # 45 s on one screen: just leave
+            leaving = True
+            buttons = self.leave(px, py)
         elif self.style == 'careful' and g['wBalState'] == 1:
             buttons = self.shoot_balloon()
         elif g['wBalState'] == 3:
@@ -279,14 +283,16 @@ class Bot:
             buttons = self.steer(g['wDropX'], g['wDropY'], 2)
         else:
             leaving = True
-            if abs(py - 56) > 3:
-                buttons = self.steer(px, 56)
-            else:
-                buttons = ['right']
+            buttons = self.leave(px, py)
         buttons = self.unstick(buttons)
         if not leaving:
             buttons = self.stay_on_screen(buttons)
         g.hold(buttons)
+
+    def leave(self, px, py):
+        if px < 134 or abs(py - 56) > 3:   # find the way to the right edge
+            return self.stay_on_screen(self.steer(144, 56))  # (round a maze)
+        return ['right']
 
     def stay_on_screen(self, buttons):
         """Only the walk to the next screen may cross an edge: backing away
@@ -294,9 +300,12 @@ class Bot:
         px, py = self.player()
         out = []
         for b in buttons:
-            if (b == 'left' and px <= 1) or (b == 'right' and px >= 143):
+            # a margin of 3 (not on the right, where the bot leaves): ZOOM
+            # walks 2 pixels a frame and the buttons held now are read a
+            # frame later, so the bot could slip over an edge and back
+            if (b == 'left' and px <= 3) or (b == 'right' and px >= 143):
                 b = 'down' if py < 56 else 'up'
-            elif (b == 'up' and py <= 1) or (b == 'down' and py >= 111):
+            elif (b == 'up' and py <= 3) or (b == 'down' and py >= 108):
                 b = 'right' if px < 72 else 'left'
             out.append(b)
         if 'up' in out and 'down' in out:
@@ -340,11 +349,13 @@ class Bot:
         reach = self.reach()
         px, py = self.player()
         dx, dy = c['x'] - px, c['y'] - py
+        if not self.clear(c):               # a hedge in the way: walk round it
+            return self.steer(c['x'], c['y'], 2)
         if abs(dx) >= abs(dy):              # shoot sideways
             if abs(dy) > 4:
                 return self.steer(px, c['y'], 2)
-            if abs(dx) < 12:                # too close: back off
-                return ['left'] if dx > 0 else ['right']
+            if abs(dx) < 12 and self.room(-16 if dx > 0 else 16, 0):
+                return ['left'] if dx > 0 else ['right']   # too close: back off
             if abs(dx) > reach:        # out of range: walk closer
                 return ['right'] if dx > 0 else ['left']
             aim = 0 if dx > 0 else 4
@@ -352,7 +363,7 @@ class Bot:
         else:                               # shoot up or down
             if abs(dx) > 4:
                 return self.steer(c['x'], py, 2)
-            if abs(dy) < 12:
+            if abs(dy) < 12 and self.room(0, -16 if dy > 0 else 16):
                 return ['up'] if dy > 0 else ['down']
             if abs(dy) > reach:
                 return ['down'] if dy > 0 else ['up']
@@ -363,6 +374,26 @@ class Bot:
         if g['wFireCD'] == 0:
             self.log['shots_fired'] += 1
         return ['b']
+
+    def clear(self, c):
+        """No obstacle between the bunny and the critter (shots stop at one)."""
+        px, py = self.player()
+        ax, ay, bx, by = px + 8, py + 8, c['x'] + 8, c['y'] + 8
+        cells = self.g.cells()
+        for k in range(1, 16):
+            x, y = ax + (bx - ax) * k // 16, ay + (by - ay) * k // 16
+            if 0 <= x < 160 and 0 <= y < 128 and cells[(y // 16) * 10 + x // 16] >= 2:
+                return False
+        return True
+
+    def room(self, ddx, ddy):
+        """Is there a free block to back into? In a hedge maze's corridor
+        there often is not, and then the bot stands and shoots."""
+        px, py = self.player()
+        cx, cy = (px + 8 + ddx) // 16, (py + 11 + ddy) // 16
+        if not (0 <= cx < 10 and 0 <= cy < 8):
+            return False
+        return self.g.cells()[cy * 10 + cx] < 2
 
     def shoot_balloon(self):
         g = self.g

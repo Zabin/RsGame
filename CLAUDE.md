@@ -39,6 +39,13 @@ tests/test_game.py headless PyBoy checks
 - A screen is 10x8 blocks of 16x16. The outer ring, rows 3-4 and columns
   4-5 are always walkable; obstacles only go in the four 3x2 pockets. That
   keeps every exit open and nothing walled in. Keep that true.
+  The one exception is a hedge maze (Adventure only, never the home screen,
+  `GenMaze`/`worldref.maze`, about 1 screen in 5): a 7x5 block of hedge or
+  wall at row 1-2, column 1-2, with six 1-block rooms joined as a
+  binary-tree maze, a gate in its top and bottom walls, the carrot in a
+  room. The outer ring stays walkable and the tests walk 3000 mazes to
+  check nothing is walled in. Shots stop at hedges; a gift that pops over
+  one lands on the top row (`BalloonStep` .pop).
 - Only the seed, mode, best count, position, carrot count, the last 16
   emptied screens and the growth (level, stars, points, skill ranks, the weapon
   in use) are saved (magic "BQ5!": change it when the save block changes,
@@ -63,21 +70,31 @@ tests/test_game.py headless PyBoy checks
   `python3 tools/playbot.py` and `python3 tools/montecarlo.py` to see what it does.
 - Sprite table (bytes into ShadowOAM): 0 bunny, 8 carrot, 16 dropped carrot,
   24 critters (8 each), 40 critter icons (4 each), 48 balloon pop puff,
-  56 title arrow / tree cursor, 64-87 shots (one object each), 88 balloon or
-  gift, 92 level-up star.
+  56 title bunny / tree cursor, 64-87 shots (one object each), 88 balloon or
+  gift, 92 level-up star, 96-119 the star burst when a critter is calmed.
+  `MapSprites`/`ScrollSprites` hide 28 objects from object 2.
+- Calmed critters in Adventure become CR_FOLLOW and walk behind the bunny in
+  a line: `TrailTick` keeps the bunny's last 64 steps in `wTrail`, and
+  friend k stands FOLLOW_GAP*(k+1) steps back (`wCDir` holds k). Friends
+  walk through obstacles so they never get stuck. The trail, the HUD's
+  points sign, the title's bunny and tint, and the tree's redraw flag are
+  not saved (they sit after the save block in `ram.asm`).
 - Bank 1 (tile attributes) only exists on the Game Boy Color: check `wIsCGB`
   before writing it, or the attributes land on the tiles on an original Game Boy.
 - Tile numbers: 0 blank, 1-37 font, 38-39 HUD carrot, 40-47 title mode
   pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
   the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
-  map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark, 192+
-  sprites (204-211 the current biome's critter, frame*4; icons 228+, puff 236,
+  map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark,
+  91-99 skill icons on the tree, 192+
+  sprites (204-215 the current biome's critter: two walk frames, then the
+  squish when calmed, frame*4; icons 228+, puff 236,
   wand bubble 240, star balloon 242, star gift 244, dandelion seed 246, fizz
   drop 248, acorn 250).
   `LoadBiomeTiles` copies a biome's blocks from `BiomeTiles` (256 bytes each)
-  and its critter from `CritterTiles` (128 bytes each) on entering a screen,
+  and its critter from `CritterTiles` (256 bytes each) on entering a screen,
   so adding a biome costs ROM, not VRAM. BG palettes:
-  0 text, 1-4 the biome's block kinds, 5 HUD carrot and level star, 6-7 title pictures,
+  0 text, 1-4 the biome's block kinds, 5 HUD carrot and level star, 6-7 title pictures
+  (the title tints colour 0 of 0, 6 and 7 pink or mint by mode; `LoadBiomePalettes` puts it back),
   and while playing 6-7 are the ground of the biome across the left/right
   and top/bottom border (the map reuses 1-3 from `MapPals`, three biome
   colours each). David wants each biome to keep 4 palettes: don't trade
@@ -99,6 +116,9 @@ tests/test_game.py headless PyBoy checks
   block deep (`FringeNeeds`, `MakeDrawCells`). Only the drawing changes;
   `wCells` and walking don't. `tools/worldref.py` `borders`/`draw_cells` is
   the reference.
+- The tree screen redraws in VBlankWork (`wTreeRedraw`) with the LCD off; that
+  takes most of a frame, so `TreeDraw` polls `PadReleases` to keep quick
+  presses. Rows: 13 effect, 14 the next rank (`RankTexts`), 15 the state.
 - Tests: `g.between_frames()` hangs on the tree screen (the PyBoy hook at the
   `halt` in WaitVBlank fires again and again); write RAM directly there.
 - The assembler needs explicit `ldh` for $FF00-$FFFF and errors when a

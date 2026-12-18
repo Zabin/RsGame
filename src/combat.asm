@@ -729,7 +729,13 @@ BalloonTick:
     call CellAt
     cp 2
     jr c, .ground
-    ld a, 3 * 16 + 2            ; row 3 is always open
+    ld a, 3 * 16 + 2            ; row 3 is open, unless a hedge maze
+    ld [wBalY], a               ; stands there; the top row always is
+    ld c, 3 * 16 + 12
+    call CellAt
+    cp 2
+    jr c, .ground
+    ld a, 2
     ld [wBalY], a
 .ground:
     ld a, BAL_CAPSULE

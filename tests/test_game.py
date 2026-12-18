@@ -706,6 +706,32 @@ for _ in range(3000):
 check('mazes never wall anything in, and the carrot can be reached (3000 screens)',
       not bad and mazes > 300, (bad[:3], mazes))
 
+# a gift that falls inside a maze lands on open ground, not in a hedge
+rnd = random.Random(23)
+while True:
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 256), rnd.randrange(256)
+    _, cells, _ = worldref.region(s, x, y, adventure=True)
+    walls = [c for c in range(10) if cells[3 * 10 + c] >= 2]
+    if cells != worldref.region(s, x, y)[1] and walls:
+        break
+g.set_seed(s)
+g.go_to(x, y)
+col = walls[0]
+
+
+def falling():
+    g['wCritCount'] = 0
+    g['wPlayerX'], g['wPlayerY'] = 144, 112
+    g['wBalState'], g['wBalTimer'] = 2, 1
+    g['wBalX'], g['wBalY'] = col * 16 + 4, 3 * 16 + 2
+
+
+g.between_frames(falling)
+g.tick(2)
+landed = g.cells()[((g['wBalY'] + 10) // 16) * 10 + (g['wBalX'] + 4) // 16]
+check('a gift falling into a maze wall lands on open ground',
+      g['wBalState'] == 3 and landed < 2, (hex(s), x, y, col, g['wBalY'], landed))
+
 # ------------------------------------------------------------------ critters (Adventure)
 g.set_seed(0x1357)
 g.go_to(9, 9)

@@ -138,3 +138,66 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      minute against 1 to 5 for weapon-first orders. The model counts THORNS
      during a fight but rates standing back a little low; MAGNET isn't
      modelled.
+7. **Polish, friends and mazes (done, Adventure unless noted):**
+   - *Skill tree.* Each skill has a little picture; a locked row says "LV3"
+     or "LV6" in place of its pips; the line under the effect says what the
+     next rank gives ("NEXT 5 SEEDS").
+   - *Points sign.* The HUD blinks "+" and the number of points waiting
+     until they are spent. (The "P3" that was there before is the weapon,
+     PUFF rank 3, not points.)
+   - *Main menu.* The bunny hops between the two pictures when the mode
+     changes, the background turns pink for Cuddle and mint for Adventure,
+     and a line shows the saved bunny's level and weapon ("LV04 FIZZ").
+   - *Calming feels better.* A calmed critter squishes, a ring of six stars
+     bursts out, and each weapon has its own happy sound.
+   - *A line of friends.* Calmed critters follow the bunny in a line, each a
+     little behind the one before, and join it again when the bunny comes
+     back to their screen. Purely for show: they never fight.
+   - *Hedge mazes.* About one Adventure screen in five (more in the forest,
+     village and castle, fewer on the beach and lake) is a 7x5 maze of
+     hedges or blocks with six rooms, a gate at the top and bottom, and the
+     carrot in one of the rooms. Shots stop at the walls, so a critter in a
+     maze has to be found, not shot from outside. The home screen is never
+     a maze and Cuddle never has them. A gift that pops over a wall lands on
+     the top row.
+   - *Round 5 playtest.* The bots first got stuck in mazes (they shot at
+     hedges and walked into walls on the way out), and with ZOOM they could
+     slip back over the edge they came in by. They now walk round walls,
+     only shoot with a clear line, find the way to the exit, and leave a
+     screen after 45 seconds. With those bots the game before and after this
+     round were played side by side (10 orders, 4 careful and 2 rusher runs
+     each, 20 minutes): careful bots reach level 12.3 against 12.9 and level
+     10 after 13 minutes in both; rushers, who charge in, slow down most in
+     mazes (level 11.4 against 13.2, 7 calms a minute against 10) and are hit
+     a little less. No run crashed or got stuck, and a masher played 4 x 20
+     minutes without a crash. (The new bots move better, so these numbers
+     are not comparable with round 4's.)
+8. **Underground (proposed, not built):** a burrow on some Adventure
+   screens leads to one room below, with harder critters and a bigger
+   reward. One mechanic for every biome, each with its own look:
+
+   | Biome | Below | Treasure |
+   |---|---|---|
+   | Meadow | rabbit warren | golden carrot |
+   | Beach | tide-pool grotto | pearl shell |
+   | Forest | root hollow | acorn hoard |
+   | Mountain | crystal mine | crystal |
+   | Lake | grotto behind a waterfall | lily-pad pearl |
+   | Village | cosy cellar | jam jar |
+   | Cave | glow-worm deep | glow stone |
+   | Desert | sand-buried ruin | old coin |
+   | Castle | dungeon vault | crown |
+
+   - *Getting in.* A burrow block on about 1 screen in 10 (never home, never
+     a maze screen), from its own seed salt. Hop (A) on it to go down; the
+     same hole in the room brings the bunny back to the same spot.
+   - *The risk.* The room is a small maze of the biome's blocks in darker
+     colours (its four palettes dimmed, no new palettes), with three
+     critters two rings tougher than the screen above and shorter rests.
+     A hit still only drops one carrot, and there is still no game over.
+   - *The reward.* The treasure counts as 5 carrots and a big star gift
+     (three times a balloon's), and each room has a few loose carrots. A
+     room once emptied stays empty (like friends staying friends).
+   - *Cost.* About 2 KB of ROM for the room maker, the treasure pictures and
+     the dimming; nothing new in the save block, because rooms are rebuilt
+     from the seed and only the emptied ones are remembered (like `wFriends`).
