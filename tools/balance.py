@@ -41,15 +41,15 @@ WEAPON_RANKS = {
         (18, 14, 1, [-2, -1, 0, 1, 2], 0, 0, 0),
         (13, 14, 1, [-2, -1, 0, 1, 2], 0, 0, 0)],
     # fizz: soda bubbles, fast and wobbly. Many miss from far away.
-    2: [_WAND, (10, 22, 1, [0], 1, 0, 0),
-        (7, 24, 1, [0], 1, 0, 0),
-        (5, 26, 1, [0], 1, 0, 0)],
+    2: [_WAND, (10, 26, 1, [0], 1, 0, 0),
+        (7, 28, 1, [0], 1, 0, 0),
+        (5, 30, 1, [0], 1, 0, 0)],
     # acorn: slow, straight, far and strong; it goes through at rank 3.
     3: [_WAND, (40, 32, 3, [0], 0, 1, 0),
         (34, 32, 4, [0], 0, 1, 0),
         (28, 32, 5, [0], 0, 1, 1)],
 }
-WOBBLE = [0, 1, 0, -1] * 4   # FIZZ: each shot in turn (half go straight)
+WOBBLE = [0, 0, 1, 0, 0, -1] * 2 + [0, 0, 1, -1]   # FIZZ: each shot in turn (10 of 16 go straight)
 
 # ---- balloons: a gift of stars
 BALLOON_ODDS = 4                # 1 in this many screens with a carrot has a balloon

@@ -517,6 +517,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=6)
     ap.add_argument('--seeds', type=int, default=4)
+    ap.add_argument('--first', type=int, default=0, help='skip this many seeds (to add runs)')
     ap.add_argument('--styles', default='careful,rusher,masher')
     ap.add_argument('--build', default='puff')
     ap.add_argument('--json')
@@ -524,10 +525,10 @@ def main():
     a = ap.parse_args()
     frames = int(a.minutes * 3600)
     logs = []
-    seeds = [0x1234 + 0x3B1 * k for k in range(a.seeds)]
+    seeds = [0x1234 + 0x3B1 * k for k in range(a.first, a.first + a.seeds)]
     for style in a.styles.split(','):
         for name in (['mix'] if a.build == 'mix' else a.build.split(',')):
-            for k, seed in enumerate(seeds):
+            for k, seed in enumerate(seeds, a.first):
                 build = ['puff', 'fizz', 'acorn', 'wand'][k % 4] if name == 'mix' else name
                 log = Bot(style, seed, build, rng_seed=k, rom=a.rom).run(frames)
                 print(f"{style:8s} seed {seed:04X} {build:11s} level {log['level']:2d} "

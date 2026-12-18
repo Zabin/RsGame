@@ -130,6 +130,10 @@ def best_distance(w, rank, bal=B):
     """Where a sensible player stands to shoot: as far off as still lands most
     of what it can, at least 16 and at most 60 pixels."""
     top = max(volley_hits(w, rank, d, bal) for d in range(16, 61, 2))
+    # out of a leap's reach (LEAP_LEN steps of 2 pixels) if half still land there
+    safe = [d for d in range(2 * LEAP_LEN + 2, 61, 2) if volley_hits(w, rank, d, bal) >= 0.5 * top]
+    if safe:
+        return max(safe)
     return max(d for d in range(16, 61, 2) if volley_hits(w, rank, d, bal) >= 0.8 * top)
 
 

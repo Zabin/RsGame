@@ -73,7 +73,8 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      three weapons, three ranks each; the plain bubble WAND is where every
      bunny starts. PUFF (dandelion) blows a short, wide burst: 3 seeds, then
      5, then 5 that calm twice as much. FIZZ (soda) sprays fast drops that
-     wobble, so half go a little off line; each rank sprays faster. ACORN
+     wobble, so about a third go a little off line; each rank sprays faster
+     and a little further. ACORN
      fires one slow, far, strong shot that also flies faster; rank 3 goes
      through critters. A on a new weapon learns it and puts it in use; A on
      a learnt weapon switches to it for free (a mark shows the one in use);
@@ -124,12 +125,16 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      little slower to fire after the first model run, and PUFF's burst a
      little longer after the bots.
    - *Round 4, upgrade orders* (`tools/strategies.py`: 10 orders of
-     spending points, 4 seeds each for the careful bot and 2 for the
-     rusher, 20 minutes, plus the model over an hour). Careful bots: PUFF
-     then SPEED, or PUFF spread evenly with GUARD and SPEED, reach level 12;
-     ACORN then GUARD reaches 12 and loses almost no carrots; no weapon
-     points at all only reaches 8 or 9, and starting with GUARD is about as
-     slow. The model puts every weapon-first order at level 17 to 19 after
-     an hour. For a rusher, GUARD's bubbles matter most: SPEED first loses
-     about 11 carrots a minute against 1 to 3 for weapon-first orders. The
-     model now counts THORNS during a fight; MAGNET isn't modelled.
+     spending points, 20 minutes, plus the model over an hour). In the
+     first round FIZZ fell behind (level 9 to 10 against 12), because half
+     its drops turned off line, so bots had to stand inside a leap's reach.
+     FIZZ now turns about a third of its drops and they fly a little
+     further, and bots stand back with it when half their shots still land
+     from out of a leap's reach. With 8 careful runs per order: PUFF spread
+     evenly with GUARD and SPEED reaches level 12.8, PUFF then SPEED 12.6,
+     FIZZ then SPEED 12.1, ACORN then GUARD 11.9 losing almost no carrots;
+     GUARD first (9.8) and no weapon points (9.0) are slowest. For a rusher,
+     GUARD's bubbles matter most: SPEED first loses about 11 carrots a
+     minute against 1 to 5 for weapon-first orders. The model counts THORNS
+     during a fight but rates standing back a little low; MAGNET isn't
+     modelled.
