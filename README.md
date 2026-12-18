@@ -1,58 +1,78 @@
-# RsGame — Bunny Quest
+# Bunny Quest
 
-A complete Game Boy Color game (32KB ROM, MBC1+RAM+BATTERY save) — a bunny explores a
-procedurally generated world, collecting stars/flowers for score and one carrot per region
-toward victory — built entirely by a Python assembler pipeline and verified headlessly with
-PyBoy (**404/404 ROM tests**, `test_rom.py`).
+A Game Boy Color game for a toddler and a parent. A bunny hops through an
+endless world made from a seed, picking up one carrot on every screen, to
+a little tune that the seed writes for each of nine biomes: meadow, beach,
+forest, mountain, lake, village, cave, desert and castle. Each screen has a
+critter or two that belong there: a chick, crab, hedgehog, goat, frog, cat,
+bat, tortoise or mouse.
 
-## The game
+There are two ways to play, picked on the title screen:
 
-From the main menu, a new game picks one of two modes, each with its own seed and (for finite
-mode) a player-chosen world scale:
+- **Cuddle (the heart):** for a toddler. Critters wander about and giggle
+  with a heart when the bunny bumps them. Nothing can hurt the bunny.
+- **Adventure (the star):** for a parent. A little top-down shooter: blow
+  soap bubbles at critters until they calm down and become friends. A
+  critter that sees the bunny stops, shows "!", then leaps; hop over it or
+  step aside. A hit only knocks the bunny back and drops a carrot to pick up
+  again. No game over. Calming critters earns stars and levels, levels earn
+  points for a skill tree whose WEAPON branch picks how the bunny plays: a
+  close dandelion burst (PUFF), a fast wobbly soda spray (FIZZ) or a slow,
+  far, strong acorn (ACORN). Balloons drop a gift of stars. Calmed critters follow the bunny in a
+  line. Some screens are hedge or block mazes to explore, with the carrot
+  in one of the rooms. Critters get tougher, and pay more stars, the further
+  the bunny goes from home. About one screen in ten has a burrow: hop on it
+  to go down to a dim room with three tougher critters and a treasure (a
+  golden carrot, a pearl shell, a crown...) worth 5 carrots and a lot of
+  stars, then hop on the hole again to come back up.
 
-- **Finite mode** — a deterministic, seed-generated world of `WORLD_SCALE`×`WORLD_SCALE` regions
-  across nine biome families (Beach, Forest, Mountain, Lake, Village, Cave, Desert, Plains,
-  Castle). Exactly `WORLD_SCALE` carrots are placed (dead-end-prioritized); collecting all of
-  them wins the game. Stars/flowers add to a running score along the way.
-- **Infinite mode** — the same generation engine streamed indefinitely in every direction, no
-  win condition — a running treasure count and a persisted top-score table drive a high-score
-  chase instead. Optionally, from a `COMBAT MODE CONFIRM` prompt, the player can opt into a
-  **Combat Sub-Mode**: hostile mobs materialize per region and move toward the player, an
-  8-directional ranged weapon (with hit resolution and mob defeat) can be fired, and player
-  health has a non-lethal setback protected by combined invincibility frames, knockback, and a
-  per-mob cooldown. Collected treasure can also fund a healing economy and a weapon-tier
-  upgrade economy (both implemented; player-input binding for triggering a spend is still an
-  open item, `BL-0148`).
+This branch (`fresh-start`) is a rebuild from scratch. The old version, its
+docs pipeline and its skills are still on `main`.
 
-Both modes share the title/intro flow, an in-game save menu (battery-backed, persists across
-power-off), a map screen, a victory flow (finite mode), an original procedurally-generated
-melody per biome family, and full save/load of mode-specific state (including combat state,
-where active).
+## Play
 
-## Build, run, test
+| Button | What it does |
+|---|---|
+| D-pad | Walk. Walk off any edge and the world scrolls to the next screen. A strip of different ground along an edge means another biome lies that way |
+| A | Hop |
+| B | Hop in Cuddle mode. In Adventure, hold to blow bubbles the way the d-pad last pointed |
+| Start while playing (Adventure) | The skill tree: the d-pad picks a skill, A learns it, B goes back |
+| Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |
+| Start (or A/B) on the title | Play. A saved world carries on, in its mode |
+| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button goes back |
+| Hold Select for 2 seconds on the title | A new world (new seed) |
 
-- **Play/build/test:** see [`.claude/skills/run-bunnygarden/SKILL.md`](.claude/skills/run-bunnygarden/SKILL.md)
-  — from the repo root: `python3 build_rom.py BunnyQuest.gbc` then `python3 test_rom.py` (both
-  repo-relative; no absolute paths needed).
-- **Developer quick-reference:** [`Claude.md`](Claude.md) (architecture, ROM/WRAM/SRAM maps,
-  how-to-change-things) and [`memory.md`](memory.md) (tile/palette/collectible tables, debug log).
+The game saves by itself on every new screen and every carrot. The title
+shows the best carrot count, which a new world keeps.
+Load `BunnyQuest.gbc` in any Game Boy or Game Boy Color emulator, or on a
+flash cart. It also runs in grey on the original Game Boy.
 
-The game is built entirely by a modular Python assembler pipeline — no RGBDS or external
-toolchain. `tiles.py`/`tilemaps.py`/`music.py`/`asm_game.py`/`worldgen.py` define content, art,
-music, generation, and SM83 game logic; `build_rom.py` assembles them into a valid ROM via the
-`ROM` class in `gbc_lib.py`; `test_rom.py` proves the result headlessly via PyBoy.
+## Build and test
 
-## Documentation-driven development pipeline
+Only Python 3 is needed to build. The tests need PyBoy.
 
-This project is developed through a staged, documentation-driven pipeline (vision → research →
-architecture → requirements → features → implementation packages → verification → integration
-review → release readiness), with a persistent journal and backlog so the pipeline's own state
-survives across sessions.
+```
+python3 tools/build.py          # BunnyQuest.gbc and BunnyQuest.sym.json
+pip install pyboy
+python3 tests/test_game.py      # plays the ROM headlessly and checks it
+```
 
-- **Pipeline skills:** [`.claude/skills/README.md`](.claude/skills/README.md) — drive it with the
-  `00-pipeline-manager` skill; the bootstrap run-book is
-  [`docs/pipeline/BOOTSTRAP.md`](docs/pipeline/BOOTSTRAP.md).
-- **Where things stand:** [`docs/pipeline/pipeline-journal.md`](docs/pipeline/pipeline-journal.md)
-  (position + run log) and [`docs/pipeline/backlog.md`](docs/pipeline/backlog.md) (every open
-  finding/recommendation with its disposition).
-- **Docs index:** [`docs/INDEX.md`](docs/INDEX.md) · **Status tracker:** [`ROADMAP.md`](ROADMAP.md).
+In Adventure the top line shows the carrots, the level star and level, the
+weapon in use (P, F or A and its rank; blank for the plain wand), the shield
+bubbles and, blinking, "+" and the number of skill points waiting for the tree.
+
+## Playtesting
+
+```
+python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM
+python3 tools/montecarlo.py                       # a quick model of many sessions
+```
+
+## How it is made
+
+The game is written in Game Boy assembly (`src/*.asm`, RGBDS-style syntax)
+and built by a small assembler in plain Python (`tools/asm.py`), so there is
+nothing to install. `tools/art.py` holds the pictures as text and
+`tools/worldref.py` is the world and music generator in Python, which the
+tests hold the Game Boy code to. See `CLAUDE.md` for the layout and
+`docs/DESIGN.md` for the design and the plan.
