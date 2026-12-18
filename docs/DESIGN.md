@@ -214,3 +214,17 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      burrow's spot above, so a reloaded game starts above, on the burrow.
    - *Cost.* About 1 KB of ROM (10,726 bytes still free). The third critter
      is drawn with objects 120-131 and the burrow with 132-139.
+   - *Round 6 playtest.* The careful bot now goes down each burrow it finds,
+     fights, takes the treasure and comes back up. The game before and
+     after (10 orders, 4 careful and 2 rusher runs each, 20 minutes; the
+     bot reads each ROM's own symbols): careful bots went down 279 times and
+     took 236 treasures (20 burrows they gave up on, boxed in against an
+     edge row where the bot is clumsy, not a player). They reach level 14.8
+     against 13.2, level 10 after 10.7 minutes against 12.4, and end with
+     122 carrots against 105. Hits rise from 0.35 to 0.47 a minute, almost
+     half of them in rooms: about one carrot lost per two rooms, against 5
+     for a treasure. Rushers never hop down, and their runs came out the
+     same as before to the screen, so the world above is unchanged. No run
+     crashed or got stuck; two masher runs of 20 minutes found nothing.
+     If rooms should feel riskier, DEEP_TIERS or a shorter rest below are
+     the knobs.
