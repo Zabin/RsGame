@@ -22,6 +22,7 @@ DEF CR_WARN     EQU 3           ; adventure: stopped, showing "!"
 DEF CR_LEAP     EQU 4           ; adventure: leaping at the bunny
 DEF CR_REST     EQU 5           ; a pause before wandering again
 DEF CR_DIZZY    EQU 6           ; adventure: hurt by THORNS, upside down
+DEF CR_FOLLOW   EQU 7           ; adventure: calmed, follows the bunny in a line
 
 DEF HAPPY_LEN   EQU 48
 DEF HAPPY_REST  EQU 30
@@ -34,6 +35,8 @@ DEF HUG_RANGE   EQU 12
 DEF HIT_RANGE   EQU 10
 DEF BLINK_LEN   EQU 60
 DEF KNOCK_LEN   EQU 8
+DEF SQUISH_LEN  EQU 10          ; adventure: frames a calmed critter is squished flat
+DEF FOLLOW_GAP  EQU 16          ; trail steps between friends in the line
 
 ; ---------------------------------------------------------------- placing
 
@@ -148,6 +151,7 @@ CritterCellOk:
 ; Wake the critters up as the bunny walks in, and clear any bump.
 StartCritters:
     call StartCombat
+    call ResetTrail
     xor a
     ld [wKnock], a
     ld [wDropHere], a
@@ -376,7 +380,7 @@ ThinkCritters:
 CritterThink:
     ld a, [wCState]
     cp CR_WANDER
-    jr z, CrWander
+    jp z, CrWander
     cp CR_HAPPY
     jp z, CrHappy
     cp CR_WARN
@@ -387,15 +391,156 @@ CritterThink:
     jp z, CrRest
     cp CR_DIZZY
     jp z, CrDizzy
+    cp CR_FOLLOW
+    jp z, CrFollow
+    ret
+
+; A calmed critter takes the next place in the line behind the bunny.
+JoinLine:
+    ld a, CR_FOLLOW
+    ld [wCState], a
+    ld hl, wFollowers
+    ld a, [hl]
+    inc [hl]
+    ld [wCDir], a               ; its place in the line
+    xor a
+    ld [wCTimer], a
+    ret
+
+; Follow the bunny's trail, FOLLOW_GAP steps behind the one in front.
+; Friends walk through anything (the trail is where the bunny could walk).
+CrFollow:
+    ld a, [wCDir]
+    inc a
+    ld b, a
+    xor a
+.gap:
+    add a, FOLLOW_GAP
+    dec b
+    jr nz, .gap
+    ld b, a
+    ld a, [wTrailHead]
+    sub b
+    and TRAIL_LEN - 1
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, wTrail
+    add hl, de
+    xor a
+    ld [wCTimer], a             ; 1 if it moved (for the walking frames)
+    ld a, [hl+]                 ; target x
+    ld b, a
+    ld a, [wCX]
+    call FollowStep
+    jr z, .y
+    ld [wCX], a
+    ld a, c                     ; face the way it went
+    ld [wCFace], a
+    ld a, 1
+    ld [wCTimer], a
+.y:
+    ld b, [hl]
+    ld a, [wCY]
+    call FollowStep
+    ret z
+    ld [wCY], a
+    ld a, 1
+    ld [wCTimer], a
+    ret
+
+; A from now toward B: by 1, or 2 when far behind. Z if already there (or
+; within a pixel); C = 0 moving right/down, 1 left/up.
+FollowStep:
+    cp b
+    ret z
+    jr c, .up
+    ld c, 1
+    dec a
+    push af
+    sub b
+    cp 12
+    jr c, .near1
+    pop af
+    dec a
+    jr .done
+.near1:
+    pop af
+.done:
+    cp $FF                      ; NZ
+    ret
+.up:
+    ld c, 0
+    inc a
+    push af
+    ld d, a
+    ld a, b
+    sub d
+    cp 12
+    jr c, .near2
+    pop af
+    inc a
+    jr .done
+.near2:
+    pop af
+    jr .done
+
+; The trail starts where the bunny is; no friends, no burst yet.
+ResetTrail:
+    xor a
+    ld [wTrailHead], a
+    ld [wFollowers], a
+    ld [wBurstT], a
+    ld hl, wTrail
+    ld b, TRAIL_LEN
+.fill:
+    ld a, [wPlayerX]
+    ld [hl+], a
+    ld a, [wPlayerY]
+    ld [hl+], a
+    dec b
+    jr nz, .fill
+    ret
+
+; Add the bunny's place to the trail when it has moved.
+TrailTick:
+    ld a, [wTrailHead]
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, wTrail
+    add hl, de
+    ld a, [wPlayerX]
+    cp [hl]
+    jr nz, .add
+    inc hl
+    ld a, [wPlayerY]
+    cp [hl]
+    ret z
+.add:
+    ld a, [wTrailHead]
+    inc a
+    and TRAIL_LEN - 1
+    ld [wTrailHead], a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, wTrail
+    add hl, de
+    ld a, [wPlayerX]
+    ld [hl+], a
+    ld a, [wPlayerY]
+    ld [hl], a
     ret
 
 CrWander:
     ld a, [wMode]
     and a
     jr z, .cuddle
-    ld a, [wCHP]                ; calmed in Adventure: a friend now
+    ld a, [wCHP]                ; calmed in Adventure: a friend, so it joins the line
     and a
-    jr nz, .adventure
+    jp z, JoinLine
+    jr .adventure
 .cuddle:
     ld e, HUG_RANGE             ; cuddle: a bump makes it happy
     call BunnyWithin
@@ -461,6 +606,9 @@ CrHappy:
     ld hl, wCTimer
     dec [hl]
     ret nz
+    ld a, [wMode]               ; calmed in Adventure: off to join the line
+    and a
+    jp nz, JoinLine
     ld a, CR_REST
     ld [wCState], a
     ld a, HAPPY_REST
@@ -624,6 +772,16 @@ DropCarrot:
 
 ; ---------------------------------------------------------------- drawing
 
+; NC while a critter calmed in Adventure is still squished flat (keeps BC, DE, HL).
+Squished:
+    ld a, [wMode]
+    and a
+    scf
+    ret z
+    ld a, [wCTimer]
+    cp HAPPY_LEN - SQUISH_LEN
+    ret
+
 DrawCritters:
     ld hl, ShadowOAM + 24       ; hide all critters and icons first
     ld b, 6
@@ -641,7 +799,7 @@ DrawCritters:
     ld b, a
     ld a, [wCIdx]
     cp b
-    ret nc
+    jp nc, DrawBurst
     call CritterLoad
     call DrawCritter
     ld hl, wCIdx
@@ -668,6 +826,8 @@ DrawCritter:
 .notleap:
     cp CR_HAPPY
     jr nz, .nolift
+    call Squished
+    jr nc, .nolift
     ld a, [wCTimer]
     and 15
 .lift:
@@ -691,7 +851,19 @@ DrawCritter:
     cp CR_WANDER
     jr z, .walking
     cp CR_LEAP
+    jr z, .walking
+    cp CR_FOLLOW
+    jr z, .follow
+    cp CR_HAPPY
     jr nz, .frame
+    call Squished               ; just calmed: squished flat for a moment
+    jr c, .frame
+    ld d, SPR_CRITTER + 8
+    jr .frame
+.follow:
+    ld a, [wCTimer]             ; walks only while it moves
+    and a
+    jr z, .frame
 .walking:
     ld a, [wFrame]
     and 8
@@ -777,4 +949,65 @@ DrawCritter:
     ld [hl+], a
     ld a, $13                   ; palette 3 / OBP1
     ld [hl], a
+    ret
+
+; ---------------------------------------------------------------- star burst
+
+DEF BURST_LEN   EQU 16
+DEF BURST_STARS EQU 6
+
+; Six little stars fly out from where a critter calmed (objects 24-29).
+DrawBurst:
+    ld hl, ShadowOAM + 24 * 4
+    ld a, [wBurstT]
+    and a
+    jr nz, .show
+    ld b, BURST_STARS
+.hide:
+    ld [hl+], a
+    inc hl
+    inc hl
+    inc hl
+    dec b
+    jr nz, .hide
+    ret
+.show:
+    dec a
+    ld [wBurstT], a
+    ld b, a                     ; frames gone by: BURST_LEN - 1 - T
+    ld a, BURST_LEN - 1
+    sub b
+    ld c, a                     ; x12 bytes of offsets per frame
+    add a, a
+    add a, c
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    push hl
+    ld hl, BurstOffsets
+    add hl, de
+    ld d, h
+    ld e, l
+    pop hl
+    ld b, BURST_STARS
+.star:
+    ld a, [de]                  ; y offset
+    inc de
+    ld c, a
+    ld a, [wBurstY]
+    add a, c
+    ld [hl+], a
+    ld a, [de]                  ; x offset
+    inc de
+    ld c, a
+    ld a, [wBurstX]
+    add a, c
+    ld [hl+], a
+    ld a, SPR_STAR
+    ld [hl+], a
+    ld a, $13                   ; palette 3 / OBP1
+    ld [hl+], a
+    dec b
+    jr nz, .star
     ret

@@ -57,6 +57,15 @@ InitPalettes:
 ; BG palettes 1-4 and the critter's sprite palette for the current biome
 ; (LCD must be off).
 LoadBiomePalettes:
+    ld hl, PalText              ; undo the title's tint: BG palettes 0, 6, 7
+    ld a, $80
+    call .colour0
+    ld hl, PalTitle
+    ld a, $80 | (6 * 8)
+    call .colour0
+    ld hl, PalTitle + 8
+    ld a, $80 | (7 * 8)
+    call .colour0
     ld a, [wBiome]
     ld l, a
     ld h, 0
@@ -92,6 +101,13 @@ LoadBiomePalettes:
     dec b
     jr nz, .crit
     ret
+.colour0:
+    ldh [rBCPS], a
+    ld a, [hl+]
+    ldh [rBCPD], a
+    ld a, [hl]
+    ldh [rBCPD], a
+    ret
 
 ; Copy the current biome's block and critter tiles into their VRAM slots
 ; (LCD off). Only one biome is in VRAM at a time, so all biomes fit.
@@ -107,16 +123,14 @@ LoadBiomeTiles:
     ld bc, 256
     call MemCopy
     ld a, [wBiome]
-    ld l, 0
-    srl a
-    rr l                        ; x128 bytes per biome
     ld h, a
+    ld l, 0                     ; x256 bytes per biome
     ld de, CritterTiles
     add hl, de
     ld d, h
     ld e, l
     ld hl, $8000 + SPR_CRITTER * 16
-    ld bc, 128
+    ld bc, 256
     jp MemCopy
 
 ; The HUD lives in the window: a carrot and the count (LCD off).
@@ -151,6 +165,8 @@ DrawHud:
     ld a, 5
     ld [MAP1 + 8], a
     ld [MAP1 + 40], a
+    ld [MAP1 + 18], a           ; "+N" points waiting, in the star's colours
+    ld [MAP1 + 19], a
     xor a
     ldh [rVBK], a
 .grey:
@@ -214,6 +230,27 @@ DrawHudDigits:
     ld [hl+], a
     dec c
     jr nz, .bubble
+    ; points waiting: "+N" at the right, blinking (on half of each 64 frames)
+    xor a
+    ld [MAP1 + 18], a
+    ld [MAP1 + 19], a
+    ld a, [wPoints]
+    ld [wPointsShown], a
+    and a
+    ret z
+    ld b, a
+    ld a, [wFrame]
+    and 32
+    ret nz
+    ld a, PLUS_TILE
+    ld [MAP1 + 18], a
+    ld a, b
+    cp 10
+    jr c, .onedigit
+    ld a, 9                     ; 9 or more shows as 9
+.onedigit:
+    inc a                       ; digit tiles start at 1
+    ld [MAP1 + 19], a
     ret
 .two:
     ld b, a

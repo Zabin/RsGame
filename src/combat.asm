@@ -582,12 +582,26 @@ HurtCritter:
 .calm:
     ld [hl], 0
     pop hl
-    inc hl
-    inc hl
+    ld a, [hl+]                 ; a burst of stars from its middle
+    add a, 12
+    ld [wBurstX], a
+    ld a, [hl+]
+    add a, 20
+    ld [wBurstY], a
+    ld a, BURST_LEN
+    ld [wBurstT], a
     ld [hl], CR_HAPPY
     inc hl
     ld [hl], HAPPY_LEN
-    ld hl, SfxGiggle
+    ld a, [wWeapon]             ; and the weapon's own happy sound
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, CalmSfx
+    add hl, de
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
     call SfxPlay
     ld a, [wTier]
     ld e, a

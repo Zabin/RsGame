@@ -62,10 +62,14 @@ def generate_data():
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}',
             f'DEF SALT_BALLOON EQU ${worldref.SALT_BALLOON:02X}',
             f'DEF HUD_STAR EQU {art.HUD_STAR}',
+            f'DEF LETTER_L EQU {art.char_tile("L")}',
+            f'DEF LETTER_V EQU {art.char_tile("V")}',
+            f'DEF PLUS_TILE EQU {art.EXTRA_CHARS["+"]}',
             f'DEF HUD_BUBBLE EQU {art.HUD_BUBBLE}',
             f'DEF PIP_FULL EQU {art.PIP_FULL}',
             f'DEF PIP_EMPTY EQU {art.PIP_EMPTY}',
             f'DEF MARK_TILE EQU {art.MARK_TILE}',
+            f'DEF SKILL_ICONS EQU {art.SKILL_ICONS}',
             f'DEF SPR_SHOT EQU {art.SPR_SHOT}',
             f'DEF SPR_BALLOON EQU {art.SPR_BALLOON}',
             f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}']
@@ -77,7 +81,7 @@ def generate_data():
     out += ['']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
     out += ['BiomeTiles:          ; 256 bytes per biome'] + db_lines(art.biome_bytes()) + ['']
-    out += ['CritterTiles:        ; 128 bytes per biome'] + db_lines(art.critter_bytes()) + ['']
+    out += ['CritterTiles:        ; 256 bytes per biome'] + db_lines(art.critter_bytes()) + ['']
     out += ['PalText:'] + dw_lines(art.PAL_TEXT)
     out += ['PalHudCarrot:'] + dw_lines(art.PAL_HUD_CARROT)
     out += ['PalSprites:'] + dw_lines(art.PAL_BUNNY + art.PAL_CARROT + art.CRITTER_PALS['MEADOW']
@@ -124,8 +128,15 @@ def generate_data():
               f'LEVEL {b.TIER3_LEVEL} + ONE ABOVE', 'EARN A LEVEL FIRST',
               'PRESS A TO USE', 'IN USE']
     out += ['StateTexts:'] + db_lines(text(''.join(t.ljust(20) for t in states))[:-1])
+    ranktexts = [('NEXT ' + t if r < 3 else t) for row in b.RANK_TEXTS for r, t in enumerate(row)]
+    assert all(len(t) <= 20 for t in ranktexts), ranktexts
+    out += ['RankTexts:'] + db_lines(text(''.join(t.ljust(20) for t in ranktexts))[:-1])
+    out += ['LockText:'] + db_lines(text(f'LV{b.TIER2_LEVEL}LV{b.TIER3_LEVEL}')[:-1])
+    out += ['WeaponNames:'] + db_lines(text(''.join(n.ljust(5) for n in b.WEAPONS))[:-1])
+    out += ['TitleTints:'] + dw_lines(art.TITLE_TINTS)
     out += ['BranchNames:'] + db_lines(text(''.join(n.ljust(6) for n in b.BRANCHES))[:-1])
     out += ['ObstacleChance:'] + db_lines(worldref.OBSTACLE_CHANCE)
+    out += ['MazeChance:'] + db_lines(worldref.MAZE_CHANCE)
     out += ['DecorThreshold:'] + db_lines([256 - c for c in worldref.DECOR_CHANCE])
     mask = [1 if worldref.pocket(i // worldref.COLS, i % worldref.COLS) else 0
             for i in range(worldref.COLS * worldref.ROWS)]
@@ -160,6 +171,21 @@ def generate_data():
     sfx('SfxPick', [(3, 0, 0x81, 36), (3, 0, 0x81, 43)])
     sfx('SfxPop', [(3, 0, 0xA1, 43), (6, 0x15, 0x91, 38)])
     sfx('SfxPower', [(4, 0, 0xC1, 31), (4, 0, 0xC1, 35), (4, 0, 0xC1, 38), (8, 0, 0xC2, 43)])
+    # a calmed critter's happy sound, one per weapon (the wand keeps the giggle)
+    sfx('SfxCalmPuff', [(3, 0, 0x91, 48), (3, 0, 0x91, 52), (3, 0, 0x91, 55), (10, 0x17, 0xA2, 60)])
+    sfx('SfxCalmFizz', [(2, 0, 0x81, 55), (2, 0, 0x81, 60), (2, 0, 0x81, 57), (2, 0, 0x81, 62),
+                        (2, 0, 0x81, 59), (8, 0, 0x92, 64)])
+    sfx('SfxCalmAcorn', [(4, 0, 0xC1, 24), (3, 0, 0x00, 24), (4, 0, 0xB1, 36), (12, 0x16, 0xB2, 43)])
+    out += ['CalmSfx:', '    dw SfxGiggle, SfxCalmPuff, SfxCalmFizz, SfxCalmAcorn']
+    import math
+    out += ['BurstOffsets:        ; 16 frames x 6 stars: y, x (signed)']
+    for t in range(16):
+        r = 2 + 16 * (1 - (1 - t / 15) ** 2)
+        row = []
+        for k in range(6):
+            ang = math.radians(30 + 60 * k)
+            row += [round(-r * math.sin(ang)) & 0xFF, round(r * math.cos(ang)) & 0xFF]
+        out += db_lines(row)
     sfx('SfxLevel', [(5, 0, 0xD1, 36), (5, 0, 0xD1, 40), (5, 0, 0xD1, 43), (5, 0, 0xD1, 48), (12, 0, 0xD3, 52)])
     out += ['']
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),

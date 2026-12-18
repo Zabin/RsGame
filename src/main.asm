@@ -125,6 +125,17 @@ MainLoop:
 
 ; Screen writes that must happen in VBlank, done first thing in the frame.
 VBlankWork:
+    ld a, [wTreeRedraw]         ; the tree after a skill is learnt (screen off)
+    and a
+    jr z, .noredraw
+    xor a
+    ld [wTreeRedraw], a
+    call LcdOff
+    call TreeDraw
+    ld a, LCDC_PLAY
+    ldh [rLCDC], a
+    jp PadReleases
+.noredraw:
     ld a, [wSCX]
     ldh [rSCX], a
     ld a, [wSCY]
@@ -146,12 +157,20 @@ VBlankWork:
     ld [wTreeDirty], a
     call TreeText
 .seed:
+    ld a, [wTintDirty]
+    and a
+    jr z, .noTint
+    xor a
+    ld [wTintDirty], a
+    call TitleTint
+.noTint:
     ld a, [wSeedDirty]
     and a
     jp z, ScrollJob
     xor a
     ld [wSeedDirty], a
-    jp DrawTitleSeed
+    call DrawTitleSeed
+    jp DrawTitleLevel
 
 WaitVBlank:
     halt
@@ -174,6 +193,28 @@ DmaRoutineEnd:
 
 ; Joypad into wJoyHeld / wJoyPressed (see PAD_* in hardware.inc).
 ReadJoypad:
+    call PadRaw
+    ld a, [wJoyHeld]
+    cpl
+    and b
+    ld [wJoyPressed], a
+    ld a, b
+    ld [wJoyHeld], a
+    ret
+
+; Note buttons let go of during long screen-off work, so a quick second press
+; right after still counts (never adds a press: it only clears held buttons).
+PadReleases:
+    push bc
+    call PadRaw
+    ld a, [wJoyHeld]
+    and b
+    ld [wJoyHeld], a
+    pop bc
+    ret
+
+; B = the buttons down now (d-pad in the high nibble).
+PadRaw:
     ld a, $20                   ; d-pad
     ldh [rP1], a
     ldh a, [rP1]
@@ -194,12 +235,6 @@ ReadJoypad:
     ld b, a
     ld a, $30
     ldh [rP1], a
-    ld a, [wJoyHeld]
-    cpl
-    and b
-    ld [wJoyPressed], a
-    ld a, b
-    ld [wJoyHeld], a
     ret
 
 ; Copy BC bytes from DE to HL.

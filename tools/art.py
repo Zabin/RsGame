@@ -42,6 +42,8 @@ PAL_TREE = [
 
 # Background palettes 6 and 7: the two mode pictures on the title screen.
 PAL_TITLE_HEART = [rgb(31, 31, 29), rgb(31, 6, 8), rgb(31, 20, 22), rgb(8, 3, 4)]
+# The title's background tint: Cuddle (soft pink), Adventure (soft mint).
+TITLE_TINTS = [rgb(31, 27, 28), rgb(26, 31, 27)]
 PAL_TITLE_STAR = [rgb(31, 31, 29), rgb(31, 27, 4), rgb(31, 16, 2), rgb(10, 6, 2)]
 
 # Biomes. Each has four kinds of block: 0 ground, 1 decoration (walkable),
@@ -162,6 +164,7 @@ FONT = {
 CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.'
 EXTRA_CHARS = {'+': 89}          # characters outside the main font block
 MARK_TILE = 90                   # the skill tree: points at the weapon in use
+SKILL_ICONS = 91                 # the skill tree: a little picture per skill (91-99)
 
 
 def char_tile(ch):
@@ -941,6 +944,20 @@ FIZZ_PIC = ['....33..', '...3113.', '...3123.', '.33.33..', '3113....', '3123..3
 ACORN_PIC = ['...2....', '..3333..', '.333333.', '.311113.', '.311113.', '..3113..', '...33...', '........'] + ['........'] * 8
 
 
+# The skill tree: one 8x8 picture per skill, in the branch's colours.
+SKILL_ICON_PICS = [
+    ['.2.3.2..', '..232...', '2.333.2.', '.23132..', '2.333.2.', '..232...', '...3....', '...3....'],  # PUFF
+    ['.....33.', '....3113', '.33.3123', '3113.33.', '3123....', '.33..33.', '....3113', '.....33.'],  # FIZZ
+    ['...2....', '..3333..', '.333333.', '.311113.', '.311113.', '..3113..', '...33...', '........'],  # ACORN
+    ['..3333..', '.311223.', '31122223', '31222223', '32222223', '32222223', '.322223.', '..3333..'],  # BUBBLE
+    ['.33..33.', '3113.113', '31111113', '31131113', '.313331.', '..3131..', '...33...', '........'],  # MEND
+    ['3..3..3.', '33.33.33', '.3.3..3.', '33333333', '32222223', '32222223', '33333333', '........'],  # THORNS
+    ['........', '333..3..', '.....33.', '33333113', '.....33.', '333..3..', '........', '........'],  # ZOOM
+    ['...33...', '..3113..', '.311113.', '3333333.', '..3113..', '..3113..', '..3333..', '........'],  # HOP
+    ['33....33', '31....13', '31....13', '31....13', '.31..13.', '.311113.', '..3333..', '........'],  # MAGNET
+]
+
+
 STAR5 = {(3, 2), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (2, 4), (3, 4), (4, 4), (2, 5), (4, 5)}
 
 
@@ -1028,6 +1045,8 @@ def tile_table():
     t[HUD_STAR], t[HUD_STAR + 1] = star[:8], star[8:]
     t[HUD_BUBBLE], t[PIP_FULL], t[PIP_EMPTY] = HUD_BUBBLE_PIC, PIP_FULL_PIC, PIP_EMPTY_PIC
     t[MARK_TILE] = MARK_PIC
+    for i, pic in enumerate(SKILL_ICON_PICS):
+        t[SKILL_ICONS + i] = pic
     t[EXTRA_CHARS['+']] = font_tile('+')
     t[SPR_SHOT], t[SPR_SHOT + 1] = SHOT_PIC[:8], SHOT_PIC[8:]
     for base, pic in ((SPR_BALLOON, balloon()), (SPR_CAPSULE, gift()), (SPR_SEED, SEED_PIC),
@@ -1064,9 +1083,23 @@ def biome_tiles(name):
     return [tile for fn in BIOME_ART[name] for tile in split16(fn())]
 
 
+def squish(rows):
+    """A 16x16 picture squashed flat and a little wider, sitting on the ground:
+    how a critter looks for a moment as it calms down."""
+    h, w = 11, 1.18
+    out = ['.' * 16] * (16 - h)
+    for y in range(h):
+        src = rows[min(15, round(y * 16 / h + 0.4))]
+        out.append(''.join(src[min(15, max(0, round(7.5 + (x - 7.5) / w)))] for x in range(16)))
+    return out
+
+
 def critter_tiles(name):
-    """8 tiles: two walking frames of 8x16 halves."""
-    return [tile for step in (0, 1) for tile in sprite16(CRITTER_ART[name](step))]
+    """16 tiles: two walking frames, then the squished frame, of 8x16 halves
+    (the last four are blank, so each biome's critters take 256 bytes)."""
+    frames = [CRITTER_ART[name](0), CRITTER_ART[name](1), squish(CRITTER_ART[name](0))]
+    blank = ['.' * 8] * 8
+    return [tile for f in frames for tile in sprite16(f)] + [blank] * 4
 
 
 def biome_bytes():

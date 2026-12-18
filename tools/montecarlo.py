@@ -189,7 +189,7 @@ class Session:
         b, p, r = self.B, self.p, self.r
         x, y = self.x & 0xFF, self.y & 0xFF
         tier = b.tier(self.x, self.y)
-        _, cells, _ = worldref.region(self.seed, x, y)
+        _, cells, _ = worldref.region(self.seed, x, y, adventure=True)
         crits = len(worldref.critters(self.seed, x, y, cells))
         zoom = 1 + b.ZOOM_BITS[self.rank('ZOOM')] / 8      # extra steps out of 8
         t0 = self.t

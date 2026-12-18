@@ -244,6 +244,7 @@ TreeDraw:
     ; the nine skills
     ld c, 0
 .skill:
+    call PadReleases
     push bc
     call SkillCell              ; HL = the name's tile
     push hl
@@ -274,8 +275,29 @@ TreeDraw:
 .nomark:
     pop hl
     push hl
-    ld de, 32 + 2               ; the pips under it
+    ld de, 32                   ; under it: the skill's picture
     add hl, de
+    ld a, c
+    add a, SKILL_ICONS
+    ld [hl+], a
+    inc hl
+    push hl                     ; still locked: "LV3" or "LV6" in place of pips
+    call SkillLocked
+    pop hl
+    jr z, .open
+    ld b, a                     ; A = 2 or 3: DE = LockText + (A - 2) * 3
+    add a, a
+    add a, b
+    ld de, LockText - 6
+    add a, e
+    ld e, a
+    jr nc, .lt
+    inc d
+.lt:
+    ld b, 3
+    call PrintFixed
+    jr .pipsdone
+.open:
     ld b, 0
     ld de, wRanks
     ld a, e
@@ -297,6 +319,7 @@ TreeDraw:
     ld [hl+], a
     dec d
     jr nz, .pip
+.pipsdone:
     pop hl
     pop bc
     push bc
@@ -328,10 +351,10 @@ TreeDraw:
     inc c
     ld a, c
     cp 9
-    jr nz, .skill
+    jp nz, .skill
     ; fall through
 
-; The cursor skill's effect and state on rows 13 and 14 (safe in VBlank).
+; The cursor skill's effect, next rank and state on rows 13-15 (safe in VBlank).
 TreeText:
     ld a, [wTreeCur]
     ld c, a
@@ -351,6 +374,33 @@ TreeText:
     ld hl, MAP0 + 13 * 32
     ld b, 20
     call PrintFixed
+    ld a, [wTreeCur]            ; what the next rank gives: RankTexts[skill * 4 + rank]
+    ld c, a
+    ld b, 0
+    ld hl, wRanks
+    add hl, bc
+    ld a, c
+    add a, a
+    add a, a
+    add a, [hl]
+    ld l, a                     ; x20
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    ld d, h
+    ld e, l
+    add hl, hl
+    add hl, hl
+    add hl, de
+    ld de, RankTexts
+    add hl, de
+    ld d, h
+    ld e, l
+    ld hl, MAP0 + 14 * 32
+    ld b, 20
+    call PrintFixed
+    ld a, [wTreeCur]
+    ld c, a
     call SkillState
     call InUse
     ld l, a                     ; x20
@@ -366,7 +416,7 @@ TreeText:
     add hl, de
     ld d, h
     ld e, l
-    ld hl, MAP0 + 14 * 32
+    ld hl, MAP0 + 15 * 32
     ld b, 20
     ; fall through
 
@@ -565,10 +615,8 @@ TreeUpdate:
     ld [wHudDirty], a
     ld hl, SfxPower
     call SfxPlay
-    call LcdOff
-    call TreeDraw
-    ld a, LCDC_PLAY
-    ldh [rLCDC], a
+    ld a, 1                     ; redrawn first thing in the next VBlank, so
+    ld [wTreeRedraw], a         ; the screen is off as briefly as can be
     jp TreeCursor
 .cant:
     ld hl, SfxWarn

@@ -607,7 +607,7 @@ ScrollRegisters:
 ; reaches its place on the new screen.
 ScrollSprites:
     ld hl, ShadowOAM + 8
-    ld b, 22                    ; carrots, critters, icons, puff, shots, balloon, star
+    ld b, 28                    ; carrots, critters, icons, puff, shots, balloon, stars
     xor a
 .hide:
     ld [hl+], a

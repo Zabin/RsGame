@@ -6,8 +6,12 @@
 ; A saved world carries on where it was left, in the mode it was played in.
 ; Holding Select for 2 seconds makes a new world (a new seed); a toddler
 ; mashing buttons won't do that by accident.
+; The bunny hops over to the chosen picture, the background takes the mode's
+; tint, and the saved Adventure bunny's level and weapon show under the star.
 
 DEF NEW_WORLD_HOLD EQU 120
+DEF TITLE_X_CUDDLE EQU 52       ; where the bunny stands beside each picture
+DEF TITLE_X_ADVENTURE EQU 92
 
 TitleEnter:
     call LcdOff
@@ -66,10 +70,14 @@ TitleEnter:
     call z, NewWorld
     call DrawTitleSeed
     call DrawTitleBest
+    call DrawTitleLevel
     call TitleMusic
     xor a
     ld [wHop], a
     call FaceMode
+    call TitleTarget
+    ld [wTitleX], a
+    call TitleTint
     call TitleBunny
     call TitleArrow
     ld a, LCDC_TITLE
@@ -83,6 +91,44 @@ DrawTitleSeed:
     ld b, a
     ld a, [wSeedHi]
     jp PrintHex4
+
+; The saved Adventure bunny under the star: "LV04 FIZZ" (LCD off, or in VBlank).
+DrawTitleLevel:
+    ld hl, MAP0 + 12 * 32 + 10
+    ld a, LETTER_L
+    ld [hl+], a
+    ld a, LETTER_V
+    ld [hl+], a
+    ld a, [wLevel]              ; two decimal digits
+    ld b, 0
+.tens:
+    cp 10
+    jr c, .lv
+    sub 10
+    inc b
+    jr .tens
+.lv:
+    swap b
+    or b
+    call PrintBCD
+    inc hl
+    xor a
+    ld [hl+], a
+    ld a, [wWeapon]             ; the weapon's name, 5 tiles
+    ld b, a
+    add a, a
+    add a, a
+    add a, b
+    ld e, a
+    ld d, 0
+    push hl
+    ld hl, WeaponNames
+    add hl, de
+    ld d, h
+    ld e, l
+    pop hl
+    ld b, 5
+    jp PrintFixed
 
 ; The best carrot count, 4 digits (LCD off, or in VBlank).
 DrawTitleBest:
@@ -169,8 +215,48 @@ SetMode:
     ld a, b
     ld [wMode], a
     call FaceMode
+    ld a, 1
+    ld [wTintDirty], a
     ld hl, SfxPick
     jp SfxPlay
+
+; A = where the bunny stands for the chosen mode.
+TitleTarget:
+    ld a, [wMode]
+    and a
+    ld a, TITLE_X_CUDDLE
+    ret z
+    ld a, TITLE_X_ADVENTURE
+    ret
+
+; The background colour of the text and both pictures takes the mode's tint
+; (colour only; LCD off, or in VBlank).
+TitleTint:
+    ld a, [wIsCGB]
+    cp $11
+    ret nz
+    ld a, [wMode]
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, TitleTints
+    add hl, de
+    ld a, [hl+]
+    ld d, [hl]
+    ld e, a
+    ld c, $80                   ; BG palettes 0, 6 and 7, colour 0
+    call .one
+    ld c, $80 | (6 * 8)
+    call .one
+    ld c, $80 | (7 * 8)
+.one:
+    ld a, c
+    ldh [rBCPS], a
+    ld a, e
+    ldh [rBCPD], a
+    ld a, d
+    ldh [rBCPD], a
+    ret
 
 ; A bouncing arrow over the chosen picture.
 TitleArrow:
@@ -195,18 +281,35 @@ TitleArrow:
     ld [hl], a
     ret
 
-; The bunny in the middle of the screen, and no carrot.
+; The bunny beside the chosen picture, and no carrot.
 TitleBunny:
-    ld b, 72
+    ld a, [wTitleX]
+    ld b, a
     ld c, 64
     call DrawBunny
     jp HideCarrot
 
 TitleUpdate:
-    ; the bunny hops on the spot now and then
+    ; the bunny hops over to the chosen picture, then on the spot now and then
+    call TitleTarget
+    ld hl, wTitleX
+    cp [hl]
+    jr z, .still
+    jr c, .left
+    inc [hl]
+    jr .moving
+.left:
+    dec [hl]
+.moving:
+    ld a, [wHop]
+    and a
+    jr nz, .nohop
+    jr .hop
+.still:
     ld a, [wFrame]
     and 63
     jr nz, .nohop
+.hop:
     ld a, HOP_LEN
     ld [wHop], a
 .nohop:

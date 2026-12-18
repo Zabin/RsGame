@@ -9,6 +9,13 @@ A screen ("region") is a 10x8 grid of 16x16 blocks:
 The outer ring, rows 3-4 and columns 4-5 are always walkable, and obstacles
 only go in the four 3x2 pockets between them. Every pocket cell touches a
 clear row, so nothing is ever walled in and every exit is open.
+
+Adventure also has hedge mazes: on some screens the inside (not the ring) is
+cleared of obstacles and a 7x5 block of the biome's obstacle goes in, with six
+rooms joined into one maze (each room opens east or south, a "binary tree"
+maze), a gate in its top wall and one in its bottom wall, and the carrot in
+one of the rooms. Everything outside the block is walkable, the maze is one
+connected piece and both gates lead out, so nothing is walled in.
 """
 
 COLS, ROWS = 10, 8
@@ -17,12 +24,16 @@ BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2
 
 SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
 SALT_BALLOON = 0xD1
+SALT_MAZE = 0x6E
 MAX_CRITTERS = 2
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
 # walkable cell gets a decoration (out of 256).
 OBSTACLE_CHANCE = [0x70, 0x60, 0x98, 0x88, 0x78, 0x80, 0x90, 0x60, 0x88]
 DECOR_CHANCE = [0x18, 0x14, 0x14, 0x14, 0x18, 0x14, 0x18, 0x10, 0x14]
+# Adventure: how likely a screen is a hedge maze (out of 256), per biome.
+MAZE_CHANCE = [0x30, 0x20, 0x50, 0x30, 0x20, 0x50, 0x50, 0x28, 0x60]
+MAZE_ROWS, MAZE_COLS = 5, 7
 
 # Music per biome: root (semitones above C), scale, frames per step.
 MAJOR_PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
@@ -119,8 +130,51 @@ def draw_cells(seed, x, y, cells):
     return cells
 
 
-def region(seed, x, y):
-    """Returns (biome, cells[80], carrot cell index)."""
+def interior(i):
+    r, c = divmod(i, COLS)
+    return 1 <= r <= ROWS - 2 and 1 <= c <= COLS - 2
+
+
+def maze(seed, x, y, biome, cells, spot):
+    """Adventure: make this screen a hedge maze if its draw says so (never the
+    very first screen). Returns the carrot's cell (in a room if it is a maze)."""
+    if x == 0 and y == 0:
+        return spot
+    r = rng_for(seed, x, y, SALT_MAZE)
+    if r.next() >= MAZE_CHANCE[biome]:
+        return spot
+    v = r.next()
+    r0, c0, wall = 1 + (v & 1), 1 + ((v >> 1) & 1), 2 + ((v >> 2) & 1)
+    for i in range(COLS * ROWS):
+        if interior(i) and cells[i] >= 2:
+            cells[i] = 0
+    at = lambda rr, cc: (r0 + rr) * COLS + c0 + cc
+    for rr in range(MAZE_ROWS):
+        for cc in range(MAZE_COLS):
+            cells[at(rr, cc)] = wall
+    for i in range(2):
+        for j in range(3):
+            cells[at(1 + 2 * i, 1 + 2 * j)] = 0
+            if i == 1 and j == 2:
+                continue
+            if i == 1:
+                east = True
+            elif j == 2:
+                east = False
+            else:
+                east = r.next() & 1
+            if east:
+                cells[at(1 + 2 * i, 2 + 2 * j)] = 0
+            else:
+                cells[at(2 + 2 * i, 1 + 2 * j)] = 0
+    cells[at(0, 1 + 2 * (r.next() % 3))] = 0
+    cells[at(MAZE_ROWS - 1, 1 + 2 * (r.next() % 3))] = 0
+    k = r.next() % 6
+    return at(1 + 2 * (k // 3), 1 + 2 * (k % 3))
+
+
+def region(seed, x, y, adventure=False):
+    """Returns (biome, cells[80], carrot cell index). Adventure adds mazes."""
     biome = biome_at(seed, x, y)
     r = rng_for(seed, x, y, SALT_TERRAIN)
     cells = []
@@ -136,6 +190,8 @@ def region(seed, x, y):
     spot = r.next() % (COLS * ROWS)
     while cells[spot] >= 2:
         spot = (spot + 1) % (COLS * ROWS)
+    if adventure:
+        spot = maze(seed, x, y, biome, cells, spot)
     return biome, cells, spot
 
 

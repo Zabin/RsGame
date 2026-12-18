@@ -3,6 +3,7 @@
 DEF SALT_TERRAIN EQU $00
 DEF SALT_BIOME   EQU $5B
 DEF SALT_MUSIC   EQU $A7
+DEF SALT_MAZE    EQU $6E
 
 ; Next random number in A. 16-bit xorshift (7, 9, 8), then hi += lo.
 ; Keeps BC, DE, HL.
@@ -177,6 +178,8 @@ GenRegion:
 .found:
     ld a, c
     ld [wCarrotCell], a
+    call GenMaze                ; Adventure: maybe a hedge maze, the carrot inside
+    ld a, [wCarrotCell]
     ; pixel position: column x16, row x16
     ld e, 10
     ld b, 0
@@ -200,6 +203,179 @@ GenRegion:
 .gone:
     ld [wCarrotHere], a
     jp GenCritters
+
+; Adventure: on some screens (never the very first) the inside is cleared of
+; obstacles and a 7x5 hedge maze of six rooms goes in, with a gate at its top
+; and bottom and the carrot in one of the rooms. Mirrors worldref.maze().
+GenMaze:
+    ld a, [wMode]
+    and a
+    ret z
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    or b
+    ret z
+    ld d, SALT_MAZE
+    call RngFor
+    call Rand
+    ld b, a
+    ld a, [wBiome]
+    ld e, a
+    ld d, 0
+    ld hl, MazeChance
+    add hl, de
+    ld a, b
+    cp [hl]
+    ret nc
+    call Rand                   ; where it sits and what it is made of
+    ld b, a
+    and 1
+    inc a                       ; first row 1 or 2: x10
+    ld c, a
+    add a, a
+    add a, a
+    add a, c
+    add a, a
+    ld c, a
+    ld a, b
+    srl a
+    and 1
+    inc a                       ; first column 1 or 2
+    add a, c
+    ld [wTmp + 2], a            ; the maze's top-left cell
+    ld a, b
+    srl a
+    srl a
+    and 1
+    add a, 2
+    ld [wTmp + 3], a            ; its wall: obstacle kind 2 or 3
+    ld hl, wCells               ; no other obstacles on this screen
+    ld b, 80
+.clear:
+    ld a, [hl]
+    cp 2
+    jr c, .keep
+    xor a
+    ld [hl], a
+.keep:
+    inc hl
+    dec b
+    jr nz, .clear
+    ld d, 0                     ; the block of wall
+.wrow:
+    ld e, 0
+.wcol:
+    push de
+    call MazeAt
+    ld a, [wTmp + 3]
+    ld [hl], a
+    pop de
+    inc e
+    ld a, e
+    cp 7
+    jr c, .wcol
+    inc d
+    ld a, d
+    cp 5
+    jr c, .wrow
+    xor a                       ; the rooms, each opened east or south
+    ld [wTmp + 4], a            ; room row i
+.ri:
+    xor a
+    ld [wTmp + 5], a            ; room column j
+.rj:
+    ld a, [wTmp + 4]
+    add a, a
+    inc a
+    ld d, a
+    ld a, [wTmp + 5]
+    add a, a
+    inc a
+    ld e, a
+    push de
+    call MazeAt
+    ld [hl], 0
+    pop de
+    ld a, [wTmp + 4]
+    and a
+    jr z, .top
+    ld a, [wTmp + 5]            ; bottom row: east, except the last room
+    cp 2
+    jr z, .roomdone
+    jr .east
+.top:
+    ld a, [wTmp + 5]            ; right column: south
+    cp 2
+    jr z, .south
+    call Rand
+    and 1
+    jr z, .south
+.east:
+    inc e
+    jr .open
+.south:
+    inc d
+.open:
+    call MazeAt
+    ld [hl], 0
+.roomdone:
+    ld hl, wTmp + 5
+    inc [hl]
+    ld a, [hl]
+    cp 3
+    jr c, .rj
+    ld hl, wTmp + 4
+    inc [hl]
+    ld a, [hl]
+    cp 2
+    jr c, .ri
+    ld d, 0                     ; a gate at the top and one at the bottom
+    call .gate
+    ld d, 4
+    call .gate
+    call Rand                   ; the carrot in one of the rooms
+    ld e, 6
+    call ModE
+    ld d, 1
+    cp 3
+    jr c, .crow
+    sub 3
+    ld d, 3
+.crow:
+    add a, a
+    inc a
+    ld e, a
+    call MazeAt
+    ld [wCarrotCell], a
+    ret
+.gate:
+    call Rand
+    ld e, 3
+    call ModE
+    add a, a
+    inc a
+    ld e, a
+    call MazeAt
+    ld [hl], 0
+    ret
+
+; Cell (row D, column E) of the maze: its index in A, and HL = its place in wCells.
+MazeAt:
+    ld a, d
+    add a, a
+    add a, a
+    add a, d
+    add a, a                    ; x10
+    add a, e
+    ld hl, wTmp + 2
+    add a, [hl]
+    ld e, a
+    ld d, 0
+    ld hl, wCells
+    add hl, de
+    ret
 
 ; Carry set if the current screen is in the ring.
 FindInRing:

@@ -14,6 +14,15 @@ PlayEnter:
 ; Build, draw and save the screen at wRegionX/Y. Music changes with the biome.
 EnterRegion:
     call GenRegion
+    ld a, [wPlayerX]            ; standing in a wall (a save from before mazes):
+    ld b, a                     ; step up onto the open top row
+    ld a, [wPlayerY]
+    ld c, a
+    call Blocked
+    jr nc, .clear
+    xor a
+    ld [wPlayerY], a
+.clear:
     call StartCritters
     call FringeNeeds
     call MakeDrawCells
@@ -56,6 +65,19 @@ PlayUpdate:
     and PAD_START
     jp nz, TreeEnter
 .notree:
+    ld a, [wMode]               ; Adventure: blink "+N" while points wait
+    and a
+    jr z, .noblink
+    ld a, [wFrame]
+    and 31
+    jr nz, .noblink
+    ld a, [wPoints]
+    ld hl, wPointsShown
+    or [hl]
+    jr z, .noblink
+    ld a, 1
+    ld [wHudDirty], a
+.noblink:
     ld a, [wKnock]
     and a
     jr z, .control
@@ -114,6 +136,7 @@ PlayUpdate:
     call nz, CombatTick
     call CheckCarrot
     call CheckDrop
+    call TrailTick
     call ThinkCritters
     jp UpdateSprites
 

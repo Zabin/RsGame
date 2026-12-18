@@ -1,5 +1,7 @@
 ; ram.asm - every variable in work RAM and high RAM.
 
+DEF TRAIL_LEN EQU 64            ; steps of the bunny's trail kept (a power of 2)
+
 SECTION "Shadow OAM", WRAM0[$C000]
 ShadowOAM:      ds 160          ; copied to the screen's sprite table each frame
 
@@ -40,6 +42,17 @@ wRanks:         ds 9            ; the skill tree, branch * 3 + tier, 0-3 each
 wWeapon:        ds 1            ; in use: 0 wand, 1 PUFF, 2 FIZZ, 3 ACORN
 wWeapLv:        ds 4            ; unused (kept so saves line up)
 wSaveEnd:
+
+wPointsShown:   ds 1            ; the points the HUD last showed (0 once cleared)
+wTitleX:        ds 1            ; title: where the bunny stands
+wTintDirty:     ds 1            ; title: retint the background in the next VBlank
+wTreeRedraw:    ds 1            ; tree: redraw it all in the next VBlank
+wTrail:         ds TRAIL_LEN * 2 ; where the bunny has been (x, y), for the friends' line
+wTrailHead:     ds 1
+wFollowers:     ds 1            ; friends in the line on this screen
+wBurstX:        ds 1            ; the star burst when a critter calms down
+wBurstY:        ds 1
+wBurstT:        ds 1            ; frames left
 
 ; ---- the current screen
 wRngHi:         ds 1

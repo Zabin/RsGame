@@ -206,9 +206,9 @@ for b in sorted(spots):
     g.set_seed(BIOME_SEED)
     g.go_to(*spots[b])
     vram_blocks = bytes(g.m[0x8000 + art.BLOCK_TILES * 16 + i] for i in range(256))
-    vram_critter = bytes(g.m[0x8000 + art.SPR_CRITTER * 16 + i] for i in range(128))
+    vram_critter = bytes(g.m[0x8000 + art.SPR_CRITTER * 16 + i] for i in range(256))
     if g['wBiome'] != b or vram_blocks != block_bytes[b * 256:(b + 1) * 256] \
-            or vram_critter != critter_bytes[b * 128:(b + 1) * 128] or not feet_clear(g):
+            or vram_critter != critter_bytes[b * 256:(b + 1) * 256] or not feet_clear(g):
         bad.append(art.BIOMES[b])
     g.tick(20)
     g.pb.screen.image.save(os.path.join(TMP, f'biome-{art.BIOMES[b].lower()}.png'))
@@ -538,7 +538,7 @@ g.stop(save=False)
 import art  # noqa: E402
 
 OAM = SYMS['ShadowOAM']
-CR_WANDER, CR_HAPPY, CR_WARN, CR_LEAP, CR_REST, CR_DIZZY = 1, 2, 3, 4, 5, 6
+CR_WANDER, CR_HAPPY, CR_WARN, CR_LEAP, CR_REST, CR_DIZZY, CR_FOLLOW = 1, 2, 3, 4, 5, 6, 7
 FIELDS = ('x', 'y', 'state', 'timer', 'dir', 'sx', 'sy', 'face', 'hp', 'flash')
 
 
@@ -582,9 +582,15 @@ check('the title shows the two pictures',
       tile_text(g, 0x9800 + 8 * 32 + 4, 2) == [art.BG_HEART, art.BG_HEART + 1] and
       tile_text(g, 0x9800 + 8 * 32 + 14, 2) == [art.BG_STAR, art.BG_STAR + 1])
 check('the arrow points at the heart', g.m[OAM + 57] == 44 and g.m[OAM + 58] == art.SPR_ARROW)
+check('the title shows the Adventure bunny under the star',
+      tile_text(g, 0x9800 + 12 * 32 + 10, 9) == text_tiles('LV01 WAND'))
+check('the title bunny stands by the heart', g['wTitleX'] == 52)
 g.press('right')
 g.tick(2)
 check('Right picks Adventure', g['wMode'] == 1 and g.m[OAM + 57] == 124)
+check('the title bunny sets off toward the star', 52 < g['wTitleX'] < 92)
+g.tick(60)
+check('the title bunny hops over to the star', g['wTitleX'] == 92)
 g.press('left')
 g.tick(2)
 check('Left picks Cuddle again', g['wMode'] == 0 and g.m[OAM + 57] == 44)
@@ -661,8 +667,46 @@ g.press('start')
 g.tick(3)
 check('Cuddle: Start does not open the skill tree', g['wGameState'] == 1)
 
-# ------------------------------------------------------------------ critters (Adventure)
+# ------------------------------------------------------------------ hedge mazes (Adventure)
 g['wMode'] = 1
+rnd = random.Random(21)
+bad, mazes = [], 0
+for _ in range(40):
+    s = rnd.randrange(1, 0x10000)
+    x, y = rnd.randrange(1, 256), rnd.randrange(256)
+    g.set_seed(s)
+    g.go_to(x, y)
+    b, cells, spot = worldref.region(s, x, y, adventure=True)
+    mazes += cells != worldref.region(s, x, y)[1]
+    if g.cells() != cells or g['wCarrotCell'] != spot:
+        bad.append((hex(s), x, y))
+check('Adventure: 40 screens, mazes and all, match the reference', not bad and mazes > 0, (bad[:3], mazes))
+
+
+def walled_in(cells, spot):
+    seen, todo = {0}, [0]
+    while todo:
+        i = todo.pop()
+        r, c = divmod(i, 10)
+        for j, ok in ((i - 10, r > 0), (i + 10, r < 7), (i - 1, c > 0), (i + 1, c < 9)):
+            if ok and j not in seen and cells[j] < 2:
+                seen.add(j)
+                todo.append(j)
+    return any(cells[i] < 2 and i not in seen for i in range(80)) or spot not in seen
+
+
+rnd = random.Random(22)
+bad, mazes = [], 0
+for _ in range(3000):
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
+    _, cells, spot = worldref.region(s, x, y, adventure=True)
+    mazes += cells != worldref.region(s, x, y)[1]
+    if walled_in(cells, spot):
+        bad.append((hex(s), x, y))
+check('mazes never wall anything in, and the carrot can be reached (3000 screens)',
+      not bad and mazes > 300, (bad[:3], mazes))
+
+# ------------------------------------------------------------------ critters (Adventure)
 g.set_seed(0x1357)
 g.go_to(9, 9)
 check('Adventure: critters wait a moment when the bunny walks in',
@@ -780,8 +824,36 @@ check('Adventure: B fires a shot the way the bunny faces',
       ([g.m[SYMS['wShots'] + k] for k in range(36)], g['wHop'], g['wKnock'], g['wFireCD'], g['wGameState']))
 g.hold('b', 40)
 check('Adventure: shots calm a critter down (a heart, no more leaping)',
-      crit(g, 0)['hp'] == 0 and crit(g, 0)['state'] in (CR_HAPPY, CR_REST, CR_WANDER), crit(g, 0))
+      crit(g, 0)['hp'] == 0 and crit(g, 0)['state'] in (CR_HAPPY, CR_REST, CR_WANDER, CR_FOLLOW), crit(g, 0))
 check('Adventure: calming one gives stars', g['wXP'] == 1, g['wXP'])
+
+
+def one_hp_left():
+    critter_in_front()
+    set_crit(g, 0, hp=1)
+    g['wFollowers'], g['wTrailHead'] = 0, 0     # the bunny was moved by hand: a fresh trail
+    for i in range(64):
+        g.m[SYMS['wTrail'] + 2 * i], g.m[SYMS['wTrail'] + 2 * i + 1] = 48, 56
+
+
+g.between_frames(one_hp_left)
+burst = squish = False
+for _ in range(40):
+    g.hold('b', 1)
+    burst |= g['wBurstT'] > 0 and g.m[OAM + 24 * 4 + 2] == art.SPR_STAR
+    squish |= g.m[OAM + 24 + 2] == art.SPR_CRITTER + 8
+    if crit(g, 0)['hp'] == 0 and burst and squish:
+        break
+check('Adventure: calming one bursts into stars', burst, g['wBurstT'])
+check('Adventure: a calmed critter squishes flat for a moment', squish)
+g.tick(60)
+check('Adventure: a calmed critter joins the line behind the bunny', crit(g, 0)['state'] == CR_FOLLOW, crit(g, 0))
+g.hold('left', 40)       # along the middle row, which is always open
+g.tick(30)
+c = crit(g, 0)
+check('Adventure: friends in the line follow where the bunny walked',
+      c['state'] == CR_FOLLOW and c['x'] < 44 and c['x'] > g['wPlayerX'] and abs(c['y'] - g['wPlayerY']) < 4,
+      (c, g['wPlayerX'], g['wPlayerY']))
 g.press('a')
 check('Adventure: A hops', g['wHop'] > 0)
 
@@ -830,7 +902,13 @@ check('the tree shows a skill name under each branch',
 check('the WEAPON branch lists three ways to shoot',
       tile_text(g, 0x9800 + 8 * 32, 4) == text_tiles('FIZZ') and
       tile_text(g, 0x9800 + 11 * 32, 5) == text_tiles('ACORN'))
-check('the tree says a point is needed first', row_has(g, 14, 'EARN A LEVEL FIRST'))
+check('the tree says a point is needed first', row_has(g, 15, 'EARN A LEVEL FIRST'))
+check('the tree shows a picture by each skill', all(
+    g.m[0x9800 + (6 + 3 * (i % 3)) * 32 + 7 * (i // 3)] == art.SKILL_ICONS + i for i in range(9)))
+check('the tree shows the level a locked skill opens at',
+      tile_text(g, 0x9800 + 9 * 32 + 9, 3) == text_tiles('LV3') and
+      tile_text(g, 0x9800 + 12 * 32 + 16, 3) == text_tiles('LV6'))
+check('the tree says what the next rank gives', row_has(g, 14, 'NEXT 3 SEEDS'))
 g.press('a')
 check('the tree: with no points, A learns nothing', ranks(g) == [0] * 9 and g['wPoints'] == 0)
 g['wPoints'] = 2     # (the tree screen only reads it on A)
@@ -839,6 +917,7 @@ g.tick(2)
 check('the tree: A learns the skill under the cursor',
       ranks(g)[SK['PUFF']] == 1 and g['wPoints'] == 1, (ranks(g), g['wPoints']))
 check('the tree draws a full pip for it', g.m[0x9800 + 6 * 32 + 2] == art.PIP_FULL)
+check('the next-rank line moves on after learning', row_has(g, 14, 'NEXT 5 SEEDS WIDER'))
 check('learning a weapon puts it in use, with a mark by its name',
       g['wWeapon'] == 1 and g.m[0x9800 + 5 * 32 + 5] == art.MARK_TILE, g['wWeapon'])
 g.press('down')
@@ -850,18 +929,18 @@ check('the mark moves to the new weapon',
       g.m[0x9800 + 8 * 32 + 5] == art.MARK_TILE and g.m[0x9800 + 5 * 32 + 5] == 0)
 g.press('up')
 g.tick(2)
-check('a learnt weapon not in use says A uses it', row_has(g, 14, 'PRESS A TO USE'))
+check('a learnt weapon not in use says A uses it', row_has(g, 15, 'PRESS A TO USE'))
 g.press('a')
 g.tick(2)
 check('A switches back to it for free',
       g['wWeapon'] == 1 and g['wPoints'] == 0 and ranks(g)[SK['PUFF']] == 1, (g['wWeapon'], g['wPoints']))
-check('the weapon in use says so', row_has(g, 14, 'IN USE'))
+check('the weapon in use says so', row_has(g, 15, 'IN USE'))
 g['wPoints'] = 5
 g.press('right')
 g.press('down')
 g.press('a')
 check('the tree: a second-row skill waits for level 3',
-      ranks(g)[SK['MEND']] == 0 and g['wPoints'] == 5 and row_has(g, 14, 'LEVEL 3'))
+      ranks(g)[SK['MEND']] == 0 and g['wPoints'] == 5 and row_has(g, 15, 'LEVEL 3'))
 g['wLevel'] = 3
 g.press('a')
 check('the tree: a skill needs a point in the one above it',
@@ -870,7 +949,7 @@ g.press('up')
 for _ in range(4):
     g.press('a')
 check('the tree: a skill stops at its top rank (3)',
-      ranks(g)[SK['BUBBLE']] == 3 and g['wPoints'] == 2 and row_has(g, 14, 'MASTERED'), ranks(g))
+      ranks(g)[SK['BUBBLE']] == 3 and g['wPoints'] == 2 and row_has(g, 15, 'MASTERED'), ranks(g))
 check('the tree: each BUBBLE rank adds a bubble', g['wBubbles'] == 3)
 g.press('down')
 g.press('a')
@@ -1078,7 +1157,7 @@ other = [crit(g, k)['hp'] for k in range(g['wCritCount'])]
 g.go_to(12, 9)
 back = [crit(g, k) for k in range(g['wCritCount'])]
 check('coming back, the calmed critters are still friends',
-      all(c['hp'] == 0 and c['state'] == CR_WANDER for c in back) and all(other), (back, other))
+      all(c['hp'] == 0 and c['state'] in (CR_WANDER, CR_FOLLOW) for c in back) and all(other), (back, other))
 
 rnd = random.Random(5)
 ok = True
