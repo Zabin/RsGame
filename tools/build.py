@@ -247,7 +247,8 @@ def generate_data():
                      ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE'),
                      ('TxtLevel', 'LEVEL'), ('TxtPoints', 'POINTS'), ('TxtStars', 'STARS'), ('TxtOf', 'OF'),
                      ('TxtMax', 'MAX'), ('TxtPass', 'HOLD START TO SWAP'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
-                     ('TxtAllNine', 'ALL NINE TREASURES')):
+                     ('TxtAllNine', 'ALL NINE TREASURES'),
+                     ('TxtRibbons', 'RIBBONS'), ('TxtAllRibbons', 'ALL NINE RIBBONS')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'gen', 'data.inc'), 'w') as f:

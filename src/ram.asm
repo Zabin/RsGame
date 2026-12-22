@@ -55,8 +55,9 @@ wDeep:          ds 16
 wFriendCount:   ds 1            ; screens where every critter was calmed (last 8):
 wFriendIdx:     ds 1            ; their critters stay friends when you come back
 wFriends:       ds 16           ; (x, y) pairs
-wRibbons:       ds 9            ; reserved: ribbons from sleepy giants, per biome
-wSpare:         ds 16           ; reserved, always 0
+wRibbons:       ds 9            ; 1 for each biome whose sleepy giant was calmed
+wPartied:       ds 1            ; full blooms in the garden already celebrated (0-8)
+wSpare:         ds 15           ; reserved, always 0
 ; a new world resets everything from wLevel to here
 wGrowthEnd:
 wPickedHi:      ds 1            ; carrots ever picked (not dropped ones picked up again),
@@ -70,6 +71,7 @@ wGuests:        ds 9            ; 1 for each biome whose critter visits the fami
 wPickedAll:     ds 6            ; each player's wPickedHi, wPickedLo, for the garden
 wFamEnd:
 wSum:           ds 2            ; the checksum of the block being saved
+wParty:         ds 1            ; home: a party goes on for this many more frames x 2
 wIsHome:        ds 1            ; this is screen (0, 0), where the family garden is
 wOldHome:       ds 1
 wGuestN:        ds 1            ; home: how many critters are visiting (0-3),

@@ -33,6 +33,7 @@ EnterRegion:
     ld [wPlayerY], a
 .clear:
     call StartCritters
+    call PartyCheck
     call FringeNeeds
     ld a, [wUnder]              ; below: walls all round, no borders to show
     and a
@@ -159,6 +160,7 @@ PlayUpdate:
     call CheckDrop
     call TrailTick
     call ThinkCritters
+    call PartyTick
     jp UpdateSprites
 
 ; Carry set if the bunny stands on a burrow (or, below, the way up), on the ground.

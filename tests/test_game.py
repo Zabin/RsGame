@@ -2553,6 +2553,93 @@ g = Game(keep_save=True)
 check('ribbons are saved', g.m[ribbons + giant_biome] == 1)
 g.stop(save=False)
 
+# ------------------------------------------------------------------ parties at home
+g = Game()
+g.press('start')
+g.tick(10)
+
+
+def go_home(picked, ribbons=0, partied=None):
+    """(party?, bursts seen, celebrated) for a visit home."""
+    g.go_to(1, 0)
+    away = g['wParty']
+
+    def put():
+        d = f'{picked:04d}'
+        g['wPickedHi'], g['wPickedLo'] = int(d[:2], 16), int(d[2:], 16)
+        if partied is not None:
+            g['wPartied'] = partied
+        for b in range(9):
+            g.m[SYMS['wRibbons'] + b] = int(b < ribbons)
+    g.between_frames(put)
+    g.go_to(0, 0)
+    party, bursts, was = g['wParty'] > 200, 0, 0
+    for _ in range(120):
+        g.tick()
+        bursts += g['wBurstT'] > was
+        was = g['wBurstT']
+    return party and bursts >= 3 and not away, party or bursts > 0, g['wPartied']
+
+
+got = [go_home(29, partied=0), go_home(30), go_home(59), go_home(60), go_home(239), go_home(239), go_home(240), go_home(9999)]
+check('a party at home for each new full bloom, and every time once all 8 are out',
+      [(a, b) for a, b, _ in got] == [(x, x) for x in (False, True, False, True, True, False, True, True)] and
+      [c for _, _, c in got] == [0, 1, 1, 2, 7, 7, 8, 8], got)
+got = [go_home(0, 8, 0), go_home(0, 9, 0), go_home(0, 9)]
+check('... and every time once all nine ribbons are in the album', [a for a, _, _ in got] == [False, True, True] and not got[0][1], got)
+g.pb.screen.image.save(os.path.join(TMP, 'party.png'))
+g.tick(420)
+check('a party ends, and leaves nothing behind', g['wParty'] == 0 and g['wBurstT'] == 0 and not region_on_map(g))
+g.between_frames(lambda: g.__setitem__('wMode', 1))
+for n, words in ((9, 'ALL NINE RIBBONS'), (3, 'RIBBONS 3 OF 9'), (0, '')):
+    g.between_frames(lambda: [g.m.__setitem__(SYMS['wRibbons'] + b, int(b < n)) for b in range(9)])
+    open_album(g)
+    line = tile_text(g, 0x9800 + 15 * 32, 20)
+    first = next((i for i, t in enumerate(line) if t), 0)
+    check(f'the album counts {n} ribbons', line[first:first + len(words)] == text_tiles(words) if words else not any(line), line)
+    if n == 3:
+        g.pb.screen.image.save(os.path.join(TMP, 'ribbons.png'))
+    g.press('b')
+    g.tick(10)
+g.stop(save=False)
+
+# ------------------------------------------------------------------ lullabies
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+g.go_to(5, 5)
+
+
+def tempo():
+    """Frames from one note to the next, and the melody's volume."""
+    at = g['wMusPos']
+    while g['wMusPos'] == at:
+        g.tick()
+    at, n = g['wMusPos'], 0
+    while g['wMusPos'] != (at + 4) % 32:
+        g.tick()
+        n += 1
+    return n
+
+
+day_tune, day_tempo = g.melody(), tempo()
+g.between_frames(lambda: (g.__setitem__('wLight', 2), g.__setitem__('wClockHi', worldref.NIGHT_AT + 1)))
+g.tick(80)
+check('at night the same tune is slower: a lullaby', g.melody() == day_tune and
+      tempo() == 4 * (day_tempo // 4 + day_tempo // 8), (day_tempo, tempo()))
+g.between_frames(lambda: (g.__setitem__('wLight', 0), g.__setitem__('wClockHi', 0)))
+s, x, y = burrow_screens(random.Random(75), 1, giant=True)[0]
+g.set_seed(s)
+g.go_to(x, y)
+through(g, quiet=False)
+g.tick(80)
+awake = tempo()
+g.between_frames(lambda: set_crit(g, 0, state=CR_SLEEP, hp=0))
+g.tick(80)
+check('and beside a sleeping giant', tempo() == 4 * (awake // 4 + awake // 8), (awake, tempo()))
+g.stop(save=False)
+
 # ------------------------------------------------------------------ original Game Boy
 g = Game(cgb=False)
 check('original Game Boy: the title pictures are intact',

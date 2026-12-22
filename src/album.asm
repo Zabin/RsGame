@@ -125,6 +125,28 @@ AlbumEnter:
     ld a, c
     cp NUM_BIOMES
     jr nz, .place
+    call RibbonCount            ; under them, once there is one: "RIBBONS 3 OF 9"
+    and a
+    jr z, .shown
+    cp NUM_BIOMES
+    jr nz, .few
+    ld hl, MAP0 + 15 * 32 + 2
+    ld de, TxtAllRibbons
+    call PrintText
+    jr .shown
+.few:
+    push af
+    ld hl, MAP0 + 15 * 32 + 3
+    ld de, TxtRibbons
+    call PrintText
+    pop af
+    inc hl
+    inc a
+    ld [hl+], a
+    inc hl
+    ld de, TxtOfNine
+    call PrintText
+.shown:
     ld a, LCDC_PLAY
     ldh [rLCDC], a
     ret
@@ -170,6 +192,11 @@ AlbumUpdate:
 ; A = how many of the nine treasures are found. Uses HL, B, C.
 AlbumCount:
     ld hl, wTreasures
+    jr CountNine
+; A = how many ribbons the album has.
+RibbonCount:
+    ld hl, wRibbons
+CountNine:
     ld b, NUM_BIOMES
     ld c, 0
 .one:

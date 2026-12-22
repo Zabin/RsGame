@@ -717,7 +717,12 @@ HurtCritter:
     add hl, de
     ld [hl], 1
     push bc
+    call RibbonCount
+    cp NUM_BIOMES
     ld hl, SfxTreasure
+    jr nz, .sound
+    ld hl, SfxAllNine           ; the ninth
+.sound:
     call SfxPlay
     pop bc
     ld c, GIANT_STARS
