@@ -72,7 +72,15 @@ bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 ```
 python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM
 python3 tools/montecarlo.py                       # a quick model of many sessions
+python3 tools/explore.py --minutes 30             # save-state explorer: goes deep, checks every frame
+python3 tests/test_replays.py                     # replays exact, every rule can break, saved replays
 ```
+
+Every frame the bots and the explorer play goes through the rules in
+`tools/explore.py` (`Checks`). A run that breaks one is saved as a replay (the
+buttons of every frame from power-on), shrunk, and can be played again with
+`python3 tools/explore.py --replay FILE`. Keep a found bug's replay in
+`tests/replays/` and set its `status` to `fixed` once it is fixed.
 
 ## How it is made
 
