@@ -41,8 +41,12 @@ wPoints:        ds 1            ; skill points not spent yet
 wRanks:         ds 9            ; the skill tree, branch * 3 + tier, 0-3 each
 wWeapon:        ds 1            ; in use: 0 wand, 1 PUFF, 2 FIZZ, 3 ACORN
 wWeapLv:        ds 4            ; unused (kept so saves line up)
+; a "BQ5!" save ends here
+wSave5End:
+wTreasures:     ds 9            ; the treasure album: 1 for each biome's treasure found
 wSaveEnd:
 
+wGoldDirty:     ds 1            ; recolour the bunny's fur in the next VBlank
 wPointsShown:   ds 1            ; the points the HUD last showed (0 once cleared)
 wTitleX:        ds 1            ; title: where the bunny stands
 wTintDirty:     ds 1            ; title: retint the background in the next VBlank
@@ -189,6 +193,8 @@ DEF STATE_PLAY  EQU 1
 DEF STATE_MAP   EQU 2
 DEF SAVE_SIZE   EQU wSaveEnd - wSaveStart
 DEF OLD_SAVE_SIZE EQU wOldSaveEnd - wSaveStart
+DEF SAVE5_SIZE  EQU wSave5End - wSaveStart
 DEF STATE_TREE  EQU 3
+DEF STATE_ALBUM EQU 4
 DEF MODE_CUDDLE    EQU 0
 DEF MODE_ADVENTURE EQU 1

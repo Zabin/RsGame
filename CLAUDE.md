@@ -17,6 +17,7 @@ src/combat.asm    Adventure only: bubble shots, the four weapons, balloons and s
 src/tree.asm      the skill tree screen (STATE_TREE, Start in Adventure)
 src/scroll.asm    drawing blocks at the screen's origin, smooth scrolling to the next screen
 src/map.asm       the Select map (STATE_MAP)
+src/album.asm     the treasure album (STATE_ALBUM, Select on the map in Adventure), the golden bunny
 src/render.asm    LCD, palettes, biome tiles, HUD, text
 src/sound.asm     seeded melody + bass, sound effects
 src/save.asm      battery save / load
@@ -62,9 +63,9 @@ tests/test_game.py headless PyBoy checks
   `wUpX/Y` are not saved: `SaveGame` below writes the burrow's spot
   (`wUpX/Y`) as the position, so a load starts above, on the burrow.
 - Only the seed, mode, best count, position, carrot count, the last 16
-  emptied screens and the growth (level, stars, points, skill ranks, the weapon
-  in use) are saved (magic "BQ5!": change it when the save block changes,
-  and keep loading the old one, as `LoadGame` does for "BQ4!"); screens are
+  emptied screens, the growth (level, stars, points, skill ranks, the weapon
+  in use) and the treasure album are saved (magic "BQ6!": change it when the save block changes,
+  and keep loading the old ones, as `LoadGame` does for "BQ5!" and "BQ4!"); screens are
   rebuilt from the seed on entry (the Ember Deep idea).
 - Nothing in Cuddle mode can hurt the bunny or end the game. In Adventure a
   critter always shows "!" for WARN_LEN frames before it leaps (the tests
@@ -83,6 +84,12 @@ tests/test_game.py headless PyBoy checks
   asked for: soap bubbles, balloons, gift boxes, stars).
 - Change a combat number in `tools/balance.py`, rebuild, run the tests, then
   `python3 tools/playbot.py` and `python3 tools/montecarlo.py` to see what it does.
+- The treasure album: `wTreasures` has a byte per biome, set in `TakeTreasure`,
+  saved, and emptied by a new world. All nine treasures show at once on BG
+  palettes 1-4 and 6-7 (0 is text, 5 the HUD), so `ALBUM_LOOK` in
+  `tools/art.py` recolours some to share a palette. A full album turns colour 1
+  of sprite palettes 0 and 5 golden (`GoldFur`, run in VBlank when
+  `wGoldDirty` is set). It is only a look, and shows in Cuddle too.
 - Sprite table (bytes into ShadowOAM): 0 bunny, 8 carrot, 16 dropped carrot,
   24 critters (8 each), 40 critter icons (4 each), 48 balloon pop puff,
   56 title bunny / tree cursor, 64-87 shots (one object each), 88 balloon or
@@ -101,7 +108,7 @@ tests/test_game.py headless PyBoy checks
   pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
   the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
   map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark,
-  91-99 skill icons on the tree, 192+
+  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 192+
   sprites (204-215 the current biome's critter: two walk frames, then the
   squish when calmed, frame*4, then the biome's treasure at 216; the
   burrow 220; icons 228+, puff 236,

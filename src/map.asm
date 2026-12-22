@@ -1,6 +1,7 @@
 ; map.asm - Select shows a map of the 9x7 screens around the bunny, each
 ; coloured by its biome, with the bunny blinking in the middle and the best
-; carrot count under it. Any button goes back.
+; carrot count under it. Any button goes back, but in Adventure Select turns
+; the page to the treasure album (album.asm).
 
 DEF MAP_COLS EQU 9
 DEF MAP_ROWS EQU 7
@@ -165,11 +166,20 @@ MapUpdate:
     ld a, [wJoyPressed]
     and PAD_A | PAD_B | PAD_SELECT | PAD_START
     jp z, MapSprites
-    ; back to the screen
+    and PAD_SELECT
+    jr z, BackToScreen
+    ld a, [wMode]
+    and a
+    jp nz, AlbumEnter
+    ; fall through
+
+; From the map or the album back to the screen.
+BackToScreen:
     call LcdOff
     ld a, STATE_PLAY
     ld [wGameState], a
     call LoadBiomePalettes
+    call LoadFringes            ; the album borrows BG palettes 6 and 7
     call DrawRegion
     call UpdateSprites
     ld a, LCDC_PLAY

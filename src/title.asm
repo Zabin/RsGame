@@ -68,6 +68,8 @@ TitleEnter:
     ld [wHasSave], a
     and a
     call z, NewWorld
+    ld a, 1
+    ld [wGoldDirty], a          ; the saved bunny may be golden
     call DrawTitleSeed
     call DrawTitleBest
     call DrawTitleLevel
@@ -178,6 +180,7 @@ NewWorld:
     ld [wPlayerX], a
     ld a, 56
     ld [wPlayerY], a
+    ld [wGoldDirty], a          ; (any non-zero) a new bunny is white again
     jp ResetGrowth
 
 ; Tiles A..A+3 as a 2x2 block at HL (top-left, top-right, bottom-left, bottom-right).

@@ -57,6 +57,8 @@ def generate_data():
             f'DEF BG_STAR EQU {art.BG_STAR}',
             f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
             f'DEF MAP_TILES EQU {art.MAP_TILES}',
+            f'DEF ALBUM_TILES EQU {art.ALBUM_TILES}',
+            f'DEF GOLD_FUR EQU ${art.GOLD_FUR:04X}',
             f'DEF FRINGE_TILES EQU {art.FRINGE_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}',
@@ -104,6 +106,13 @@ def generate_data():
     out += ['DeepPillars:'] + db_lines(worldref.DEEP_PILLARS)
     out += ['DeepCorners:'] + db_lines(worldref.DEEP_CORNERS)
     out += ['MapPals:'] + dw_lines(sum(art.MAP_PALS, []))
+    # the treasure album: palettes, and per biome its palette, place and 6-letter name
+    out += ['AlbumPals:           ; BG palettes 1-4, then 6-7'] + dw_lines(
+        sum((art.ALBUM_PALS[p] for p in (1, 2, 3, 4, 6, 7)), []))
+    out += ['AlbumPalOf:'] + db_lines([art.ALBUM_LOOK[name][0] for name in art.BIOMES])
+    out += ['AlbumSpots:'] + dw_lines([0x9800 + (3 + 4 * (i // 3)) * 32 + 2 + 7 * (i % 3) for i in range(9)])
+    assert len(worldref.ALBUM_NAMES) == worldref.NUM_BIOMES and all(len(n) == 6 for n in worldref.ALBUM_NAMES)
+    out += ['AlbumNames:'] + db_lines(text(''.join(worldref.ALBUM_NAMES))[:-1])
     out += ['TreePals:'] + dw_lines(sum(art.PAL_TREE, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
     out += ['CritterPals:']
@@ -208,12 +217,16 @@ def generate_data():
     sfx('SfxUp', [(3, 0, 0xB1, 26), (3, 0, 0xB1, 31), (3, 0, 0xB1, 38), (10, 0x17, 0xB2, 43)])
     sfx('SfxTreasure', [(3, 0, 0xD1, 43), (3, 0, 0xD1, 47), (3, 0, 0xD1, 50), (3, 0, 0xD1, 55),
                         (3, 0, 0xD1, 50), (3, 0, 0xD1, 55), (14, 0, 0xD3, 59)])
+    # the ninth treasure: a longer fanfare
+    sfx('SfxAllNine', [(6, 0, 0xD1, 36), (4, 0, 0xD1, 36), (4, 0, 0xD1, 36), (8, 0, 0xD1, 40), (6, 0, 0xD1, 38),
+                       (6, 0, 0xD1, 40), (8, 0, 0xD1, 43), (6, 0, 0xD1, 40), (24, 0, 0xD4, 48)])
     sfx('SfxLevel', [(5, 0, 0xD1, 36), (5, 0, 0xD1, 40), (5, 0, 0xD1, 43), (5, 0, 0xD1, 48), (12, 0, 0xD3, 52)])
     out += ['']
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
                      ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE'),
                      ('TxtLevel', 'LEVEL'), ('TxtPoints', 'POINTS'), ('TxtStars', 'STARS'), ('TxtOf', 'OF'),
-                     ('TxtMax', 'MAX')):
+                     ('TxtMax', 'MAX'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
+                     ('TxtAllNine', 'ALL NINE TREASURES')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'gen', 'data.inc'), 'w') as f:

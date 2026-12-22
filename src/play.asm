@@ -378,7 +378,8 @@ CheckCarrot:
     jp SaveGame
 
 ; The treasure of a room below: TREASURE_CARROTS carrots and the stars of
-; TREASURE_GIFTS star gifts. The room is remembered, so its burrow closes.
+; TREASURE_GIFTS star gifts. The room is remembered, so its burrow closes, and
+; the biome's page in the treasure album is filled.
 TakeTreasure:
     ld b, TREASURE_CARROTS
 .carrot:
@@ -406,7 +407,24 @@ TakeTreasure:
     call AddXP
     ld a, 1
     ld [wHudDirty], a
+    ld a, [wBiome]              ; into the album
+    ld e, a
+    ld d, 0
+    ld hl, wTreasures
+    add hl, de
+    ld a, [hl]
+    and a
+    jr nz, .known
+    inc [hl]
+    call AlbumCount
+    cp NUM_BIOMES
+    jr nz, .known
+    ld [wGoldDirty], a          ; the ninth: the bunny turns golden
+    ld hl, SfxAllNine
+    jr .sound
+.known:
     ld hl, SfxTreasure
+.sound:
     call SfxPlay
     jp SaveGame
 

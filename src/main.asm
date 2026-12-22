@@ -111,7 +111,12 @@ MainLoop:
     jr z, .map
     cp STATE_TREE
     jr z, .tree
+    cp STATE_ALBUM
+    jr z, .album
     call TitleUpdate
+    jr MainLoop
+.album:
+    call AlbumUpdate
     jr MainLoop
 .tree:
     call TreeUpdate
@@ -164,6 +169,9 @@ VBlankWork:
     ld [wTintDirty], a
     call TitleTint
 .noTint:
+    ld a, [wGoldDirty]
+    and a
+    call nz, GoldFur
     ld a, [wSeedDirty]
     and a
     jp z, ScrollJob
@@ -274,6 +282,7 @@ INCLUDE "play.asm"
 INCLUDE "critter.asm"
 INCLUDE "scroll.asm"
 INCLUDE "map.asm"
+INCLUDE "album.asm"
 INCLUDE "combat.asm"
 INCLUDE "tree.asm"
 INCLUDE "sound.asm"
