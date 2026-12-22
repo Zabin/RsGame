@@ -1,10 +1,12 @@
 ; map.asm - Select shows a map of the 9x7 screens around the bunny, each
 ; coloured by its biome, with the bunny blinking in the middle and the best
 ; carrot count under it. Any button goes back, but in Adventure Select turns
-; the page to the treasure album (album.asm).
+; the page to the treasure album (album.asm), and holding Start for 2 seconds
+; passes the game on: it saves and goes back to the title.
 
 DEF MAP_COLS EQU 9
 DEF MAP_ROWS EQU 7
+DEF PASS_HOLD EQU 120
 
 MapEnter:
     call LcdOff
@@ -12,6 +14,7 @@ MapEnter:
     ld [wGameState], a
     xor a
     ld [wHop], a
+    ld [wStartHold], a
     ld [wSCX], a
     ld [wSCY], a
     ldh [rSCX], a
@@ -102,6 +105,9 @@ MapEnter:
     ld a, [hl]
     cp MAP_ROWS
     jr nz, .row
+    ld hl, MAP0 + 1
+    ld de, TxtPass
+    call PrintText
     ; the best count under the map
     ld hl, MAP0 + 15 * 32 + 6
     ld de, TxtBest
@@ -163,15 +169,33 @@ MapSprites:
     ret
 
 MapUpdate:
+    ld a, [wJoyHeld]
+    and PAD_START
+    ld hl, wStartHold
+    jr nz, .start
+    ld [hl], a
+    jr .buttons
+.start:
+    inc [hl]
+    ld a, [hl]
+    cp PASS_HOLD
+    jr z, PassGame
+.buttons:
     ld a, [wJoyPressed]
-    and PAD_A | PAD_B | PAD_SELECT | PAD_START
+    and PAD_A | PAD_B | PAD_SELECT
     jp z, MapSprites
     and PAD_SELECT
     jr z, BackToScreen
     ld a, [wMode]
     and a
     jp nz, AlbumEnter
-    ; fall through
+    jr BackToScreen
+
+; Save and start over from the title, just as if the game was switched on.
+PassGame:
+    call SaveGame
+    ld a, [wIsCGB]
+    jp Start
 
 ; From the map or the album back to the screen.
 BackToScreen:

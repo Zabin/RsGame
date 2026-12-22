@@ -59,20 +59,27 @@ tests/test_game.py headless PyBoy checks
   gifts of stars, then the burrow is closed in `wDug`), critters are 3,
   DEEP_TIERS tougher, start 3 blocks from the way up (`worldref.deep_critters`),
   there is no balloon, and calmed rooms go in `wDeep` (`FriendList` picks the
-  list). BG palettes 1-4 are dimmed (`Dim`). `wDug`, `wDeep`, `wUnder`,
-  `wUpX/Y` are not saved: `SaveGame` below writes the burrow's spot
+  list). BG palettes 1-4 are dimmed (`Dim`). `wUnder`, `wUpX/Y` are not saved: `SaveGame` below writes the burrow's spot
   (`wUpX/Y`) as the position, so a load starts above, on the burrow.
-- Only the seed, mode, best count, position, carrot count, the last 16
-  emptied screens, the growth (level, stars, points, skill ranks, the weapon
-  in use) and the treasure album are saved (magic "BQ6!": change it when the save block changes,
-  and keep loading the old ones, as `LoadGame` does for "BQ5!" and "BQ4!"); screens are
-  rebuilt from the seed on entry (the Ember Deep idea).
+- Three players (`wPlayer`, 0-2). The save block in `ram.asm` is one player: the
+  seed, mode, best count, position, carrots, the last 16 emptied screens, the
+  growth, the album, the closed burrows and friendly screens, and carrots ever
+  picked. A new world clears `wLevel`..`wGrowthEnd`; best and picked stay.
+  `wFamStart`..`wFamEnd` is shared by all three. Save RAM: a page each for
+  players and family, and a second copy written first (see `save.asm`). Magic
+  "BQ7!": change it when a block changes, and keep loading the old ones
+  ("BQ4!"-"BQ6!" become player 1). `wRibbons`, `wGuests` and the spares are
+  reserved for the plan in `docs/DESIGN.md`. Screens are rebuilt from the seed
+  on entry (the Ember Deep idea).
+- Any list that stops stars or treasures being earned twice must be in the save
+  block: going to the title and back (hold Start on the map, `PassGame`, which
+  saves and jumps to `Start`) is one button away.
 - Nothing in Cuddle mode can hurt the bunny or end the game. In Adventure a
   critter always shows "!" for WARN_LEN frames before it leaps (the tests
   check every leap), and a hit only drops one carrot. Never add a game over.
 - Critters are not saved; they are placed again from the seed on every entry.
   In Adventure a screen whose critters were all calmed stays friendly for the
-  last 8 such screens (`wFriends`, not saved), so walking back and forth earns
+  last 8 such screens (`wFriends`), so walking back and forth earns
   no stars (the bots found that).
 - Shots, balloons, stars, levels and the tree exist only in Adventure. Cuddle
   must stay as it is: no shots, B hops, Start does nothing. The weapons
@@ -88,8 +95,8 @@ tests/test_game.py headless PyBoy checks
   saved, and emptied by a new world. All nine treasures show at once on BG
   palettes 1-4 and 6-7 (0 is text, 5 the HUD), so `ALBUM_LOOK` in
   `tools/art.py` recolours some to share a palette. A full album turns colour 1
-  of sprite palettes 0 and 5 golden (`GoldFur`, run in VBlank when
-  `wGoldDirty` is set). It is only a look, and shows in Cuddle too.
+  of sprite palettes 0 and 5 golden (`BunnyFur`, run in VBlank when
+  `wFurDirty` is set; it also sets the player's ear colour, colour 2). It is only a look, and shows in Cuddle too.
 - Sprite table (bytes into ShadowOAM): 0 bunny, 8 carrot, 16 dropped carrot,
   24 critters (8 each), 40 critter icons (4 each), 48 balloon pop puff,
   56 title bunny / tree cursor, 64-87 shots (one object each), 88 balloon or

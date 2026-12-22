@@ -1255,6 +1255,8 @@ ALBUM_PALS = {
 }
 # What the bunny's white fur turns to once all nine treasures are found.
 GOLD_FUR = rgb(31, 26, 8)
+# The ears and nose of players 1-3.
+EARS = [PAL_BUNNY[2], rgb(12, 19, 31), rgb(12, 25, 9)]
 
 
 def album_picture(name):

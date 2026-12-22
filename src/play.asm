@@ -5,6 +5,7 @@ DEF EDGE_RIGHT EQU 144          ; furthest the bunny's left edge goes (160 - 16)
 DEF EDGE_DOWN  EQU 112          ; (128 - 16)
 
 PlayEnter:
+    call SaveFamily             ; who is playing
     ld a, STATE_PLAY
     ld [wGameState], a
     xor a
@@ -371,7 +372,7 @@ CheckCarrot:
     ld a, [wUnder]
     and a
     jr nz, TakeTreasure
-    call AddCarrot
+    call PickCarrot
     call AddToRing
     ld hl, SfxCarrot
     call SfxPlay
@@ -384,7 +385,7 @@ TakeTreasure:
     ld b, TREASURE_CARROTS
 .carrot:
     push bc
-    call AddCarrot
+    call PickCarrot
     pop bc
     dec b
     jr nz, .carrot
@@ -419,7 +420,7 @@ TakeTreasure:
     call AlbumCount
     cp NUM_BIOMES
     jr nz, .known
-    ld [wGoldDirty], a          ; the ninth: the bunny turns golden
+    ld [wFurDirty], a          ; the ninth: the bunny turns golden
     ld hl, SfxAllNine
     jr .sound
 .known:
@@ -451,6 +452,21 @@ CheckDrop:
     call AddCarrot
     ld hl, SfxPick
     jp SfxPlay
+
+; A carrot never picked before: it also counts toward the carrots ever picked.
+PickCarrot:
+    ld a, [wPickedLo]
+    add a, 1
+    daa
+    ld b, a
+    ld a, [wPickedHi]
+    adc a, 0
+    daa
+    jr c, AddCarrot             ; stop at 9999
+    ld [wPickedHi], a
+    ld a, b
+    ld [wPickedLo], a
+    ; fall through
 
 ; One more carrot (the count is 4 BCD digits).
 AddCarrot:

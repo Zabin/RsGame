@@ -39,13 +39,16 @@ skills, is in the git history: the last commit that has it is `cfbbe55`.
 | A | Hop |
 | B | Hop in Cuddle mode. In Adventure, hold to blow bubbles the way the d-pad last pointed |
 | Start while playing (Adventure) | The skill tree: the d-pad picks a skill, A learns it, B goes back |
-| Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |
+| Up / Down on the title | Pick one of three players: one to three dots, each with their own ear colour, world and progress |
+| Left / Right on the title | Pick Cuddle (heart) or Adventure (star); a player can swap at any time and keep everything |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
-| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button goes back |
+| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button but Start goes back |
 | Select on the map (Adventure) | The treasure album: which of the nine biomes' treasures are found. Any button goes back |
-| Hold Select for 2 seconds on the title | A new world (new seed) |
+| Hold Start for 2 seconds on the map | Save and go back to the title, to swap player or mode |
+| Hold Select for 4 seconds on the title | A new world (new seed) for the picked player. The bunny shivers; let go to cancel. The old world is only replaced once you play the new one |
 
-The game saves by itself on every new screen and every carrot. The title
+The game saves by itself on every new screen and every carrot, twice over, so
+switching off half way through a save is safe. The title
 shows the best carrot count, which a new world keeps.
 Load `BunnyQuest.gbc` in any Game Boy or Game Boy Color emulator, or on a
 flash cart. It also runs in grey on the original Game Boy.

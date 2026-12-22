@@ -129,6 +129,16 @@ class Game:
         self.pb.stop(save=save)
 
 
+def old_save(g, magic, size, junk=0x55):
+    """The battery file as an older version would have left it: one save at the
+    start, junk after its end, and no players."""
+    ram = open(g.path + '.ram', 'rb').read()
+    old = bytearray([junk]) * len(ram)
+    old[0:4] = magic
+    old[4:4 + size] = ram[4:4 + size]
+    return old
+
+
 def feet_clear(g):
     """The bunny's feet box never overlaps an obstacle."""
     x, y = g['wPlayerX'], g['wPlayerY']
@@ -463,10 +473,10 @@ g.stop(save=True)
 # ------------------------------------------------------------------ new world
 g = Game(keep_save=True)
 old = g.seed()
-g.hold('select', 60)
+g.hold('select', 200)
 g.tick(1)
 check('a short Select press keeps the world', g.seed() == old and g['wHasSave'] == 1)
-g.hold('select', 130)
+g.hold('select', 250)
 g.tick(2)
 check('holding Select makes a new world', g['wHasSave'] == 0 and g.seed() != old)
 check('the new seed is shown', tile_text(g, 0x9800 + 15 * 32 + 11, 4) ==
@@ -488,12 +498,8 @@ check('a new world keeps the best count', (g['wBestHi'], g['wBestLo']) == (0x01,
 # A save from before the skill tree ("BQ4!") keeps its world and starts the
 # growth from level 1, even if old junk sits where the new fields now live.
 g.stop(save=True)
-ram = bytearray(open(g.path + '.ram', 'rb').read())
-old_size = SYMS['wOldSaveEnd'] - SYMS['wSaveStart']
-new_size = SYMS['wSaveEnd'] - SYMS['wSaveStart']
-ram[0:4] = b'BQ4!'
+ram = old_save(g, b'BQ4!', SYMS['wOldSaveEnd'] - SYMS['wSaveStart'])
 ram[4 + 1] = 0x34                      # a seed byte we can spot
-ram[4 + old_size:4 + new_size] = bytes([0x55]) * (new_size - old_size)
 open(g.path + '.ram', 'wb').write(bytes(ram))
 g = Game(keep_save=True)
 check('an older save is still found', g['wHasSave'] == 1 and g['wSeedLo'] == 0x34, (g['wHasSave'], g['wSeedLo']))
@@ -503,7 +509,7 @@ check('an older save starts at level 1 with nothing learned',
 g.press('b')
 g.tick(5)
 g.stop(save=True)
-check('saving again writes the new format', open(g.path + '.ram', 'rb').read()[:4] == b'BQ6!')
+check('saving again writes the new format', open(g.path + '.ram', 'rb').read()[:4] == b'BQ7!')
 g = Game(keep_save=True)
 g.press('start')
 g.tick(3)
@@ -1457,10 +1463,10 @@ def album_flags(g):
     return [g.m[SYMS['wTreasures'] + i] for i in range(9)]
 
 
-def fur(g):
-    """The bunny's fur colour, plain and in a bubble (sprite palettes 0 and 5, colour 1)."""
+def fur(g, colour=1):
+    """The bunny's fur (or, colour 2, ears), plain and in a bubble (sprite palettes 0 and 5)."""
     out = []
-    for i in (2, 5 * 8 + 2):
+    for i in (colour * 2, 5 * 8 + colour * 2):
         g.m[0xFF6A] = i
         lo = g.m[0xFF6B]
         g.m[0xFF6A] = i + 1
@@ -1579,18 +1585,16 @@ g = Game(keep_save=True)
 check('the album is saved, and the bunny is golden on the title',
       album_flags(g) == [1] * 9 and fur(g) == [art.GOLD_FUR] * 2, (album_flags(g), fur(g)))
 g.pb.screen.image.save(os.path.join(TMP, 'golden-title.png'))
-g.hold('select', 130)
+g.hold('select', 250)
 g.tick(3)
 check('a new world empties the album and the bunny is white again',
       album_flags(g) == [0] * 9 and fur(g) == WHITE, (album_flags(g), fur(g)))
 g.stop(save=False)
 
 # a save from before the album ("BQ5!") keeps its growth and starts the album empty
-ram = bytearray(open(g.path + '.ram', 'rb').read())
+ram = old_save(g, b'BQ5!', SYMS['wSave5End'] - SYMS['wSaveStart'])
 at = lambda name: 4 + SYMS[name] - SYMS['wSaveStart']      # noqa: E731
-ram[0:4] = b'BQ5!'
 ram[at('wLevel')], ram[at('wRanks') + 2], ram[at('wWeapon')] = 7, 2, 3
-ram[at('wSave5End'):at('wSaveEnd')] = b'\x55' * (at('wSaveEnd') - at('wSave5End'))
 open(g.path + '.ram', 'wb').write(bytes(ram))
 g = Game(keep_save=True)
 check('a save from before the album keeps its growth, with an empty album',
@@ -1599,11 +1603,262 @@ check('a save from before the album keeps its growth, with an empty album',
       (g['wHasSave'], hex(g.seed()), g['wLevel'], g['wWeapon'], album_flags(g)))
 g.stop(save=False)
 
+# ------------------------------------------------------------------ three players
+SAVED = [n for n in ('wSeedHi', 'wSeedLo', 'wRegionX', 'wRegionY', 'wCarrotsHi', 'wCarrotsLo', 'wMode',
+                     'wLevel', 'wXP', 'wWeapon', 'wBestLo', 'wPickedLo')]
+SAVE_LEN = SYMS['wSaveEnd'] - SYMS['wSaveStart']
+
+
+def who(g):
+    return tuple(g[n] for n in SAVED) + tuple(album_flags(g))
+
+
+def pick(g, player):
+    while g['wPlayer'] != player:
+        g.press('down')
+        g.tick(4)
+
+
+def pass_game(g):
+    """Hold Start on the map: saves, and back to the title."""
+    g.press('select')
+    g.tick(10)
+    g.hold('start', 125)
+    g.tick(30)
+
+
+def page(ram, n):
+    return bytes(ram[n * 256:n * 256 + SAVE_LEN + 6])
+
+
+def title_right(g):
+    """The title shows the picked player's dots, seed, best and level."""
+    n = g['wPlayer']
+    dots = [g.m[0x9800 + 5 * 32 + 8 + 2 * k] for k in range(3)]
+    return (dots == [art.PIP_FULL if k <= n else art.PIP_EMPTY for k in range(3)] and
+            tile_text(g, 0x9800 + 15 * 32 + 11, 4) == text_tiles(f'{g.seed():04X}') and
+            tile_text(g, 0x9800 + 16 * 32 + 11, 4) == text_tiles(f"{g['wBestHi']:02X}{g['wBestLo']:02X}") and
+            tile_text(g, 0x9800 + 12 * 32 + 10, 4) == text_tiles(f"LV{g['wLevel']:02d}") and
+            fur(g, 2) == [art.EARS[n]] * 2)
+
+
+g = Game()
+check('a new cartridge starts with player 1', g['wPlayer'] == 0 and title_right(g))
+late = []
+g.pb.hook_register(0, SYMS['ReadJoypad'], lambda _: late.append(g.m[0xFF44]) if g.m[0xFF44] < 144 else None, None)
+seen = []
+for btn in ('down', 'down', 'down', 'up', 'up', 'up', 'right', 'down', 'left', 'up'):
+    g.press(btn)
+    g.tick(4)
+    seen.append((g['wPlayer'], title_right(g)))
+g.pb.hook_deregister(0, SYMS['ReadJoypad'])
+check('Up and Down go round the three players', [p for p, _ in seen] == [1, 2, 0, 2, 1, 0, 0, 1, 1, 0], seen)
+check('the title shows each player\'s dots, ears, seed, best and level', all(ok for _, ok in seen), seen)
+check('the title is redrawn inside VBlank', not late, late[:5])
+
+# three players with different worlds, modes, levels and albums
+made = []
+for n, (seed, mode, level, prize) in enumerate(((0x1111, 0, 1, 0), (0x2222, 1, 9, 4), (0x3333, 1, 15, 8))):
+    pick(g, n)
+    g.press('right' if mode else 'left')
+    g.press('a')
+    g.tick(10)
+    g.set_seed(seed)
+    g.between_frames(lambda: (g.__setitem__('wLevel', level), g.__setitem__('wCarrotsLo', 0x10 * (n + 1)),
+                              g.m.__setitem__(SYMS['wTreasures'] + prize, 1)))
+    g.go_to(10 * (n + 1), 7)
+    now = who(g)
+    pass_game(g)
+    made.append(now)
+    check(f'player {n + 1}: holding Start on the map saves and goes to the title, same player',
+          g['wGameState'] == 0 and g['wPlayer'] == n and who(g) == now and title_right(g),
+          (g['wGameState'], g['wPlayer'], who(g), now))
+g.tick(60)
+check('Start still held from the map does not start the game', g['wGameState'] == 0)
+g.pb.screen.image.save(os.path.join(TMP, 'title-player3.png'))
+got = []
+for n in range(3):
+    pick(g, n)
+    got.append(who(g))
+check('three players keep three worlds, modes, levels and albums', got == made, (got, made))
+pick(g, 1)
+g.press('start')
+g.tick(10)
+g.stop(save=True)
+g = Game(keep_save=True)
+check('after power-off, the last to play comes first', g['wPlayer'] == 1 and who(g) == made[1])
+got = []
+for n in range(3):
+    pick(g, n)
+    got.append(who(g))
+check('after power-off, all three are still there', got == made, (got, made))
+
+# either mode, same world
+pick(g, 0)
+g.press('right')
+g.press('start')
+g.tick(10)
+pass_game(g)
+check('a player can change mode and keep everything', who(g) == tuple(
+    1 if name == 'wMode' else v for name, v in zip(SAVED + ['t'] * 9, made[0])), (who(g), made[0]))
+
+# a new world touches nobody else, and nothing until it is played
+g.stop(save=True)
+was = open(g.path + '.ram', 'rb').read()
+g = Game(keep_save=True)
+pick(g, 2)
+old = who(g)
+picked = g['wPickedLo']
+g.hold('select', 250)
+g.tick(5)
+fresh = g.seed()
+check('a new world for player 3 is shown', fresh != 0x3333 and g['wLevel'] == 1 and title_right(g))
+g.press('up')
+g.tick(4)
+g.press('down')
+g.tick(4)
+check('looking at another player before playing it brings the old world back', who(g) == old)
+g.hold('select', 250)
+g.tick(5)
+fresh = g.seed()
+g.press('start')
+g.tick(5)
+g.stop(save=True)
+now = open(g.path + '.ram', 'rb').read()
+check('playing the new world saves it for player 3 only',
+      all(page(now, n) == page(was, n) and page(now, n + 4) == page(was, n + 4) for n in (0, 1)) and
+      now[2 * 256 + 4] << 8 | now[2 * 256 + 5] == fresh, hex(fresh))
+check('both copies of each player are the same', all(page(now, n) == page(now, n + 4) for n in range(3)))
+
+# switched off in the middle of a save: the save before it, or the new one
+def boot_with(ram):
+    open(g.path + '.ram', 'wb').write(bytes(ram))
+    return Game(keep_save=True)
+
+
+was = bytearray(now)
+g = boot_with(was)
+pick(g, 1)
+before = who(g)
+g.press('start')
+g.tick(10)
+g.go_to(77, 88)
+after = who(g)
+g.stop(save=True)
+now = open(g.path + '.ram', 'rb').read()
+bad = []
+order = [5 * 256 + k for k in range(SAVE_LEN + 6)] + [1 * 256 + k for k in range(SAVE_LEN + 6)]
+for cut in (1, 7, 60, SAVE_LEN + 5, SAVE_LEN + 6, SAVE_LEN + 8, SAVE_LEN + 14, 2 * SAVE_LEN + 5):
+    ram = bytearray(now)
+    for a in order[cut:]:
+        ram[a] = was[a]
+    g = boot_with(ram)
+    pick(g, 1)
+    # the first copy is only touched once the second is whole
+    if who(g) not in ((before,) if cut < SAVE_LEN + 6 else (before, after) if cut < SAVE_LEN + 14 else (after,)):
+        bad.append((cut, who(g)))
+    g.stop(save=False)
+check('switched off half way through a save (8 places): the last good save loads', before != after and not bad,
+      (before, after, bad[:2]))
+ram = bytearray(now)
+ram[1 * 256 + 20] ^= 0xFF
+ram[5 * 256 + 20] ^= 0xFF
+g = boot_with(ram)
+pick(g, 1)
+check('both copies broken: that player starts new, the others are fine',
+      g['wHasSave'] == 0 and g['wLevel'] == 1, (g['wHasSave'], g['wLevel']))
+pick(g, 0)
+check('... and player 1 still loads', g['wHasSave'] == 1 and g.seed() == 0x1111)
+g.stop(save=True)
+
+# saves from before there were players: player 1, and only player 1
+ram = old_save(g, b'BQ6!', SYMS['wSave6End'] - SYMS['wSaveStart'])
+ram[at('wBestHi')], ram[at('wBestLo')] = 0x01, 0x23
+ram[at('wTreasures') + 3] = 1
+g = boot_with(ram)
+got = (g['wPlayer'], g['wHasSave'], g.seed(), g['wPickedHi'], g['wPickedLo'], album_flags(g)[3], g['wDugCount'])
+check('a save from before the players becomes player 1', got == (0, 1, 0x1111, 0x01, 0x23, 1, 0), got)
+pick(g, 1)
+two = g['wHasSave']
+pick(g, 2)
+check('and players 2 and 3 start new', (two, g['wHasSave']) == (0, 0))
+g.press('start')
+g.tick(5)
+pass_game(g)
+pick(g, 0)
+check('player 3 playing first leaves the older save alone', g['wHasSave'] == 1 and g.seed() == 0x1111)
+g.stop(save=False)
+
+# going to the title and back earns nothing
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+s, x, y = burrow_screens(random.Random(36), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+g.between_frames(lambda: [set_crit(g, k, hp=0, state=CR_WANDER, timer=10) for k in range(g['wCritCount'])])
+g.tick(3)
+through(g)
+stand(g, g['wCarrotX'], g['wCarrotY'])
+g.tick(3)
+total = (carrots(g), g['wLevel'], g['wXP'], g['wPickedLo'])
+pass_game(g)
+check('passing the game on from a room below works', g['wGameState'] == 0 and
+      (g['wRegionX'], g['wRegionY']) == (x & 255, y & 255) and g['wHasSave'] == 1)
+pick(g, 1)
+g.press('start')
+g.tick(10)
+pass_game(g)
+pick(g, 0)
+g.press('start')
+g.tick(10)
+check('after swapping players a taken treasure is still gone and calmed critters are still friends',
+      g['wUnder'] == 0 and g['wBurrowHere'] == 0 and all(crit(g, k)['hp'] == 0 for k in range(g['wCritCount'])) and
+      (carrots(g), g['wLevel'], g['wXP'], g['wPickedLo']) == total, (g['wBurrowHere'], total))
+g.between_frames(lambda: (g.__setitem__('wDropX', g['wPlayerX']), g.__setitem__('wDropY', g['wPlayerY']),
+                          g.__setitem__('wDropHere', 1), g.__setitem__('wBlink', 0)))
+g.tick(3)
+check('a dropped carrot picked up again is not a new one', carrots(g) == total[0] + 1 and g['wPickedLo'] == total[3],
+      (carrots(g), g['wPickedLo'], total))
+g.press('select')
+g.tick(10)
+g.press('start', 30)
+g.tick(5)
+check('a short Start on the map stays on the map', g['wGameState'] == 2)
+g.pb.screen.image.save(os.path.join(TMP, 'map-swap.png'))
+g.stop(save=False)
+
+# a toddler on the title and the map: nobody's world is lost
+g = boot_with(was)
+rnd = random.Random(5)
+for i in range(6000):
+    if i % 9 == 0:
+        for btn in buttons:
+            g.pb.button_release(btn)
+        for btn in rnd.sample(buttons, rnd.randrange(0, 4)):
+            g.pb.button_press(btn)
+    if g['wGameState'] == 1 and i % 600 == 0:
+        for btn in buttons:
+            g.pb.button_release(btn)
+        g.tick(2)
+        g.settle()
+        pass_game(g)
+    g.tick()
+g.stop(save=True)
+now = open(g.path + '.ram', 'rb').read()
+check('6000 frames of mashing, title and all: every player keeps their world',
+      all(now[n * 256 + 4:n * 256 + 6] == bytes(was[n * 256 + 4:n * 256 + 6]) for n in range(3)))
+
 # ------------------------------------------------------------------ original Game Boy
 g = Game(cgb=False)
 check('original Game Boy: the title pictures are intact',
       tile_text(g, 0x9800 + 8 * 32 + 4, 2) == [art.BG_HEART, art.BG_HEART + 1])
+g.press('down')
+g.tick(4)
 g.press('right')
+check('original Game Boy: the players\' dots', tile_text(g, 0x9800 + 5 * 32 + 8, 5) ==
+      [art.PIP_FULL, 0, art.PIP_FULL, 0, art.PIP_EMPTY])
 g.press('start')
 g.tick(3)
 open_album(g)

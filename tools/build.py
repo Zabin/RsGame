@@ -58,7 +58,6 @@ def generate_data():
             f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
             f'DEF MAP_TILES EQU {art.MAP_TILES}',
             f'DEF ALBUM_TILES EQU {art.ALBUM_TILES}',
-            f'DEF GOLD_FUR EQU ${art.GOLD_FUR:04X}',
             f'DEF FRINGE_TILES EQU {art.FRINGE_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}',
@@ -113,6 +112,7 @@ def generate_data():
     out += ['AlbumSpots:'] + dw_lines([0x9800 + (3 + 4 * (i // 3)) * 32 + 2 + 7 * (i % 3) for i in range(9)])
     assert len(worldref.ALBUM_NAMES) == worldref.NUM_BIOMES and all(len(n) == 6 for n in worldref.ALBUM_NAMES)
     out += ['AlbumNames:'] + db_lines(text(''.join(worldref.ALBUM_NAMES))[:-1])
+    out += ['GoldFur:'] + dw_lines([art.GOLD_FUR]) + ['EarPals:'] + dw_lines(art.EARS)
     out += ['TreePals:'] + dw_lines(sum(art.PAL_TREE, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
     out += ['CritterPals:']
@@ -225,7 +225,7 @@ def generate_data():
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
                      ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE'),
                      ('TxtLevel', 'LEVEL'), ('TxtPoints', 'POINTS'), ('TxtStars', 'STARS'), ('TxtOf', 'OF'),
-                     ('TxtMax', 'MAX'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
+                     ('TxtMax', 'MAX'), ('TxtPass', 'HOLD START TO SWAP'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
                      ('TxtAllNine', 'ALL NINE TREASURES')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
