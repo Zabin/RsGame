@@ -66,30 +66,13 @@ LoadBiomePalettes:
     ld hl, PalTitle + 8
     ld a, $80 | (7 * 8)
     call .colour0
-    ld a, [wBiome]
-    ld l, a
-    ld h, 0
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl                  ; x32 bytes per biome
-    ld de, BiomePals
-    add hl, de
+    call BuildPals
     ld a, $80 | 8               ; palette 1, colour 0
     ldh [rBCPS], a
-    ld b, 16
+    ld hl, wPalBuf
+    ld b, 32
 .loop:
     ld a, [hl+]
-    ld e, a
-    ld a, [hl+]
-    ld d, a
-    ld a, [wUnder]              ; a room below: the same colours, dimmer
-    and a
-    call nz, Dim
-    ld a, e
-    ldh [rBCPD], a
-    ld a, d
     ldh [rBCPD], a
     dec b
     jr nz, .loop
@@ -133,6 +116,51 @@ LoadBiomePalettes:
     ldh [rBCPD], a
     ld a, [hl]
     ldh [rBCPD], a
+    ret
+
+; wPalBuf = BG palettes 1-4 as they should look: the biome's, at home with the
+; garden's flowers in place of the decorations, dimmer in a room below.
+BuildPals:
+    ld a, [wBiome]
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl                  ; x32 bytes per biome
+    ld de, BiomePals
+    add hl, de
+    ld d, h
+    ld e, l
+    ld hl, wPalBuf
+    ld bc, 32
+    call MemCopy
+    ld a, [wIsHome]
+    and a
+    jr z, .nogarden
+    ld hl, wPalBuf + 8 + 2      ; palette 2, colours 1-3
+    ld de, PalGarden
+    ld bc, 6
+    call MemCopy
+.nogarden:
+    ld a, [wUnder]
+    and a
+    ret z
+    ld hl, wPalBuf
+    ld b, 16
+.dim:
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    call Dim
+    ld a, d
+    ld [hl-], a
+    ld a, e
+    ld [hl+], a
+    inc hl
+    dec b
+    jr nz, .dim
     ret
 
 ; Colour DE (BGR 5-5-5) at three quarters of its brightness: (c >> 1) + (c >> 2),

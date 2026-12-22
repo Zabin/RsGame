@@ -139,6 +139,12 @@ def old_save(g, magic, size, junk=0x55):
     return old
 
 
+def picked_all(g):
+    """The carrots each player ever picked, as the garden sees them."""
+    at = SYMS['wPickedAll']
+    return [int(f'{g.m[at + 2 * p]:02X}{g.m[at + 2 * p + 1]:02X}') for p in range(3)]
+
+
 def feet_clear(g):
     """The bunny's feet box never overlaps an obstacle."""
     x, y = g['wPlayerX'], g['wPlayerY']
@@ -257,7 +263,7 @@ check('the world goes on past screen 0', g['wRegionX'] == 255)
 def region_on_map(g):
     """The screen's blocks are at its origin in the background map."""
     seed = g['wSeedHi'] << 8 | g['wSeedLo']
-    cells = worldref.draw_cells(seed, g['wRegionX'], g['wRegionY'], g.cells())
+    cells = worldref.draw_cells(seed, g['wRegionX'], g['wRegionY'], g.cells(), picked_all(g))
     r0, c0 = g['wOrgRow'], g['wOrgCol']
     bad = []
     for r in range(8):
@@ -267,7 +273,8 @@ def region_on_map(g):
             got = [g.m[0x9800 + rr * 32 + cc] for rr, cc in
                    ((row, col), (row, col + 1), (row + 1, col), (row + 1, col + 1))]
             attr = g.m[1, 0x9800 + row * 32 + col]
-            pal = cells[r * 10 + c] + (1 if cells[r * 10 + c] < 4 else 2)
+            kind = cells[r * 10 + c]
+            pal = 2 if kind >= worldref.GARDEN_SPROUT else kind + (1 if kind < 4 else 2)
             if got != [want, want + 1, want + 2, want + 3] or attr != pal:
                 bad.append((r, c))
     return bad
@@ -641,7 +648,7 @@ for i in range(3000):
     for k in range(g['wCritCount']):
         c = crit(g, k)
         states.add(c['state'])
-        if not crit_feet_clear(g, c):
+        if c['state'] != CR_FOLLOW and not crit_feet_clear(g, c):   # friends walk where the bunny did
             ok, bad = False, (i, k, c)
     if carrots(g) < 50 or not ok:
         ok, bad = False, bad or (i, carrots(g))
@@ -665,9 +672,24 @@ g.between_frames(bunny_on_critter)
 g.tick(2)
 check('Cuddle: a bump makes a critter happy', crit(g, 0)['state'] == CR_HAPPY)
 check('Cuddle: a heart floats over it', g.m[OAM + 42] == art.SPR_HEART and 0 < g.m[OAM + 40] < 160)
+g.tick(60)
+check('Cuddle: then it joins the line behind the bunny', crit(g, 0)['state'] == CR_FOLLOW, crit(g, 0))
 g['wHop'] = 0
 g.press('b')
 check('Cuddle: B hops too', g['wHop'] > 0)
+g.tick(6)
+check('Cuddle: a friend hops when the bunny does', g.m[0xFE00 + 24] < crit(g, 0)['y'] + 12, (crit(g, 0), g.m[0xFE00 + 24]))
+g.tick(20)
+g.between_frames(lambda: (g.__setitem__('wPlayerX', 100), g.__setitem__('wPlayerY', 56)))
+g.hold('left', 60)
+g.tick(20)
+c = crit(g, 0)
+check('Cuddle: friends follow where the bunny walked',
+      c['state'] == CR_FOLLOW and 0 < c['x'] - g['wPlayerX'] < 24 and abs(c['y'] - g['wPlayerY']) < 4,
+      (c, g['wPlayerX'], g['wPlayerY']))
+g.go_to(g['wRegionX'] + 1, g['wRegionY'])
+check('Cuddle: they stay behind on their screen',
+      g['wFollowers'] == 0 and all(crit(g, k)['state'] != CR_FOLLOW for k in range(g['wCritCount'])))
 check('Cuddle: B never fires', not any(g.m[SYMS['wShots'] + k * 6 + 4] for k in range(6)))
 g.press('start')
 g.tick(3)
@@ -1849,6 +1871,110 @@ g.stop(save=True)
 now = open(g.path + '.ram', 'rb').read()
 check('6000 frames of mashing, title and all: every player keeps their world',
       all(now[n * 256 + 4:n * 256 + 6] == bytes(was[n * 256 + 4:n * 256 + 6]) for n in range(3)))
+
+# ------------------------------------------------------------------ the family garden
+check('garden spots are open ground in 3000 worlds, and on the middle rows and columns',
+      len(set(worldref.GARDEN_SPOTS)) == 24 and
+      all(worldref.region(s, 0, 0, adventure=True)[1][i] < 2 for s in range(1, 3001) for i in worldref.GARDEN_SPOTS))
+
+
+def set_picked(g, values):
+    def put():
+        for p, v in enumerate(values):
+            d = f'{v:04d}'
+            g.m[SYMS['wPickedAll'] + 2 * p], g.m[SYMS['wPickedAll'] + 2 * p + 1] = int(d[:2], 16), int(d[2:], 16)
+        d = f"{values[g['wPlayer']]:04d}"
+        g['wPickedHi'], g['wPickedLo'] = int(d[:2], 16), int(d[2:], 16)
+    g.between_frames(put)
+
+
+g = Game()
+g.press('start')
+g.tick(10)
+check('a new garden is bare: no flowers, no other decorations', not region_on_map(g) and
+      set(worldref.draw_cells(g.seed(), 0, 0, g.cells(), picked_all(g))) <= {0, 2, 3, 4, 5}, region_on_map(g)[:3])
+bad = []
+for n, picked in enumerate(((9, 0, 0), (10, 25, 39), (70, 140, 230), (240, 299, 9999), (155, 5, 301))):
+    g.set_seed(0x2468 + n)
+    g.go_to(1, 0)
+    set_picked(g, picked)
+    g.go_to(0, 0)
+    if region_on_map(g) or picked_all(g) != list(picked) or slots_ok(g) or g['wJobLate']:
+        bad.append((picked, picked_all(g), region_on_map(g)[:3]))
+    if n in (2, 3):
+        g.between_frames(lambda: g.__setitem__('wCritCount', 0))
+        g.tick(2)
+        g.pb.screen.image.save(os.path.join(TMP, f'garden-{n}.png'))
+check('the garden grows as the reference says, whoever picked the carrots', not bad, bad[:2])
+home_pals = bg_pals(g)
+check('at home the flowers have the garden colours', home_pals[5:8] == art.PAL_GARDEN, home_pals[4:8])
+g.go_to(1, 0)
+want = [c for pal in art.BIOME_PALS[art.BIOMES[g['wBiome']]] for c in pal]
+check('leaving home brings the biome\'s own colours back', bg_pals(g) == want and not region_on_map(g))
+g.hold('left', 40)
+g.settle()
+g.stop(save=True)
+g = Game(keep_save=True)
+pick(g, 1)
+g.press('start')
+g.tick(10)
+got = picked_all(g)
+check('after power-off player 2 finds everyone\'s flowers, in their own new world',
+      got[0] >= 155 and got[1] == 0 and got[2] == 301 and (g['wRegionX'], g['wRegionY']) == (0, 0) and
+      not region_on_map(g), (got, region_on_map(g)[:3]))
+g.stop(save=False)
+
+# ------------------------------------------------------------------ burrows on the map (Adventure)
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+rnd = random.Random(41)
+bad, shown = [], 0
+for n in range(8):
+    s, x, y = (0x2468, 2, 1) if n == 0 else (rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256))
+    g.set_seed(s)
+    g.go_to(x, y)
+    have = [rnd.randrange(2) for _ in range(9)]
+    around = [((x + i - 4) & 255, (y + j - 3) & 255, i, j) for j in range(7) for i in range(9)]
+    holes = [(a, b, i, j) for a, b, i, j in around if worldref.burrow(s, a, b) is not None]
+    dug = holes[:1]
+
+    def put():
+        for b in range(9):
+            g.m[SYMS['wTreasures'] + b] = have[b]
+        g['wDugCount'], g['wDugIdx'] = len(dug), len(dug)
+        for a, b, _, _ in dug:
+            g.m[SYMS['wDug']], g.m[SYMS['wDug'] + 1] = a, b
+    g.between_frames(put)
+    g.press('select')
+    g.tick(12)
+    marks = {(i, j) for j in range(7) for i in range(9)
+             if g.m[0x9800 + (1 + 2 * j) * 32 + 1 + 2 * i] in range(art.MAP_BURROW, art.MAP_BURROW + 3)}
+    stars = set()
+    for _ in range(40):
+        g.tick()
+        for k in range(4, 20):
+            if g.m[0xFE00 + 4 * k]:     # the screen's own sprite table: the shadow is still being filled
+                stars.add(((g.m[0xFE00 + 4 * k + 1] - 23) // 16, (g.m[0xFE00 + 4 * k] - 28) // 16))
+    open_holes = holes[1:]
+    shown += len(open_holes)
+    if marks != {(i, j) for _, _, i, j in open_holes} or \
+            stars != {(i, j) for a, b, i, j in open_holes if not have[worldref.biome_at(s, a, b)]} or \
+            (g['wRegionX'], g['wRegionY']) != (x, y):
+        bad.append((hex(s), x, y, marks, stars))
+    if n == 0:
+        g.pb.screen.image.save(os.path.join(TMP, 'map-burrows.png'))
+    g.press('b')
+    g.tick(10)
+check('the map shows open burrows, with stars on treasures the album lacks (8 maps)', not bad and shown > 20,
+      (bad[:1], shown))
+g.between_frames(lambda: g.__setitem__('wMode', 0))
+g.press('select')
+g.tick(12)
+check('Cuddle: no burrows on the map', not any(g.m[0x9800 + r * 32 + c] >= art.MAP_BURROW
+                                             for r in range(16) for c in range(20)) and g['wMapMarkN'] == 0)
+g.stop(save=False)
 
 # ------------------------------------------------------------------ original Game Boy
 g = Game(cgb=False)

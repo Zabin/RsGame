@@ -5,7 +5,7 @@ DEF EDGE_RIGHT EQU 144          ; furthest the bunny's left edge goes (160 - 16)
 DEF EDGE_DOWN  EQU 112          ; (128 - 16)
 
 PlayEnter:
-    call SaveFamily             ; who is playing
+    call StorePicked
     ld a, STATE_PLAY
     ld [wGameState], a
     xor a

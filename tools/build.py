@@ -58,6 +58,8 @@ def generate_data():
             f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
             f'DEF MAP_TILES EQU {art.MAP_TILES}',
             f'DEF ALBUM_TILES EQU {art.ALBUM_TILES}',
+            f'DEF MAP_BURROW EQU {art.MAP_BURROW}',
+            f'DEF GARDEN_SPROUT EQU {worldref.GARDEN_SPROUT}',
             f'DEF FRINGE_TILES EQU {art.FRINGE_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}',
@@ -113,6 +115,8 @@ def generate_data():
     assert len(worldref.ALBUM_NAMES) == worldref.NUM_BIOMES and all(len(n) == 6 for n in worldref.ALBUM_NAMES)
     out += ['AlbumNames:'] + db_lines(text(''.join(worldref.ALBUM_NAMES))[:-1])
     out += ['GoldFur:'] + dw_lines([art.GOLD_FUR]) + ['EarPals:'] + dw_lines(art.EARS)
+    assert art.GARDEN_KIND == worldref.GARDEN_SPROUT and art.GARDEN_TILES == art.BLOCK_TILES + 4 * art.GARDEN_KIND
+    out += ['PalGarden:'] + dw_lines(art.PAL_GARDEN) + ['GardenSpots:'] + db_lines(worldref.GARDEN_SPOTS)
     out += ['TreePals:'] + dw_lines(sum(art.PAL_TREE, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
     out += ['CritterPals:']

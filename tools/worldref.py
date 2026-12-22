@@ -131,10 +131,36 @@ def borders(seed, x, y):
     return tuple(out)
 
 
-def draw_cells(seed, x, y, cells):
-    """The cells as drawn: kind 5 along a top/bottom border, then kind 4 along
-    a left/right one (the next biome's ground)."""
+# The family garden, on the home screen of every world: 8 spots a player, all on
+# blocks that are open in every world (rows 3-4, columns 4-5), from the middle
+# out. A spot goes sprout, flower, bloom, 10 carrots a step, one spot at a time.
+GARDEN_SPOTS = [34, 33, 36, 32, 37, 31, 38, 35,      # player 1: row 3
+                45, 46, 43, 47, 42, 48, 41, 44,      # player 2: row 4
+                24, 55, 25, 54, 14, 65, 15, 64]      # player 3: the columns above and below
+GARDEN_SPROUT = 23       # the block kinds they are drawn as
+
+
+def garden(picked):
+    """{block: kind drawn} for the carrots the three players ever picked."""
+    out = {}
+    for p in range(3):
+        n = min(24, picked[p] // 10)
+        for k in range(8):
+            stage = min(3, max(0, n - 3 * k))
+            if stage:
+                out[GARDEN_SPOTS[8 * p + k]] = GARDEN_SPROUT + (2 * p + stage - 1 if stage > 1 else 0)
+    return out
+
+
+def draw_cells(seed, x, y, cells, picked=(0, 0, 0)):
+    """The cells as drawn: at home the garden in place of the decorations, then
+    kind 5 along a top/bottom border, then kind 4 along a left/right one (the
+    next biome's ground)."""
     cells = list(cells)
+    if (x & 255, y & 255) == (0, 0):
+        cells = [0 if c == 1 else c for c in cells]
+        for i, kind in garden(picked).items():
+            cells[i] = kind
     lr, ud = borders(seed, x, y)
     if ud:
         row = 7 if ud[0] else 0

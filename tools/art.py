@@ -920,6 +920,9 @@ BLOCK_TILES = 48         # the current biome's 16 block tiles are copied here
 FRINGE_TILES = 64        # the next biome's ground at a border: 64-67 left/right, 68-71 up/down
 MAP_TILES = 72           # the map screen: a 16x16 square in colour 1, 2 and 3
 ALBUM_TILES = 100        # the treasure album: each biome's treasure (4 tiles each), then the "?"
+GARDEN_TILES = 140       # the family garden's flowers: 7 blocks, drawn as kinds 23-29
+GARDEN_KIND = 23         # sprout, then flower and bloom for players 1, 2 and 3
+MAP_BURROW = 224         # the map: a corner with a burrow, for map colours 1, 2 and 3
 HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
 HUD_BUBBLE = 86
 PIP_FULL = 87            # the skill tree's rank pips
@@ -1059,12 +1062,110 @@ def tile_table():
     for colour in (1, 2, 3):
         for i, tile in enumerate(split16(map_square(colour))):
             t[MAP_TILES + (colour - 1) * 4 + i] = tile
+        t[MAP_BURROW + colour - 1] = [r.replace('.', str(colour)) for r in MAP_HOLE]
     for base, pic in ((BG_HEART, big_heart()), (BG_STAR, big_star()),
                       *((ALBUM_TILES + 4 * i, album_picture(name)) for i, name in enumerate(BIOMES)),
-                      (ALBUM_TILES + 4 * len(BIOMES), mystery())):
+                      (ALBUM_TILES + 4 * len(BIOMES), mystery()),
+                      *((GARDEN_TILES + 4 * i, fn()) for i, fn in enumerate(GARDEN_ART))):
         for i, tile in enumerate(split16(pic)):
             t[base + i] = tile
     return t
+
+
+# ---------------------------------------------------------------- the family garden
+# On the home screen BG palette 2 (decorations) becomes the garden's, over the
+# biome's ground: 1 pink, 2 yellow, 3 leaf green.
+PAL_GARDEN = [rgb(31, 16, 21), rgb(31, 28, 5), rgb(3, 13, 4)]
+MAP_HOLE = ['........', '........', '..0000..', '.000000.', '.000000.', '..0000..', '........', '........']
+
+
+def _stem(c, x, y0, y1):
+    c.rect(x, y0, x, y1, 3)
+    c.dot(x - 1, y1 - 1, 3)
+    c.dot(x - 2, y1 - 2, 3)
+    c.dot(x + 1, y1 - 1, 3)
+    c.dot(x + 2, y1 - 2, 3)
+
+
+def sprout():
+    c = Canvas(0)
+    c.rect(7, 9, 7, 13, 3)
+    for x, y in ((5, 8), (6, 8), (4, 7), (6, 9), (8, 8), (9, 7), (10, 6), (9, 8), (10, 7)):
+        c.dot(x, y, 3)
+    return c.rows()
+
+
+def _daisy(c, x, y):
+    for dx, dy in ((0, -2), (0, 2), (-2, 0), (2, 0), (-1, -1), (1, 1), (-1, 1), (1, -1),
+                   (-1, -2), (1, 2), (-2, 1), (2, -1)):
+        c.dot(x + dx, y + dy, 1)
+    c.disc(x, y, 1, 2)
+
+
+def daisy_flower():
+    c = Canvas(0)
+    _stem(c, 7, 8, 14)
+    _daisy(c, 7, 6)
+    return c.rows()
+
+
+def daisy_bloom():
+    c = Canvas(0)
+    for x, y in ((3, 9), (12, 9)):
+        c.rect(x, y, x, 14, 3)
+    _stem(c, 8, 6, 14)
+    for x, y in ((8, 3), (3, 8), (12, 8)):
+        _daisy(c, x, y)
+    return c.rows()
+
+
+def _tulip(c, x, y):
+    c.rect(x - 2, y, x + 2, y + 3, 1)
+    c.rect(x - 1, y + 4, x + 1, y + 4, 1)
+    for dx in (-2, 0, 2):
+        c.dot(x + dx, y - 1, 1)
+    c.rect(x, y + 1, x, y + 3, 2)
+
+
+def tulip_flower():
+    c = Canvas(0)
+    _stem(c, 7, 9, 14)
+    _tulip(c, 7, 4)
+    return c.rows()
+
+
+def tulip_bloom():
+    c = Canvas(0)
+    for x in (3, 12):
+        c.rect(x, 9, x, 14, 3)
+    _stem(c, 8, 6, 14)
+    for x, y in ((8, 2), (3, 6), (12, 6)):
+        _tulip(c, x, y)
+    return c.rows()
+
+
+def _sun(c, x, y, r):
+    c.disc(x, y, r, 2)
+    for dx, dy in ((0, -r - 1), (0, r + 1), (-r - 1, 0), (r + 1, 0)):
+        c.dot(round(x + dx), round(y + dy), 2)
+    c.disc(x, y, r * 0.5, 3)
+
+
+def sun_flower():
+    c = Canvas(0)
+    _stem(c, 7, 8, 14)
+    _sun(c, 7, 5, 2.3)
+    return c.rows()
+
+
+def sun_bloom():
+    c = Canvas(0)
+    _stem(c, 7, 10, 15)
+    _sun(c, 7, 6, 4.3)
+    return c.rows()
+
+
+GARDEN_ART = [sprout, daisy_flower, daisy_bloom, tulip_flower, tulip_bloom, sun_flower, sun_bloom]
 
 
 # The map screen colours each nearby screen by its biome: biome b uses BG

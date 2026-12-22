@@ -64,6 +64,9 @@ DrawBlock:
     cp 5
     jr c, .pal
     inc a                       ; kinds 4-5 (a border): palettes 6-7
+    cp 8
+    jr c, .pal
+    ld a, 2                     ; the garden's flowers: the decorations' palette
 .pal:
     ld [hl+], a
     ld [hl], a
@@ -381,7 +384,14 @@ StartScroll:
     ld [wScrollDir], a
     ld a, [wBiome]
     ld [wOldBiome], a
+    ld a, [wIsHome]
+    ld [wOldHome], a
     call GenRegion
+    ld a, [wOldHome]            ; to or from home: the garden has its own colours
+    ld b, a
+    ld a, [wIsHome]
+    or b
+    jr nz, .redraw
     ld a, [wOldBiome]
     ld b, a
     ld a, [wBiome]
@@ -742,6 +752,9 @@ MakeDrawCells:
     ld de, wCells
     ld bc, 80
     call MemCopy
+    ld a, [wIsHome]
+    and a
+    call nz, DrawGarden
     ld a, [wNeedB]
     and a
     jr z, .cols

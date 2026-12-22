@@ -17,6 +17,7 @@ src/combat.asm    Adventure only: bubble shots, the four weapons, balloons and s
 src/tree.asm      the skill tree screen (STATE_TREE, Start in Adventure)
 src/scroll.asm    drawing blocks at the screen's origin, smooth scrolling to the next screen
 src/map.asm       the Select map (STATE_MAP)
+src/garden.asm    the family garden on the home screen (0, 0)
 src/album.asm     the treasure album (STATE_ALBUM, Select on the map in Adventure), the golden bunny
 src/render.asm    LCD, palettes, biome tiles, HUD, text
 src/sound.asm     seeded melody + bass, sound effects
@@ -82,7 +83,7 @@ tests/test_game.py headless PyBoy checks
   last 8 such screens (`wFriends`), so walking back and forth earns
   no stars (the bots found that).
 - Shots, balloons, stars, levels and the tree exist only in Adventure. Cuddle
-  must stay as it is: no shots, B hops, Start does nothing. The weapons
+  keeps its rule: no shots, no danger, B hops, Start does nothing in play. The weapons
   (WAND, PUFF, FIZZ, ACORN) live in the tree's WEAPON branch; every number
   for them is in `WEAPON_RANKS` in `tools/balance.py`, and the ROM reads it
   through tables indexed weapon*4+rank (`FireCdTable`, `LifeTable`,
@@ -91,6 +92,16 @@ tests/test_game.py headless PyBoy checks
   asked for: soap bubbles, balloons, gift boxes, stars).
 - Change a combat number in `tools/balance.py`, rebuild, run the tests, then
   `python3 tools/playbot.py` and `python3 tools/montecarlo.py` to see what it does.
+- The family garden (`DrawGarden`, `worldref.garden`): only drawn, `wCells` is
+  unchanged. Block kinds 23-29 are its tiles 140-167, in BG palette 2, whose
+  colours 1-3 are `PAL_GARDEN` at home (`wIsHome`), so home is always redrawn,
+  never scrolled to or from. It reads `wPickedAll` (every player's carrots ever
+  picked, in the family block). BG palettes 1-4 are made in `wPalBuf` by `BuildPals`.
+- The map's burrows (`BurrowOpen`) repeat the draws of `GenMaze` and `GenBurrow`
+  without building the screen: change them together.
+- In Cuddle a bumped critter giggles, then becomes CR_FOLLOW, and hops with the bunny.
+- Tests: a tick ends while the game is still filling ShadowOAM; read $FE00 for
+  what is really on the screen.
 - The treasure album: `wTreasures` has a byte per biome, set in `TakeTreasure`,
   saved, and emptied by a new world. All nine treasures show at once on BG
   palettes 1-4 and 6-7 (0 is text, 5 the HUD), so `ALBUM_LOOK` in
@@ -115,7 +126,7 @@ tests/test_game.py headless PyBoy checks
   pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
   the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
   map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark,
-  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 192+
+  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 140-167 the garden, 224-226 burrows on the map, 192+
   sprites (204-215 the current biome's critter: two walk frames, then the
   squish when calmed, frame*4, then the biome's treasure at 216; the
   burrow 220; icons 228+, puff 236,

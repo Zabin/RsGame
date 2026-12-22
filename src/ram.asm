@@ -67,9 +67,15 @@ wSaveEnd:
 wFamStart:
 wPlayer:        ds 1            ; who is playing, 0-2
 wGuests:        ds 9            ; reserved: critters that moved into the family garden
-wFamSpare:      ds 6            ; reserved, always 0
+wPickedAll:     ds 6            ; each player's wPickedHi, wPickedLo, for the garden
 wFamEnd:
 wSum:           ds 2            ; the checksum of the block being saved
+wIsHome:        ds 1            ; this is screen (0, 0), where the family garden is
+wOldHome:       ds 1
+wPalBuf:        ds 32           ; BG palettes 1-4 as they should look now
+wMapBiome:      ds 1
+wMapMarkN:      ds 1            ; map: burrows whose treasure the album lacks,
+wMapMarks:      ds 32           ; as sprite y, x (at most 16)
 wStartHold:     ds 1            ; map: frames Start has been held
 
 wFurDirty:      ds 1            ; recolour the bunny's fur in the next VBlank

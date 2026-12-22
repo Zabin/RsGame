@@ -38,7 +38,9 @@ SaveGame:
     ld a, [wPlayer]
     ld de, wSaveStart
     ld c, SAVE_SIZE
-    jr WriteBlock
+    call WriteBlock
+    call StorePicked
+    ; fall through
 
 SaveFamily:
     ld a, FAMILY_PAGE
@@ -96,6 +98,20 @@ WriteBlock:
     ld [hl], a
     pop de
     pop bc
+    ret
+
+; This player's carrots ever picked, where the garden looks for them.
+StorePicked:
+    ld a, [wPlayer]
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, wPickedAll
+    add hl, de
+    ld a, [wPickedHi]
+    ld [hl+], a
+    ld a, [wPickedLo]
+    ld [hl], a
     ret
 
 ; HL = the checksum of the C bytes at DE (L their sum, H the sum of the sums,

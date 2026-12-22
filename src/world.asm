@@ -100,6 +100,12 @@ GenRegion:
     ld b, a
     ld a, [wRegionY]
     ld c, a
+    or b
+    ld a, 1
+    jr z, .home
+    xor a
+.home:
+    ld [wIsHome], a
     call BiomeAt
     ld [wBiome], a
     ld a, [wUnder]              ; in the room below this screen

@@ -246,7 +246,7 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
 
-## Plan: three players and ten features (round A built)
+## Plan: three players and ten features (rounds A and B built)
 
 Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
 order, one pull request per round, tests green after each.
@@ -287,7 +287,7 @@ order, one pull request per round, tests green after each.
 - **Reserve now** for the later rounds, so the format changes once: carrots
   ever picked (2 bytes), nine giant ribbons, 16 spare.
 
-### Round B: little things for both
+### Round B: little things for both (built Dec 22)
 - **2. Family garden.** The home screen of every world shows one garden, shared
   by the three players. Each has their own flower shape (daisy, tulip,
   sunflower) and 8 spots; every 10 carrots a spot goes from sprout to flower to

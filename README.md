@@ -10,7 +10,8 @@ bat, tortoise or mouse.
 There are two ways to play, picked on the title screen:
 
 - **Cuddle (the heart):** for a toddler. Critters wander about and giggle
-  with a heart when the bunny bumps them. Nothing can hurt the bunny.
+  with a heart when the bunny bumps them, then follow it in a line and hop when
+  it hops. Nothing can hurt the bunny.
 - **Adventure (the star):** for a parent. A little top-down shooter: blow
   soap bubbles at critters until they calm down and become friends. A
   critter that sees the bunny stops, shows "!", then leaps; hop over it or
@@ -31,6 +32,9 @@ There are two ways to play, picked on the title screen:
 This is a rebuild from scratch. The old version, with its docs pipeline and
 skills, is in the git history: the last commit that has it is `cfbbe55`.
 
+The home screen of every world has a family garden, shared by all three players:
+each has their own flower, and every 10 carrots they pick makes it grow.
+
 ## Play
 
 | Button | What it does |
@@ -42,7 +46,7 @@ skills, is in the git history: the last commit that has it is `cfbbe55`.
 | Up / Down on the title | Pick one of three players: one to three dots, each with their own ear colour, world and progress |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star); a player can swap at any time and keep everything |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
-| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button but Start goes back |
+| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. In Adventure it also shows burrows, with a star on those whose treasure your album lacks. Any button but Start goes back |
 | Select on the map (Adventure) | The treasure album: which of the nine biomes' treasures are found. Any button goes back |
 | Hold Start for 2 seconds on the map | Save and go back to the title, to swap player or mode |
 | Hold Select for 4 seconds on the title | A new world (new seed) for the picked player. The bunny shivers; let go to cancel. The old world is only replaced once you play the new one |

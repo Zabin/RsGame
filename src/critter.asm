@@ -5,7 +5,8 @@
 ; a screen they come back fresh each time the bunny walks in.
 ;
 ; Cuddle mode: they wander about, and a bump makes them giggle and hop with a
-; heart. Nothing can hurt the bunny.
+; heart; then they follow the bunny in a line, and hop when it hops, until it
+; leaves the screen. Nothing can hurt the bunny.
 ; Adventure mode: when the bunny comes close a critter stops and shows "!",
 ; then leaps at where the bunny was. A hop (A) jumps over it, and shots (B,
 ; combat.asm) calm it down: at 0 hit points it giggles and is a friend for the
@@ -22,10 +23,9 @@ DEF CR_WARN     EQU 3           ; adventure: stopped, showing "!"
 DEF CR_LEAP     EQU 4           ; adventure: leaping at the bunny
 DEF CR_REST     EQU 5           ; a pause before wandering again
 DEF CR_DIZZY    EQU 6           ; adventure: hurt by THORNS, upside down
-DEF CR_FOLLOW   EQU 7           ; adventure: calmed, follows the bunny in a line
+DEF CR_FOLLOW   EQU 7           ; a friend: follows the bunny in a line
 
 DEF HAPPY_LEN   EQU 48
-DEF HAPPY_REST  EQU 30
 DEF WARN_LEN    EQU 40
 DEF LEAP_LEN    EQU 16
 DEF DIZZY_LEN   EQU 120
@@ -646,14 +646,7 @@ CrHappy:
     ld hl, wCTimer
     dec [hl]
     ret nz
-    ld a, [wMode]               ; calmed in Adventure: off to join the line
-    and a
-    jp nz, JoinLine
-    ld a, CR_REST
-    ld [wCState], a
-    ld a, HAPPY_REST
-    ld [wCTimer], a
-    ret
+    jp JoinLine                 ; calmed, or bumped in Cuddle: off to join the line
 
 CrWarn:
     ld hl, wCTimer
@@ -871,6 +864,14 @@ DrawCritter:
     ld a, [wCTimer]
     jr .lift
 .notleap:
+    cp CR_FOLLOW
+    jr nz, .nothop
+    ld a, [wMode]               ; Cuddle: friends hop when the bunny does
+    and a
+    jr nz, .nolift
+    ld a, [wHop]
+    jr .lift
+.nothop:
     cp CR_HAPPY
     jr nz, .nolift
     call Squished
