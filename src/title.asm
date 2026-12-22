@@ -9,10 +9,15 @@
 ; Holding Select for 4 seconds, while the bunny shivers, makes that player a
 ; new world (a new seed); a toddler mashing buttons won't do that by accident,
 ; and nothing is saved until it is played.
+; While a saved Cuddle world is picked, a small child may have the game: Right,
+; Up and Down (the ways to another mode or player) have to be held alone for a
+; second, and a new world takes Start as well as Select, Select first. A, B and
+; Start still play at once.
 ; The bunny hops over to the chosen picture, the background takes the mode's
 ; tint, and the saved Adventure bunny's level and weapon show under the star.
 
 DEF NEW_WORLD_HOLD EQU 240
+DEF CHOOSE_HOLD EQU 60
 DEF TITLE_X_CUDDLE EQU 52       ; where the bunny stands beside each picture
 DEF TITLE_X_ADVENTURE EQU 92
 
@@ -20,6 +25,7 @@ TitleEnter:
     call LcdOff
     xor a
     ld [wGameState], a
+    ld a, NEW_WORLD_HOLD        ; buttons still held from the way out don't count
     ld [wSelectHold], a
     ld hl, MAP0
     ld bc, 32 * 18
@@ -319,11 +325,16 @@ TitleArrow:
 TitleBunny:
     ld a, [wTitleX]
     ld b, a
-    ld a, [wSelectHold]         ; shivering: a new world is on its way
+    ld a, [wTitleHold]          ; shivering: a direction is being held, or
+    dec a
+    cp CHOOSE_HOLD - 1
+    jr c, .shiver
+    ld a, [wSelectHold]         ; a new world is on its way
     cp 30
     jr c, .calm
     cp NEW_WORLD_HOLD
     jr nc, .calm
+.shiver:
     ld a, [wFrame]
     and 2
     add a, b
@@ -359,14 +370,15 @@ TitleUpdate:
 .nohop:
     call HopTick
     call TitleBunny
+    call TitlePad
     ; left and right pick the mode
-    ld a, [wJoyPressed]
+    ld a, [wTitlePress]
     and PAD_LEFT
     jr z, .noleft
     ld a, MODE_CUDDLE
     call SetMode
 .noleft:
-    ld a, [wJoyPressed]
+    ld a, [wTitlePress]
     and PAD_RIGHT
     jr z, .noright
     ld a, MODE_ADVENTURE
@@ -374,7 +386,7 @@ TitleUpdate:
 .noright:
     call TitleArrow
     ; up and down pick the player
-    ld a, [wJoyPressed]
+    ld a, [wTitlePress]
     and PAD_DOWN
     ld a, [wPlayer]
     jr z, .nodown
@@ -385,7 +397,7 @@ TitleUpdate:
     jr .player
 .nodown:
     ld b, a
-    ld a, [wJoyPressed]
+    ld a, [wTitlePress]
     and PAD_UP
     jr z, .noup
     ld a, b
@@ -404,9 +416,15 @@ TitleUpdate:
     ret
 .noup:
     ; hold Select for a new world
+    call Guarded
+    ld c, PAD_SELECT
+    jr z, .keys
+    ld c, PAD_SELECT | PAD_START
+.keys:
     ld a, [wJoyHeld]
-    and PAD_SELECT
-    jr z, .noselect
+    and c
+    cp c
+    jr nz, .noselect
     ld a, [wSelectHold]
     cp NEW_WORLD_HOLD           ; once per hold
     jr z, .buttons
@@ -425,7 +443,58 @@ TitleUpdate:
     xor a
     ld [wSelectHold], a
 .buttons:
+    call Guarded
+    jr z, .play
+    ld a, [wJoyHeld]            ; Start with Select isn't "play"
+    and PAD_SELECT
+    ret nz
+.play:
     ld a, [wJoyPressed]
     and PAD_A | PAD_B | PAD_START
     ret z
     jp PlayEnter
+
+; NZ if a saved Cuddle world is picked, so a small child may be holding the game.
+Guarded:
+    ld a, [wMode]
+    xor 1
+    ret z
+    ld a, [wHasSave]
+    and a
+    ret
+
+; wTitlePress = the directions just pressed, or, when guarded, the one that has
+; now been held for CHOOSE_HOLD frames with no other button.
+TitlePad:
+    call Guarded
+    ld a, [wJoyPressed]
+    jr z, .set
+    ld hl, wTitleHold
+    and PAD_RIGHT | PAD_UP | PAD_DOWN
+    jr z, .same
+    ld [hl], 0
+.same:
+    ld a, [wJoyHeld]
+    ld b, a
+    and PAD_RIGHT | PAD_UP | PAD_DOWN
+    jr z, .off
+    ld a, b                     ; more than one button?
+    dec a
+    and b
+    jr nz, .off
+    ld a, [hl]
+    cp CHOOSE_HOLD              ; once per hold
+    jr z, .none
+    inc [hl]
+    ld a, [hl]
+    cp CHOOSE_HOLD
+    jr nz, .none
+    ld a, b
+    jr .set
+.off:
+    ld [hl], 0
+.none:
+    xor a
+.set:
+    ld [wTitlePress], a
+    ret

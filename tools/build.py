@@ -58,6 +58,14 @@ def generate_data():
             f'DEF BLOCK_TILES EQU {art.BLOCK_TILES}',
             f'DEF MAP_TILES EQU {art.MAP_TILES}',
             f'DEF ALBUM_TILES EQU {art.ALBUM_TILES}',
+            f'DEF GUEST_TILES EQU {art.GUEST_TILES}',
+            f'DEF SPR_ZZZ EQU {art.SPR_ZZZ}',
+            f'DEF DUSK_AT EQU {worldref.DUSK_AT}',
+            f'DEF NIGHT_AT EQU {worldref.NIGHT_AT}',
+            f'DEF DAWN_AT EQU {worldref.DAWN_AT}',
+            f'DEF DAY_LEN EQU {worldref.DAY_LEN}',
+            f'DEF MAP_BURROW EQU {art.MAP_BURROW}',
+            f'DEF GARDEN_SPROUT EQU {worldref.GARDEN_SPROUT}',
             f'DEF FRINGE_TILES EQU {art.FRINGE_TILES}',
             f'DEF SALT_CRITTER EQU ${worldref.SALT_CRITTER:02X}',
             f'DEF MAX_CRITTERS EQU {worldref.MAX_CRITTERS}',
@@ -76,7 +84,15 @@ def generate_data():
             f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}',
             f'DEF SPR_TREASURE EQU {art.SPR_TREASURE}',
             f'DEF SPR_BURROW EQU {art.SPR_BURROW}',
+            f'DEF SALT_PEEK EQU ${worldref.SALT_PEEK:02X}',
+            f'DEF PEEK_ODDS EQU {worldref.PEEK_ODDS}',
             f'DEF SALT_BURROW EQU ${worldref.SALT_BURROW:02X}',
+            f'DEF GIANT_TILES EQU {art.GARDEN_TILES}',
+            f'DEF GARDEN_TILES EQU {art.GARDEN_TILES}',
+            f'DEF SPR_CROWN EQU {art.SPR_CROWN}',
+            f'DEF RIBBON_TILE EQU {art.RIBBON_TILE}',
+            f'DEF SALT_GIANT EQU ${worldref.SALT_GIANT:02X}',
+            f'DEF GIANT_CELL EQU {worldref.GIANT_CELL}',
             f'DEF SALT_DEEP EQU ${worldref.SALT_DEEP:02X}',
             f'DEF SALT_DEEP_CRITTER EQU ${worldref.SALT_DEEP_CRITTER:02X}',
             f'DEF BURROW_ODDS EQU {worldref.BURROW_ODDS}',
@@ -88,8 +104,12 @@ def generate_data():
     b = balance
     for name in ('TIER_STEP', 'NUM_TIERS', 'MAX_LEVEL', 'TIER2_LEVEL', 'TIER3_LEVEL', 'MAX_RANK',
                  'MAX_SHOTS', 'SHOT_HIT', 'BALLOON_ODDS',
-                 'BALLOON_RISE', 'BALLOON_DELAY', 'BUBBLE_BLINK'):
+                 'BALLOON_RISE', 'GOAT_LEAP', 'CAT_CREEP', 'CAT_SPOT', 'NIGHT_LESS', 'FLEE_LEN', 'FLEE_TURN',
+                 'CURL_OPEN', 'GIANT_FAR', 'GIANT_ODDS', 'GIANT_HP', 'GIANT_STARS', 'GIANT_WARN', 'GIANT_AIM', 'GIANT_SPOT',
+                 'GIANT_HIT', 'GIANT_SHOT', 'BALLOON_DELAY', 'BUBBLE_BLINK'):
         out.append(f'DEF {name} EQU {getattr(b, name)}')
+    for i, name in enumerate(art.BIOMES):
+        out.append(f'DEF {name} EQU {i}')
     out += ['']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
     out += ['BiomeTiles:          ; 256 bytes per biome'] + db_lines(art.biome_bytes()) + ['']
@@ -113,6 +133,8 @@ def generate_data():
     assert len(worldref.ALBUM_NAMES) == worldref.NUM_BIOMES and all(len(n) == 6 for n in worldref.ALBUM_NAMES)
     out += ['AlbumNames:'] + db_lines(text(''.join(worldref.ALBUM_NAMES))[:-1])
     out += ['GoldFur:'] + dw_lines([art.GOLD_FUR]) + ['EarPals:'] + dw_lines(art.EARS)
+    assert art.GARDEN_KIND == worldref.GARDEN_SPROUT and art.GARDEN_TILES == art.BLOCK_TILES + 4 * art.GARDEN_KIND
+    out += ['PalGarden:'] + dw_lines(art.PAL_GARDEN) + ['GardenSpots:'] + db_lines(worldref.GARDEN_SPOTS)
     out += ['TreePals:'] + dw_lines(sum(art.PAL_TREE, []))
     out += ['PalTitle:'] + dw_lines(art.PAL_TITLE_HEART + art.PAL_TITLE_STAR)
     out += ['CritterPals:']
@@ -225,8 +247,9 @@ def generate_data():
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
                      ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE'),
                      ('TxtLevel', 'LEVEL'), ('TxtPoints', 'POINTS'), ('TxtStars', 'STARS'), ('TxtOf', 'OF'),
-                     ('TxtMax', 'MAX'), ('TxtPass', 'HOLD START TO SWAP'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
-                     ('TxtAllNine', 'ALL NINE TREASURES')):
+                     ('TxtMax', 'MAX'), ('TxtPass', 'HOLD START TO SWAP'), ('TxtPassCuddle', 'HOLD START+SELECT'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
+                     ('TxtAllNine', 'ALL NINE TREASURES'),
+                     ('TxtRibbons', 'RIBBONS'), ('TxtAllRibbons', 'ALL NINE RIBBONS')):
         out += [f'{label}:'] + db_lines(text(s))
     os.makedirs(os.path.join(ROOT, 'src', 'gen'), exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'gen', 'data.inc'), 'w') as f:

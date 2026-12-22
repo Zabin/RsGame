@@ -116,18 +116,21 @@ MainLoop:
     cp STATE_ALBUM
     jr z, .album
     call TitleUpdate
-    jr MainLoop
+    jr EndFrame
 .album:
     call AlbumUpdate
-    jr MainLoop
+    jr EndFrame
 .tree:
     call TreeUpdate
-    jr MainLoop
+    jr EndFrame
 .map:
     call MapUpdate
-    jr MainLoop
+    jr EndFrame
 .play:
     call PlayUpdate
+    jr EndFrame
+EndFrame:
+    call DrawCrown
     jr MainLoop
 
 ; Screen writes that must happen in VBlank, done first thing in the frame.
@@ -150,6 +153,9 @@ VBlankWork:
     ld a, [wScrollDir]          ; the HUD waits while the screen scrolls
     and a
     jr nz, .seed
+    ld a, [wShadeStep]
+    and a
+    call nz, ShadeStep
     ld a, [wHudDirty]
     and a
     jr z, .tree
@@ -289,6 +295,9 @@ INCLUDE "critter.asm"
 INCLUDE "scroll.asm"
 INCLUDE "map.asm"
 INCLUDE "album.asm"
+INCLUDE "garden.asm"
+INCLUDE "light.asm"
+INCLUDE "party.asm"
 INCLUDE "combat.asm"
 INCLUDE "tree.asm"
 INCLUDE "sound.asm"

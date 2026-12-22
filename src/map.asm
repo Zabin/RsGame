@@ -1,12 +1,19 @@
 ; map.asm - Select shows a map of the 9x7 screens around the bunny, each
 ; coloured by its biome, with the bunny blinking in the middle and the best
 ; carrot count under it. Any button goes back, but in Adventure Select turns
-; the page to the treasure album (album.asm), and holding Start for 2 seconds
+; the page to the treasure album (album.asm); there the map also shows the open
+; burrows, with a star blinking on those whose treasure the album lacks. Also holding Start for 2 seconds
 ; passes the game on: it saves and goes back to the title.
+; In Cuddle, so that a small child stays in the game: Select has to be held for
+; 1.5 seconds to open the map (PlayUpdate), any button but Start and Select goes
+; back, the map closes by itself after 10 seconds, and the way out is Start and
+; Select, only those two, held together for 2 seconds.
 
 DEF MAP_COLS EQU 9
 DEF MAP_ROWS EQU 7
 DEF PASS_HOLD EQU 120
+DEF MAP_HOLD EQU 90
+DEF MAP_IDLE EQU 150            ; times 4 frames
 
 MapEnter:
     call LcdOff
@@ -15,6 +22,8 @@ MapEnter:
     xor a
     ld [wHop], a
     ld [wStartHold], a
+    ld [wMapIdle], a
+    ld [wMapMarkN], a
     ld [wSCX], a
     ld [wSCY], a
     ldh [rSCX], a
@@ -66,6 +75,7 @@ MapEnter:
     add a, c
     ld c, a
     call BiomeAt
+    ld [wMapBiome], a
     ld c, 0                     ; C = biome / 3, A = biome mod 3
 .div3:
     cp 3
@@ -85,7 +95,7 @@ MapEnter:
     pop bc
     ld a, [wIsCGB]
     cp $11
-    jr nz, .next
+    jr nz, .burrow
     ld a, 1
     ldh [rVBK], a
     call MapCellAddr
@@ -94,7 +104,8 @@ MapEnter:
     call Fill2x2
     xor a
     ldh [rVBK], a
-.next:
+.burrow:
+    call MapBurrow
     ld hl, wMapCol
     inc [hl]
     ld a, [hl]
@@ -107,6 +118,11 @@ MapEnter:
     jr nz, .row
     ld hl, MAP0 + 1
     ld de, TxtPass
+    ld a, [wMode]
+    and a
+    jr nz, .way
+    ld de, TxtPassCuddle
+.way:
     call PrintText
     ; the best count under the map
     ld hl, MAP0 + 15 * 32 + 6
@@ -120,6 +136,111 @@ MapEnter:
     call MapSprites
     ld a, LCDC_PLAY
     ldh [rLCDC], a
+    ret
+
+; Adventure: if the screen of cell (wMapCol, wMapRow) has an open burrow, show
+; it, and note it for a star if the album lacks its treasure.
+MapBurrow:
+    ld a, [wMode]
+    and a
+    ret z
+    ld a, [wRegionX]
+    push af
+    ld b, a
+    ld a, [wMapCol]
+    sub MAP_COLS / 2
+    add a, b
+    ld [wRegionX], a
+    ld a, [wRegionY]
+    push af
+    ld b, a
+    ld a, [wMapRow]
+    sub MAP_ROWS / 2
+    add a, b
+    ld [wRegionY], a
+    call BurrowOpen
+    pop bc
+    ld a, b
+    ld [wRegionY], a
+    pop bc
+    ld a, b
+    ld [wRegionX], a
+    ret nc
+    ld a, [wMapBiome]
+    ld e, a
+    ld c, a                     ; its colour on the map: biome mod 3
+.mod3:
+    ld a, c
+    cp 3
+    jr c, .colour
+    sub 3
+    ld c, a
+    jr .mod3
+.colour:
+    push de
+    call MapCellAddr
+    pop de
+    ld a, c
+    add a, MAP_BURROW
+    ld [hl], a
+    ld d, 0
+    ld hl, wTreasures
+    add hl, de
+    ld a, [hl]
+    and a
+    ret nz
+    ld hl, wMapMarkN
+    ld a, [hl]
+    cp 16
+    ret nc
+    inc [hl]
+    add a, a
+    ld e, a
+    ld hl, wMapMarks
+    add hl, de
+    ld a, [wMapRow]
+    swap a
+    add a, 16 + 8 + 4
+    ld [hl+], a
+    ld a, [wMapCol]
+    swap a
+    add a, 8 + 8 + 7
+    ld [hl], a
+    ret
+
+; Carry set if screen (wRegionX, wRegionY), of biome wMapBiome, has a burrow
+; that is still open. The same draws as GenMaze and GenBurrow, without
+; building the screen.
+BurrowOpen:
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    or b
+    ret z                       ; home has none (carry clear)
+    push bc
+    ld d, SALT_MAZE
+    call RngFor
+    ld a, [wMapBiome]
+    ld e, a
+    ld d, 0
+    ld hl, MazeChance
+    add hl, de
+    call Rand
+    cp [hl]
+    pop bc
+    ccf
+    ret nc                      ; a maze
+    ld d, SALT_BURROW
+    call RngFor
+    call Rand
+    ld e, BURROW_ODDS
+    call ModE
+    and a
+    ret nz
+    ld hl, wDugCount
+    call FindPair
+    ccf
     ret
 
 ; HL = the map tile of cell (wMapCol, wMapRow): row 1 + 2r, column 1 + 2c.
@@ -144,10 +265,11 @@ MapCellAddr:
     ld h, a
     ret
 
-; The bunny on the middle screen, blinking; nothing else.
+; The bunny on the middle screen, blinking, and stars on burrows worth a visit
+; (they blink the other way round).
 MapSprites:
     ld hl, ShadowOAM + 8
-    ld b, 33
+    ld b, 36
     xor a
 .hide:
     ld [hl+], a
@@ -162,13 +284,61 @@ MapSprites:
     call DrawBunny
     ld a, [wFrame]
     and 16
-    ret z
+    jr z, .stars
     xor a
     ld [ShadowOAM], a
     ld [ShadowOAM + 4], a
     ret
+.stars:
+    ld a, [wMapMarkN]
+    and a
+    ret z
+    ld b, a
+    ld de, wMapMarks
+    ld hl, ShadowOAM + 16
+.star:
+    ld a, [de]
+    ld [hl+], a
+    inc de
+    ld a, [de]
+    ld [hl+], a
+    inc de
+    ld a, SPR_STAR
+    ld [hl+], a
+    ld a, $13
+    ld [hl+], a
+    dec b
+    jr nz, .star
+    ret
 
 MapUpdate:
+    ld a, [wMode]
+    and a
+    jr nz, .quick
+    ld hl, wStartHold
+    ld a, [wJoyHeld]
+    cp PAD_START | PAD_SELECT
+    jr nz, .notout
+    inc [hl]                    ; a grown-up on the way out: it stays open
+    ld a, [hl]
+    cp PASS_HOLD
+    jr z, PassGame
+    jp MapSprites
+.notout:
+    ld [hl], 0
+    ld a, [wJoyPressed]
+    and $FF ^ (PAD_START | PAD_SELECT)
+    jr nz, BackToScreen
+    ld a, [wFrame]
+    and 3
+    jp nz, MapSprites
+    ld hl, wMapIdle
+    inc [hl]
+    ld a, [hl]
+    cp MAP_IDLE
+    jr z, BackToScreen
+    jp MapSprites
+.quick:
     ld a, [wJoyHeld]
     and PAD_START
     ld hl, wStartHold
@@ -185,9 +355,6 @@ MapUpdate:
     and PAD_A | PAD_B | PAD_SELECT
     jp z, MapSprites
     and PAD_SELECT
-    jr z, BackToScreen
-    ld a, [wMode]
-    and a
     jp nz, AlbumEnter
     jr BackToScreen
 
@@ -202,6 +369,8 @@ BackToScreen:
     call LcdOff
     ld a, STATE_PLAY
     ld [wGameState], a
+    ld a, $FF                   ; Select has to be let go first (Cuddle)
+    ld [wStartHold], a
     call LoadBiomePalettes
     call LoadFringes            ; the album borrows BG palettes 6 and 7
     call DrawRegion

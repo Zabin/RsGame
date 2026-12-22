@@ -10,7 +10,9 @@ bat, tortoise or mouse.
 There are two ways to play, picked on the title screen:
 
 - **Cuddle (the heart):** for a toddler. Critters wander about and giggle
-  with a heart when the bunny bumps them. Nothing can hurt the bunny.
+  with a heart when the bunny bumps them, then follow it in a line and hop when
+  it hops. Some hide behind a bush and play peekaboo. Hopping on flowers, shells
+  and the like plays the tune, note by note. Nothing can hurt the bunny.
 - **Adventure (the star):** for a parent. A little top-down shooter: blow
   soap bubbles at critters until they calm down and become friends. A
   critter that sees the bunny stops, shows "!", then leaps; hop over it or
@@ -31,6 +33,25 @@ There are two ways to play, picked on the title screen:
 This is a rebuild from scratch. The old version, with its docs pipeline and
 skills, is in the git history: the last commit that has it is `cfbbe55`.
 
+The home screen of every world has a family garden, shared by all three players:
+each has their own flower, and every 10 carrots they pick makes it grow.
+
+When a spot in your garden comes into full bloom there is a party on your next visit home,
+and the critters hop along. Bring home every treasure, every ribbon and 8 full blooms, and
+your bunny wears a crown for good. In Cuddle the 8 full blooms are enough.
+Every new bloom, and every treasure, also leaves a gift box of carrots at home for each of
+the other two players. At night the music becomes a lullaby.
+
+In Adventure each kind of critter has its own habit. Crabs only go sideways, goats leap
+further, frogs leap twice, cats creep up first, mice run away and then turn, and bats fly
+over obstacles. A hedgehog curls up after a leap and a tortoise's shell stops shots from the
+front, so wait or go round. Eight or more screens from home, some rooms below hold a sleepy
+giant: calm it and it falls asleep and leaves a ribbon in the album.
+
+Calm every critter in a room below a burrow and one of them comes to visit the garden
+for good. A day lasts about 4 minutes, then dusk, 2 minutes of night and dawn. At
+night critters doze in Cuddle, and in Adventure they notice you from less far away.
+
 ## Play
 
 | Button | What it does |
@@ -39,13 +60,26 @@ skills, is in the git history: the last commit that has it is `cfbbe55`.
 | A | Hop |
 | B | Hop in Cuddle mode. In Adventure, hold to blow bubbles the way the d-pad last pointed |
 | Start while playing (Adventure) | The skill tree: the d-pad picks a skill, A learns it, B goes back |
+| **In Cuddle** | A small child can't wander off: see [Little hands](#little-hands) for the longer presses that replace the ones below |
 | Up / Down on the title | Pick one of three players: one to three dots, each with their own ear colour, world and progress |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star); a player can swap at any time and keep everything |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
-| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button but Start goes back |
+| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. In Adventure it also shows burrows, with a star on those whose treasure your album lacks. Any button but Start goes back |
 | Select on the map (Adventure) | The treasure album: which of the nine biomes' treasures are found. Any button goes back |
 | Hold Start for 2 seconds on the map | Save and go back to the title, to swap player or mode |
 | Hold Select for 4 seconds on the title | A new world (new seed) for the picked player. The bunny shivers; let go to cancel. The old world is only replaced once you play the new one |
+
+### Little hands
+
+In Cuddle the ways out of the game need a grown-up. Adventure keeps the quick buttons above.
+
+| To do this | In Cuddle |
+|---|---|
+| Open the map | Hold Select, and nothing else, for 1.5 seconds |
+| Close the map | Any button but Start and Select, or wait 10 seconds |
+| Go back to the title | On the map, hold Start and Select together for 2 seconds |
+| Change player or mode on the title, from a saved Cuddle world | Hold the direction for a second; the bunny shivers |
+| Make a new world, from a saved Cuddle world | Hold Select, then Start too, for 4 seconds |
 
 The game saves by itself on every new screen and every carrot, twice over, so
 switching off half way through a save is safe. The title

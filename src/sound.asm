@@ -118,6 +118,32 @@ StartMelody:
     ld [wMusTimer], a
     ret
 
+; Carry set when the tune is a lullaby, the same notes slower and softer: at
+; night above ground, and beside a giant that fell asleep. Keeps A, BC, DE, HL.
+Lullaby:
+    push af
+    ld a, [wUnder]
+    and a
+    jr nz, .below
+    ld a, [wLight]
+    cp 2
+    jr z, .yes
+.no:
+    pop af
+    and a
+    ret
+.below:
+    ld a, [wGiant]
+    and a
+    jr z, .no
+    ld a, [wCritters + 2]
+    cp CR_SLEEP
+    jr nz, .no
+.yes:
+    pop af
+    scf
+    ret
+
 MusicTick:
     ld a, [wMusBiome]
     cp $FF
@@ -133,6 +159,12 @@ MusicTick:
     ld hl, MusicTempo
     add hl, de
     ld a, [hl]
+    call Lullaby
+    jr nc, .tempo
+    ld b, a                     ; half as slow again
+    srl a
+    add a, b
+.tempo:
     ld [wMusTimer], a
     ; melody
     ld a, [wMusPos]
@@ -143,7 +175,11 @@ MusicTick:
     cp $FF
     jr z, .bass
     call NoteRegs
+    call Lullaby
     ld a, $A3                   ; volume 10, fading
+    jr nc, .loud
+    ld a, $65                   ; softer, and ringing longer
+.loud:
     ldh [rNR22], a
     ld a, e
     ldh [rNR23], a
@@ -151,8 +187,13 @@ MusicTick:
     or $80
     ldh [rNR24], a
 .bass:
+    call Lullaby
+    ld b, 3
+    jr nc, .every
+    ld b, 15                    ; the bass only now and then
+.every:
     ld a, [wMusPos]
-    and 3
+    and b
     jr nz, .next
     ld a, [wTmp + 2]
     ld e, a
