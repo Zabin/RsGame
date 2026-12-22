@@ -59,7 +59,8 @@ wRibbons:       ds 9            ; 1 for each biome whose sleepy giant was calmed
 wSpare:         ds 15           ; reserved, always 0
 ; a new world resets everything from wLevel to here
 wGrowthEnd:
-wPartied:       ds 1            ; full blooms in the garden already celebrated (0-8)
+wPartied:       ds 1            ; full blooms in the garden already celebrated (0-8);
+                                ; bit 7: this player has the crown
 wPickedHi:      ds 1            ; carrots ever picked (not dropped ones picked up again),
 wPickedLo:      ds 1            ; 4 BCD digits, stops at 9999; kept when a new world is made
 wSaveEnd:

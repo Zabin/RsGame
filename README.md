@@ -36,7 +36,9 @@ skills, is in the git history: the last commit that has it is `cfbbe55`.
 The home screen of every world has a family garden, shared by all three players:
 each has their own flower, and every 10 carrots they pick makes it grow.
 
-When a spot in your garden comes into full bloom there is a party on your next visit home.
+When a spot in your garden comes into full bloom there is a party on your next visit home,
+and the critters hop along. Bring home every treasure, every ribbon and 8 full blooms, and
+your bunny wears a crown for good.
 Every new bloom, and every treasure, also leaves a gift box of carrots at home for each of
 the other two players. At night the music becomes a lullaby.
 

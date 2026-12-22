@@ -1,7 +1,9 @@
 ; party.asm - a party on the home screen: a fanfare and bursts of stars. There is
 ; one when a spot of this player's garden has come into full bloom since the last
 ; visit (30 carrots each), and on every visit once all 8 have, or once the album
-; has all nine ribbons. Only a look: nothing to win, in either mode.
+; has all nine treasures or all nine ribbons. The critters hop along
+; (DrawCritter). Coming home with all three gives the bunny a crown for good.
+; Only a look: nothing to win, in either mode.
 
 DEF PARTY_LEN EQU 240           ; x2 frames: 8 seconds
 DEF GARDEN_SPOTS_EACH EQU 8
@@ -16,7 +18,15 @@ PartyCheck:
     call FullBlooms             ; B = this player's
     ld hl, wPartied
     ld a, [hl]
-    ld [hl], b
+    ld c, a
+    and $80                     ; the crown stays
+    or b
+    ld [hl], a
+    push bc
+    call Coronation
+    pop bc
+    ld a, c
+    and $7F
     cp b
     jr nc, .same
     call SendGifts              ; more than last time
@@ -27,12 +37,72 @@ PartyCheck:
     jr z, .party
     call RibbonCount
     cp NUM_BIOMES
+    jr z, .party
+    call AlbumCount
+    cp NUM_BIOMES
     ret nz
 .party:
     ld a, PARTY_LEN
     ld [wParty], a
     ld hl, SfxAllNine
     jp SfxPlay
+
+; The crown, if B (full blooms), the ribbons and the treasures are all there.
+Coronation:
+    ld a, b
+    cp GARDEN_SPOTS_EACH
+    ret nz
+    call RibbonCount
+    cp NUM_BIOMES
+    ret nz
+    call AlbumCount
+    cp NUM_BIOMES
+    ret nz
+    ld hl, wPartied
+    set 7, [hl]
+    ret
+
+DEF CROWN_OAM EQU 152
+
+; At the end of every frame, on every screen: the crown on the tips of the
+; bunny's ears, wherever its two objects were just put (hidden when they are).
+DrawCrown:
+    ld hl, ShadowOAM + CROWN_OAM
+    ld a, [wPartied]
+    rlca
+    jr nc, .none
+    ld a, [ShadowOAM]
+    and a
+    jr z, .none
+    sub 3
+    ld [hl+], a
+    ld a, [ShadowOAM + 3]       ; facing left: the halves are swapped
+    bit 5, a
+    ld a, [ShadowOAM + 2]       ; mid hop the ears are a pixel further on
+    jr nz, .left
+    and 4
+    rrca
+    rrca
+    add a, 4
+    jr .x
+.left:
+    and 4
+    rrca
+    rrca
+    cpl
+    add a, 6                    ; 5, or 4 mid hop
+.x:
+    ld b, a
+    ld a, [ShadowOAM + 1]
+    add a, b
+    ld [hl+], a
+    ld a, SPR_CROWN
+    ld [hl+], a
+    ld [hl], $13                ; the stars' yellow
+    ret
+.none:
+    ld [hl], 0
+    ret
 
 ; B = how many of this player's garden spots are in full bloom, 0-8.
 FullBlooms:

@@ -2585,6 +2585,93 @@ got = [go_home(29, partied=0), go_home(30), go_home(59), go_home(60), go_home(23
 check('a party at home for each new full bloom, and every time once all 8 are out',
       [(a, b) for a, b, _ in got] == [(x, x) for x in (False, True, False, True, True, False, True, True)] and
       [c for _, _, c in got] == [0, 1, 1, 2, 7, 7, 8, 8], got)
+
+
+def treasures(g, n):
+    g.between_frames(lambda: [g.m.__setitem__(SYMS['wTreasures'] + b, int(b < n)) for b in range(9)])
+
+
+treasures(g, 8)
+got = [go_home(0, 0, 0)[1]]
+treasures(g, 9)
+got += [go_home(0)[0], go_home(0)[0]]
+check('... and every time once all nine treasures are', got == [False, True, True], got)
+
+
+def critters_hop():
+    """How high each critter gets off the ground in half a second."""
+    high = [0] * g['wCritCount']
+    for _ in range(32):
+        g.tick()
+        for k in range(len(high)):
+            high[k] = max(high[k], crit(g, k)['y'] + 16 - g.m[0xFE00 + (24, 32, 120)[k]])
+    return high
+
+
+set_guests(g, {1, 3, 7})        # (none of them hops or flies by itself)
+go_home(0)
+g.between_frames(lambda: g.__setitem__('wLight', 2))
+dancing = critters_hop()
+g.tick(420)
+g.between_frames(lambda: ([set_crit(g, k, state=CR_WANDER, timer=20, x=64 + 32 * k, y=48) for k in range(3)],
+                          g.__setitem__('wPlayerX', 0), g.__setitem__('wPlayerY', 112)))   # nobody gets bumped
+calm = critters_hop()
+g.between_frames(lambda: g.__setitem__('wLight', 0))
+set_guests(g, set())
+check('at a party the critters hop, even at night; not after it', len(dancing) == 3 and min(dancing) >= 8 and max(calm) <= 1,
+      (dancing, calm))
+
+
+def crown(g):
+    """The crown's place from the bunny's left edge and top, or None."""
+    o = 0xFE00 + 152
+    if not g.m[o]:
+        return None
+    return g.m[o + 1] - g.m[0xFE01], g.m[o] - g.m[0xFE00], g.m[o + 2], g.m[o + 3]
+
+
+got = []
+for blooms, rib, tre in ((239, 9, 9), (240, 8, 9), (240, 9, 8), (240, 9, 9)):
+    treasures(g, tre)
+    go_home(blooms, rib)
+    got.append(crown(g))
+check('the crown comes with every treasure, ribbon and bloom, and not before',
+      got[:3] == [None] * 3 and got[3] is not None and got[3][1:] == (-3, art.SPR_CROWN, 0x13) and g['wPartied'] == 0x88, got)
+g.pb.screen.image.save(os.path.join(TMP, 'crown.png'))
+seen = set()
+for btn in ('right', 'left'):
+    for i in range(40):
+        g.hold(btn, 1)
+        if i == 5:
+            g.press('a')
+        c = crown(g)
+        seen.add((g.m[0xFE03] >> 5 & 1, g.m[0xFE02] in (art.SPR_BUNNY_B, art.SPR_BUNNY_B + 2)) + (c[:2] if c else (None,)))
+check('it sits on the ears both ways, hopping or not', seen == {(0, False, 4, -3), (0, True, 5, -3), (1, False, 5, -3), (1, True, 4, -3)}, seen)
+g.press('select')
+g.tick(12)
+on_map = [crown(g)] + [g.tick() or crown(g) for _ in range(40)]
+check('it blinks with the bunny on the map', None in on_map and any(on_map))
+g.press('b')
+g.tick(12)
+treasures(g, 0)
+got = go_home(9999, 0)
+check('the crown stays when the album is emptied again', crown(g) is not None and g['wPartied'] == 0x88)
+g.stop(save=True)
+g = Game(keep_save=True)
+g.tick(4)
+check('it is saved, and worn on the title', crown(g) is not None)
+g.press('down')
+g.tick(8)
+check('the other players have none', g['wPlayer'] == 1 and crown(g) is None)
+g.press('up')
+g.tick(8)
+g.hold('select', 250)
+g.tick(10)
+check('a new world keeps the crown', crown(g) is not None and g['wPartied'] == 0x88)
+g.press('start')
+g.tick(10)
+g.between_frames(lambda: g.__setitem__('wPartied', 0))
+g.go_to(1, 0)
 got = [go_home(0, 8, 0), go_home(0, 9, 0), go_home(0, 9)]
 check('... and every time once all nine ribbons are in the album', [a for a, _, _ in got] == [False, True, True] and not got[0][1], got)
 g.pb.screen.image.save(os.path.join(TMP, 'party.png'))

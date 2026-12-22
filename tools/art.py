@@ -924,7 +924,8 @@ GARDEN_TILES = 140       # the family garden's flowers: 7 blocks, drawn as kinds
 GARDEN_KIND = 23         # sprout, then flower and bloom for players 1, 2 and 3
 GUEST_TILES = 168        # home: two walking frames for each of three visitors, copied in
 SPR_ZZZ = 252            # a critter dozing at night
-RIBBON_TILE = 254        # album: the ribbon a sleepy giant leaves
+SPR_CROWN = 254          # for whoever has every treasure, ribbon and bloom
+RIBBON_TILE = 227        # album: the ribbon a sleepy giant leaves
 MAP_BURROW = 224         # the map: a corner with a burrow, for map colours 1, 2 and 3
 HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
 HUD_BUBBLE = 86
@@ -948,6 +949,7 @@ PIP_FULL_PIC = ['........', '..3333..', '.322333.', '.323333.', '.333333.', '.33
 MARK_PIC = ['........', '....33..', '...313..', '..3113..', '.31113..', '..3113..', '...313..', '....33..']
 PIP_EMPTY_PIC = ['........', '..1111..', '.1....1.', '.1....1.', '.1....1.', '.1....1.', '..1111..', '........']
 SHOT_PIC = ['........', '..3333..', '.311223.', '.312223.', '.322223.', '.322223.', '..3333..', '........'] + ['........'] * 8
+CROWN_PIC = ['3..3..3.', '3323233.', '3222223.', '3212123.', '3333333.'] + ['........'] * 3
 RIBBON_PIC = ['..111...', '.11111..', '.11.11..', '.11111..', '..111...', '.11.11..', '.1...1..', '........']
 ZZZ_PIC = ['33333...', '31113...', '33313...', '.3133333', '31133113', '33333313', '....3133', '....3111'] + \
           ['....3333'] + ['........'] * 7
@@ -1059,6 +1061,7 @@ def tile_table():
     t[HUD_BUBBLE], t[PIP_FULL], t[PIP_EMPTY] = HUD_BUBBLE_PIC, PIP_FULL_PIC, PIP_EMPTY_PIC
     t[MARK_TILE] = MARK_PIC
     t[RIBBON_TILE] = RIBBON_PIC
+    t[SPR_CROWN], t[SPR_CROWN + 1] = CROWN_PIC, ['........'] * 8
     for i, pic in enumerate(SKILL_ICON_PICS):
         t[SKILL_ICONS + i] = pic
     t[EXTRA_CHARS['+']] = font_tile('+')

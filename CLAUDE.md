@@ -120,10 +120,13 @@ tests/test_game.py headless PyBoy checks
   middle. `GiantArt` doubles the biome's critter into tiles 140-187 (LCD off), over the
   garden's and visitors', so `LoadBiomeTiles` puts the garden back at home. It uses the
   objects at bytes 24-39, 120-127 and 140-147. Calmed: CR_SLEEP, and a ribbon
-  (`wRibbons`, tile 254) beside that biome's treasure in the album.
+  (`wRibbons`, tile 227) beside that biome's treasure in the album.
 - Parties and gifts (`src/party.asm`), home screen, both modes. `PartyCheck` runs in
   `EnterRegion`: a new full bloom (`wPartied`, kept by a new world like `wPicked`), all
-  8 blooms, or all nine ribbons. A treasure or a new bloom sends the other two players a
+  8 blooms, all nine treasures or all nine ribbons. `wParty` makes home's critters hop.
+  Coming home with all three sets bit 7 of `wPartied`, the crown (mask the count with
+  $7F): kept for good, drawn by `DrawCrown` at the end of every frame from where the
+  bunny's objects are, object at byte 152. A treasure or a new bloom sends the other two players a
   gift (`SendGifts`): bits 1-3 of the first three `wGuests` bytes, so bit 0 alone is
   the visitor: mask it. The box is the object at byte 148.
 - `Lullaby` (sound.asm): at night above ground, and beside a sleeping giant, the same
@@ -161,7 +164,7 @@ tests/test_game.py headless PyBoy checks
   pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
   the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
   map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark,
-  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 140-167 the garden, 168-191 its visitors, 252-253 "Zz", 254 the ribbon, 224-226 burrows on the map, 192+
+  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 140-167 the garden, 168-191 its visitors, 252-253 "Zz", 224-226 burrows on the map, 227 the ribbon, 254 the crown, 192+
   sprites (204-215 the current biome's critter: two walk frames, then the
   squish when calmed, frame*4, then the biome's treasure at 216; the
   burrow 220; icons 228+, puff 236,
