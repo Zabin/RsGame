@@ -337,6 +337,33 @@ class Explorer:
         }
 
 
+def contact_sheet(ex, path, cols=4):
+    """A picture of the places the explorer reached: the adapter's showcase()
+    picks cells and labels, each is loaded from its save state and shown."""
+    from PIL import Image, ImageDraw
+    picks = ex.ad.showcase(list(ex.archive))
+    shots = []
+    mc = ex.mc
+    for c, label in picks:
+        mc.restore(ex.archive[c]['snap'])
+        mc.set(0)
+        for _ in range(2):
+            mc.step(render=True)
+        shots.append((mc.pb.screen.image.convert('RGB').resize((320, 288), Image.NEAREST), label))
+    if not shots:
+        return None
+    rows = (len(shots) + cols - 1) // cols
+    sheet = Image.new('RGB', (cols * 330 + 10, rows * 318 + 10), (255, 255, 255))
+    d = ImageDraw.Draw(sheet)
+    for i, (im, label) in enumerate(shots):
+        x, y = 10 + (i % cols) * 330, 10 + (i // cols) * 318
+        sheet.paste(im, (x, y))
+        d.text((x, y + 291), label, fill=(40, 40, 40))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    sheet.save(path)
+    return path
+
+
 def main(adapter):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--minutes', type=float, default=10)
@@ -346,6 +373,7 @@ def main(adapter):
     ap.add_argument('--shrink')
     ap.add_argument('--budget', type=int, default=60, help='replays to spend shrinking')
     ap.add_argument('--no-shrink', action='store_true')
+    ap.add_argument('--sheet', help='save a picture of the places reached (PNG)')
     a = ap.parse_args()
     if a.replay:
         data = json.load(open(a.replay))
@@ -361,6 +389,8 @@ def main(adapter):
     print(f'exploring {adapter.NAME} for {a.minutes} minutes (seed {a.seed}), replays to {a.out}')
     ex = Explorer(adapter, seed=a.seed, burst=getattr(adapter, 'BURST', (240, 900)))
     rep = ex.run(a.minutes, a.out)
+    if a.sheet:
+        print('sheet:', contact_sheet(ex, a.sheet))
     ex.mc.stop()
     if not a.no_shrink:
         for b in rep['broken']:
@@ -441,6 +471,45 @@ def coverage(cells):
         'weapons_used': sorted({c[8] for c in adv}),
         'players': sorted({c[1] for c in cells if c[0] == 'title'}),
     }
+
+
+BIOMES = ('meadow', 'beach', 'forest', 'mountain', 'lake', 'village', 'cave', 'desert', 'castle')
+
+
+def showcase(cells):
+    """Up to eight cells for the contact sheet: the deepest of each kind."""
+    adv = sorted((c for c in cells if c[0] == 'play' and c[1] == 1), key=lambda c: (c[6], c[7]), reverse=True)
+    out, used = [], set()
+
+    def take(c, label):
+        if c is not None and c not in used:
+            used.add(c)
+            out.append((c, label))
+
+    def first(seq):
+        return next(iter(seq), None)
+
+    def name(c):
+        return f"Adventure L{c[6]} {BIOMES[c[3] % 9]}"
+    c = first(adv)
+    take(c, name(c) + ' (deepest)' if c else '')
+    c = first(x for x in adv if x[2])
+    take(c, name(c) + ' underground' if c else '')
+    c = first(x for x in adv if x[9])
+    take(c, name(c) + ' maze' if c else '')
+    seen = {adv[0][3]} if adv else set()
+    for x in adv:
+        if len(out) >= 5:
+            break
+        if x[3] not in seen and not x[2]:
+            seen.add(x[3])
+            take(x, name(x))
+    for kind, label in (('tree', 'skill tree'), ('album', 'treasure album'), ('map', 'map')):
+        c = first(sorted((x for x in cells if x[0] == kind), key=lambda x: x[2], reverse=True))
+        take(c, f"{label}, level {c[2]}" if c else '')
+    c = first(x for x in cells if x[0] == 'play' and x[1] == 0)
+    take(c, f"Cuddle {BIOMES[c[3] % 9]}" if c else '')
+    return out[:8]
 
 
 def feet_clear(mc):

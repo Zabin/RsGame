@@ -69,6 +69,10 @@ bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 
 ## Playtesting
 
+![Places the explorer reached at level 6: a village, a room below a burrow, a forest maze, a meadow, a mountain, the skill tree, the treasure album and the map](docs/explore-sheet.png)
+
+*What `tools/explore.py` reached in 25 minutes (about 12 hours of play, Dec 22, 2026): Adventure level 6 in 8 of 9 biomes, rooms below burrows, mazes, all three weapons, the tree, the album and the map. `--sheet FILE.png` saves a picture like this one.*
+
 ```
 python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM
 python3 tools/montecarlo.py                       # a quick model of many sessions
