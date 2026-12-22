@@ -73,12 +73,33 @@ PlayUpdate:
     and a
     jp nz, ScrollTick           ; on the way to the next screen
     call ClockTick
+    ld a, [wMode]
+    and a
+    jr nz, .quick
+    ; Cuddle: only Select, held by itself, opens the map (little hands press
+    ; everything), and it has to be let go before it can open it again
+    ld hl, wStartHold
+    ld a, [wJoyHeld]
+    and PAD_SELECT
+    jr z, .letgo
+    ld a, [hl]
+    inc a
+    jr z, .notree
+    ld a, [wJoyHeld]
+    cp PAD_SELECT
+    jr nz, .letgo
+    inc [hl]
+    ld a, [hl]
+    cp MAP_HOLD
+    jp z, MapEnter
+    jr .notree
+.letgo:
+    ld [hl], 0
+    jr .notree
+.quick:
     ld a, [wJoyPressed]
     and PAD_SELECT
     jp nz, MapEnter
-    ld a, [wMode]
-    and a
-    jr z, .notree
     ld a, [wJoyPressed]         ; Adventure: Start opens the skill tree
     and PAD_START
     jp nz, TreeEnter

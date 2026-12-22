@@ -84,6 +84,29 @@ class Game:
         self.tick(frames)
         self.pb.button_release(button)
 
+    def together(self, buttons, frames):
+        for b in buttons:
+            self.pb.button_press(b)
+            self.tick(1)
+        self.tick(frames)
+        for b in buttons:
+            self.pb.button_release(b)
+        self.tick(1)
+
+    def open_map(self):
+        """Select: a tap in Adventure, 1.5 seconds in Cuddle."""
+        self.press('select', 2 if self['wMode'] else 91)
+
+    def guarded(self):
+        return self['wMode'] == 0 and self['wHasSave'] == 1
+
+    def choose(self, button):
+        """A direction on the title: held for a second while a Cuddle world is picked."""
+        self.press(button, 62 if self.guarded() else 2)
+
+    def new_world(self):
+        self.together(['select', 'start'] if self.guarded() else ['select'], 250)
+
     def seed(self):
         return self['wSeedHi'] << 8 | self['wSeedLo']
 
@@ -394,7 +417,7 @@ check('a scroll between two different borders redraws at once instead',
 
 # ------------------------------------------------------------------ map
 g.go_to(20, 20)
-g.press('select')
+g.open_map()
 g.tick(10)                      # the map takes a few frames to draw
 check('Select opens the map', g['wGameState'] == 2)
 bad = []
@@ -483,7 +506,7 @@ old = g.seed()
 g.hold('select', 200)
 g.tick(1)
 check('a short Select press keeps the world', g.seed() == old and g['wHasSave'] == 1)
-g.hold('select', 250)
+g.new_world()
 g.tick(2)
 check('holding Select makes a new world', g['wHasSave'] == 0 and g.seed() != old)
 check('the new seed is shown', tile_text(g, 0x9800 + 15 * 32 + 11, 4) ==
@@ -1584,7 +1607,7 @@ def all_pals(g):
 
 
 def open_album(g):
-    g.press('select')
+    g.open_map()
     g.tick(10)
     g.press('select')
     g.tick(10)
@@ -1625,7 +1648,7 @@ check('Select on the title does not open the album', g['wGameState'] == 0)
 g.press('start')                # Cuddle first
 g.tick(10)
 open_album(g)
-check('Cuddle: Select on the map goes back, there is no album', g['wGameState'] == 1)
+check('Cuddle: Select on the map does nothing, there is no album', g['wGameState'] == 2)
 g.stop(save=False)
 
 g = Game()
@@ -1686,7 +1709,7 @@ g = Game(keep_save=True)
 check('the album is saved, and the bunny is golden on the title',
       album_flags(g) == [1] * 9 and fur(g) == [art.GOLD_FUR] * 2, (album_flags(g), fur(g)))
 g.pb.screen.image.save(os.path.join(TMP, 'golden-title.png'))
-g.hold('select', 250)
+g.new_world()
 g.tick(3)
 check('a new world empties the album and the bunny is white again',
       album_flags(g) == [0] * 9 and fur(g) == WHITE, (album_flags(g), fur(g)))
@@ -1716,15 +1739,15 @@ def who(g):
 
 def pick(g, player):
     while g['wPlayer'] != player:
-        g.press('down')
+        g.choose('down')
         g.tick(4)
 
 
 def pass_game(g):
     """Hold Start on the map: saves, and back to the title."""
-    g.press('select')
+    g.open_map()
     g.tick(10)
-    g.hold('start', 125)
+    g.together(['start'] if g['wMode'] else ['select', 'start'], 125)
     g.tick(30)
 
 
@@ -1796,7 +1819,7 @@ check('after power-off, all three are still there', got == made, (got, made))
 
 # either mode, same world
 pick(g, 0)
-g.press('right')
+g.choose('right')
 g.press('start')
 g.tick(10)
 pass_game(g)
@@ -1810,16 +1833,16 @@ g = Game(keep_save=True)
 pick(g, 2)
 old = who(g)
 picked = g['wPickedLo']
-g.hold('select', 250)
+g.new_world()
 g.tick(5)
 fresh = g.seed()
 check('a new world for player 3 is shown', fresh != 0x3333 and g['wLevel'] == 1 and title_right(g))
-g.press('up')
+g.choose('up')
 g.tick(4)
-g.press('down')
+g.choose('down')
 g.tick(4)
 check('looking at another player before playing it brings the old world back', who(g) == old)
-g.hold('select', 250)
+g.new_world()
 g.tick(5)
 fresh = g.seed()
 g.press('start')
@@ -1922,7 +1945,7 @@ g.between_frames(lambda: (g.__setitem__('wDropX', g['wPlayerX']), g.__setitem__(
 g.tick(3)
 check('a dropped carrot picked up again is not a new one', carrots(g) == total[0] + 1 and g['wPickedLo'] == total[3],
       (carrots(g), g['wPickedLo'], total))
-g.press('select')
+g.open_map()
 g.tick(10)
 g.press('start', 30)
 g.tick(5)
@@ -2026,7 +2049,7 @@ for n in range(8):
         for a, b, _, _ in dug:
             g.m[SYMS['wDug']], g.m[SYMS['wDug'] + 1] = a, b
     g.between_frames(put)
-    g.press('select')
+    g.open_map()
     g.tick(12)
     marks = {(i, j) for j in range(7) for i in range(9)
              if g.m[0x9800 + (1 + 2 * j) * 32 + 1 + 2 * i] in range(art.MAP_BURROW, art.MAP_BURROW + 3)}
@@ -2049,7 +2072,7 @@ for n in range(8):
 check('the map shows open burrows, with stars on treasures the album lacks (8 maps)', not bad and shown > 20,
       (bad[:1], shown))
 g.between_frames(lambda: g.__setitem__('wMode', 0))
-g.press('select')
+g.open_map()
 g.tick(12)
 check('Cuddle: no burrows on the map', not any(g.m[0x9800 + r * 32 + c] >= art.MAP_BURROW
                                              for r in range(16) for c in range(20)) and g['wMapMarkN'] == 0)
@@ -2144,7 +2167,7 @@ g.tick(10)
 check('after power-off it visits every player\'s home', visitors(g) == [here] and visitors_drawn(g), visitors(g))
 
 # ------------------------------------------------------------------ day and night
-g.press('select')
+g.open_map()
 g.tick(10)
 g.press('b')
 g.tick(10)
@@ -2220,7 +2243,7 @@ for i in range(8):
     ok &= colours_right(g)
 g.go_to(0, 0)
 ok &= colours_right(g)
-g.press('select')
+g.open_map()
 g.tick(12)
 g.press('b')
 g.tick(12)
@@ -2652,7 +2675,7 @@ for btn in ('right', 'left'):
         c = crown(g)
         seen.add((g.m[0xFE03] >> 5 & 1, g.m[0xFE02] in (art.SPR_BUNNY_B, art.SPR_BUNNY_B + 2)) + (c[:2] if c else (None,)))
 check('it sits on the ears both ways, hopping or not', seen == {(0, False, 4, -3), (0, True, 5, -3), (1, False, 5, -3), (1, True, 4, -3)}, seen)
-g.press('select')
+g.open_map()
 g.tick(12)
 on_map = [crown(g)] + [g.tick() or crown(g) for _ in range(40)]
 check('it blinks with the bunny on the map', None in on_map and any(on_map))
@@ -2665,12 +2688,12 @@ g.stop(save=True)
 g = Game(keep_save=True)
 g.tick(4)
 check('it is saved, and worn on the title', crown(g) is not None)
-g.press('down')
+g.choose('down')
 g.tick(8)
 check('the other players have none', g['wPlayer'] == 1 and crown(g) is None)
-g.press('up')
+g.choose('up')
 g.tick(8)
-g.hold('select', 250)
+g.new_world()
 g.tick(10)
 check('a new world keeps the crown', crown(g) is not None and g['wPartied'] == 0x88)
 g.press('start')
@@ -2693,6 +2716,113 @@ for n, words in ((9, 'ALL NINE RIBBONS'), (3, 'RIBBONS 3 OF 9'), (0, '')):
         g.pb.screen.image.save(os.path.join(TMP, 'ribbons.png'))
     g.press('b')
     g.tick(10)
+g.stop(save=False)
+
+# ------------------------------------------------------------------ little hands (Cuddle)
+g = Game()
+g.press('start')
+g.tick(10)
+state = lambda: g['wGameState']  # noqa: E731
+got = []
+for _ in range(20):
+    g.press('select', 20)
+    g.tick(3)
+    got.append(state())
+g.press('select', 85)
+g.tick(3)
+got.append(state())
+g.together(['select', 'right'], 200)
+got.append(state())
+g.press('start', 200)
+got.append(state())
+check('Cuddle: tapping Select, or holding it with something else, does not open the map', set(got) == {1}, got)
+g.pb.button_press('select')
+g.tick(100)
+check('Cuddle: holding Select alone opens it', state() == 2)
+check('... and the map says how to get out', tile_text(g, 0x9800 + 1, 17) == text_tiles('HOLD START+SELECT'))
+g.pb.screen.image.save(os.path.join(TMP, 'cuddle-map.png'))
+g.tick(560)
+early = state()
+g.tick(60)
+late = state()
+g.tick(200)
+check('Cuddle: the map closes by itself, and Select must be let go to open it again', (early, late, state()) == (2, 1, 1),
+      (early, late, state()))
+g.pb.button_release('select')
+g.tick(2)
+got = []
+for btn in ('a', 'b', 'right', 'up'):
+    g.open_map()
+    g.tick(10)
+    on = state()
+    g.press(btn)
+    g.tick(10)
+    got.append((on, state()))
+check('Cuddle: any other button goes back to the game', got == [(2, 1)] * 4, got)
+g.open_map()
+g.tick(10)
+got = []
+g.press('start', 200)
+got.append(state())
+g.press('select', 200)
+got.append(state())
+g.together(['select', 'start'], 100)
+got.append(state())
+g.together(['select', 'start', 'left'], 200)
+got.append(state())
+check('Cuddle: one button, a short hold or a handful of buttons does not leave the game', 0 not in got and got[:3] == [2, 2, 2], got)
+g.tick(10)
+if state() == 1:
+    g.open_map()
+    g.tick(10)
+g.pb.button_press('select')
+g.pb.button_press('start')
+g.tick(150)
+out, seed = state(), g.seed()
+g.tick(400)
+check('Cuddle: Start and Select together do', out == 0)
+check('... and holding on there does not start or make a new world', (state(), g.seed(), g['wHasSave']) == (0, seed, 1))
+g.pb.button_release('select')
+g.pb.button_release('start')
+g.tick(3)
+got = []
+for btn in ('right', 'up', 'down', 'left') * 5:
+    g.press(btn, 40)
+    got.append((g['wMode'], g['wPlayer']))
+g.together(['right', 'down'], 200)
+got.append((g['wMode'], g['wPlayer']))
+check('Cuddle title: short or mixed presses keep the player and the mode', set(got) == {(0, 0)}, got)
+g.hold('select', 400)
+g.tick(3)
+check('Cuddle title: Select alone keeps the world', g.seed() == seed and g['wHasSave'] == 1)
+g.hold('right', 200)
+g.tick(3)
+one = g['wMode']
+g.press('left')
+g.tick(3)
+g.hold('down', 100)
+g.tick(3)
+check('Cuddle title: a second picks the mode or the player', (one, g['wMode'], g['wPlayer']) == (1, 0, 1), (one, g['wMode'], g['wPlayer']))
+g.press('up')
+g.tick(3)
+g.new_world()
+g.tick(3)
+check('Cuddle title: Select and Start held make a new world', g['wPlayer'] == 0 and g.seed() != seed and g['wHasSave'] == 0)
+g.stop(save=False)
+g = Game()
+g.press('start')
+g.tick(10)
+rnd, left = random.Random(7), 0
+for i in range(1500):
+    keys = rnd.sample(['a', 'b', 'start', 'select', 'up', 'down', 'left', 'right'], rnd.randrange(1, 4))
+    for k in keys:
+        g.pb.button_press(k)
+    g.tick(rnd.choice((3, 8, 15, 40)))
+    for k in keys:
+        g.pb.button_release(k)
+    g.tick(1)
+    left += state() != 1
+check('Cuddle: several minutes of mashing never leaves the game', left == 0 and g['wPlayer'] == 0, left)
 g.stop(save=False)
 
 # ------------------------------------------------------------------ gifts between players
@@ -2735,7 +2865,7 @@ g.tick(5)
 check('after power-off the box waits at home for player 3, in Cuddle too', g['wMode'] == 0 and gifts(g)[2] == 3 and
       g.m[0xFE00 + 150] == art.SPR_CAPSULE and g.m[0xFE00 + 149] == 84)
 g.pb.screen.image.save(os.path.join(TMP, 'gift.png'))
-g.press('select')
+g.open_map()
 g.tick(12)
 check('the box is not on the map', g.m[0xFE00 + 148] == 0)
 g.press('b')
@@ -2750,7 +2880,7 @@ g.stop(save=True)
 g = Game(keep_save=True)
 check('an opened gift is gone for good', gifts(g) == [0, 7, 0], gifts(g))
 g['wPartied'] = 8
-g.hold('select', 250)
+g.new_world()
 g.tick(10)
 check('a new world does not celebrate old blooms again', g['wPartied'] == 8)
 g.stop(save=False)

@@ -4,10 +4,16 @@
 ; the page to the treasure album (album.asm); there the map also shows the open
 ; burrows, with a star blinking on those whose treasure the album lacks. Also holding Start for 2 seconds
 ; passes the game on: it saves and goes back to the title.
+; In Cuddle, so that a small child stays in the game: Select has to be held for
+; 1.5 seconds to open the map (PlayUpdate), any button but Start and Select goes
+; back, the map closes by itself after 10 seconds, and the way out is Start and
+; Select, only those two, held together for 2 seconds.
 
 DEF MAP_COLS EQU 9
 DEF MAP_ROWS EQU 7
 DEF PASS_HOLD EQU 120
+DEF MAP_HOLD EQU 90
+DEF MAP_IDLE EQU 150            ; times 4 frames
 
 MapEnter:
     call LcdOff
@@ -16,6 +22,7 @@ MapEnter:
     xor a
     ld [wHop], a
     ld [wStartHold], a
+    ld [wMapIdle], a
     ld [wMapMarkN], a
     ld [wSCX], a
     ld [wSCY], a
@@ -111,6 +118,11 @@ MapEnter:
     jr nz, .row
     ld hl, MAP0 + 1
     ld de, TxtPass
+    ld a, [wMode]
+    and a
+    jr nz, .way
+    ld de, TxtPassCuddle
+.way:
     call PrintText
     ; the best count under the map
     ld hl, MAP0 + 15 * 32 + 6
@@ -300,6 +312,33 @@ MapSprites:
     ret
 
 MapUpdate:
+    ld a, [wMode]
+    and a
+    jr nz, .quick
+    ld hl, wStartHold
+    ld a, [wJoyHeld]
+    cp PAD_START | PAD_SELECT
+    jr nz, .notout
+    inc [hl]                    ; a grown-up on the way out: it stays open
+    ld a, [hl]
+    cp PASS_HOLD
+    jr z, PassGame
+    jp MapSprites
+.notout:
+    ld [hl], 0
+    ld a, [wJoyPressed]
+    and $FF ^ (PAD_START | PAD_SELECT)
+    jr nz, BackToScreen
+    ld a, [wFrame]
+    and 3
+    jp nz, MapSprites
+    ld hl, wMapIdle
+    inc [hl]
+    ld a, [hl]
+    cp MAP_IDLE
+    jr z, BackToScreen
+    jp MapSprites
+.quick:
     ld a, [wJoyHeld]
     and PAD_START
     ld hl, wStartHold
@@ -316,9 +355,6 @@ MapUpdate:
     and PAD_A | PAD_B | PAD_SELECT
     jp z, MapSprites
     and PAD_SELECT
-    jr z, BackToScreen
-    ld a, [wMode]
-    and a
     jp nz, AlbumEnter
     jr BackToScreen
 
@@ -333,6 +369,8 @@ BackToScreen:
     call LcdOff
     ld a, STATE_PLAY
     ld [wGameState], a
+    ld a, $FF                   ; Select has to be let go first (Cuddle)
+    ld [wStartHold], a
     call LoadBiomePalettes
     call LoadFringes            ; the album borrows BG palettes 6 and 7
     call DrawRegion

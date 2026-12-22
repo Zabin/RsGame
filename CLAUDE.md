@@ -77,6 +77,12 @@ tests/test_game.py headless PyBoy checks
 - Any list that stops stars or treasures being earned twice must be in the save
   block: going to the title and back (hold Start on the map, `PassGame`, which
   saves and jumps to `Start`) is one button away.
+- Little hands: in Cuddle nothing a child does by mashing may leave the game. The map
+  needs Select alone for MAP_HOLD frames (`PlayUpdate`) and closes by itself (`wMapIdle`);
+  the title needs Start+Select, only those (`MapUpdate`). On the title a saved Cuddle world
+  is `Guarded`: directions count after CHOOSE_HOLD (`TitlePad`), a new world takes
+  Start+Select. Adventure and unsaved worlds keep single presses. In the tests use
+  `g.open_map()`, `g.choose()` and `g.new_world()`, which know the difference.
 - Nothing in Cuddle mode can hurt the bunny or end the game. In Adventure a
   critter always shows "!" for WARN_LEN frames before it leaps (the tests
   check every leap), and a hit only drops one carrot. Never add a game over.

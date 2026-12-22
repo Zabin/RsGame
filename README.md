@@ -60,6 +60,7 @@ night critters doze in Cuddle, and in Adventure they notice you from less far aw
 | A | Hop |
 | B | Hop in Cuddle mode. In Adventure, hold to blow bubbles the way the d-pad last pointed |
 | Start while playing (Adventure) | The skill tree: the d-pad picks a skill, A learns it, B goes back |
+| **In Cuddle** | A small child can't wander off: see [Little hands](#little-hands) for the longer presses that replace the ones below |
 | Up / Down on the title | Pick one of three players: one to three dots, each with their own ear colour, world and progress |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star); a player can swap at any time and keep everything |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
@@ -67,6 +68,18 @@ night critters doze in Cuddle, and in Adventure they notice you from less far aw
 | Select on the map (Adventure) | The treasure album: which of the nine biomes' treasures are found. Any button goes back |
 | Hold Start for 2 seconds on the map | Save and go back to the title, to swap player or mode |
 | Hold Select for 4 seconds on the title | A new world (new seed) for the picked player. The bunny shivers; let go to cancel. The old world is only replaced once you play the new one |
+
+### Little hands
+
+In Cuddle the ways out of the game need a grown-up. Adventure keeps the quick buttons above.
+
+| To do this | In Cuddle |
+|---|---|
+| Open the map | Hold Select, and nothing else, for 1.5 seconds |
+| Close the map | Any button but Start and Select, or wait 10 seconds |
+| Go back to the title | On the map, hold Start and Select together for 2 seconds |
+| Change player or mode on the title, from a saved Cuddle world | Hold the direction for a second; the bunny shivers |
+| Make a new world, from a saved Cuddle world | Hold Select, then Start too, for 4 seconds |
 
 The game saves by itself on every new screen and every carrot, twice over, so
 switching off half way through a save is safe. The title
