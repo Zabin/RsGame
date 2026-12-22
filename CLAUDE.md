@@ -77,6 +77,12 @@ tests/test_game.py headless PyBoy checks
 - Any list that stops stars or treasures being earned twice must be in the save
   block: going to the title and back (hold Start on the map, `PassGame`, which
   saves and jumps to `Start`) is one button away.
+- Little hands: in Cuddle nothing a child does by mashing may leave the game. The map
+  needs Select alone for MAP_HOLD frames (`PlayUpdate`) and closes by itself (`wMapIdle`);
+  the title needs Start+Select, only those (`MapUpdate`). On the title a saved Cuddle world
+  is `Guarded`: directions count after CHOOSE_HOLD (`TitlePad`), a new world takes
+  Start+Select. Adventure and unsaved worlds keep single presses. In the tests use
+  `g.open_map()`, `g.choose()` and `g.new_world()`, which know the difference.
 - Nothing in Cuddle mode can hurt the bunny or end the game. In Adventure a
   critter always shows "!" for WARN_LEN frames before it leaps (the tests
   check every leap), and a hit only drops one carrot. Never add a game over.
@@ -124,7 +130,7 @@ tests/test_game.py headless PyBoy checks
 - Parties and gifts (`src/party.asm`), home screen, both modes. `PartyCheck` runs in
   `EnterRegion`: a new full bloom (`wPartied`, kept by a new world like `wPicked`), all
   8 blooms, all nine treasures or all nine ribbons. `wParty` makes home's critters hop.
-  Coming home with all three sets bit 7 of `wPartied`, the crown (mask the count with
+  Coming home with all three (in Cuddle, the 8 blooms alone) sets bit 7 of `wPartied`, the crown (mask the count with
   $7F): kept for good, drawn by `DrawCrown` at the end of every frame from where the
   bunny's objects are, object at byte 152. A treasure or a new bloom sends the other two players a
   gift (`SendGifts`): bits 1-3 of the first three `wGuests` bytes, so bit 0 alone is

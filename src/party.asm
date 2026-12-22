@@ -2,7 +2,8 @@
 ; one when a spot of this player's garden has come into full bloom since the last
 ; visit (30 carrots each), and on every visit once all 8 have, or once the album
 ; has all nine treasures or all nine ribbons. The critters hop along
-; (DrawCritter). Coming home with all three gives the bunny a crown for good.
+; (DrawCritter). Coming home with all three, or in Cuddle with the 8 blooms, gives
+; the bunny a crown for good.
 ; Only a look: nothing to win, in either mode.
 
 DEF PARTY_LEN EQU 240           ; x2 frames: 8 seconds
@@ -47,17 +48,22 @@ PartyCheck:
     ld hl, SfxAllNine
     jp SfxPlay
 
-; The crown, if B (full blooms), the ribbons and the treasures are all there.
+; The crown, if B (full blooms), the ribbons and the treasures are all there. In
+; Cuddle, which has no treasures or ribbons, the blooms are enough.
 Coronation:
     ld a, b
     cp GARDEN_SPOTS_EACH
     ret nz
+    ld a, [wMode]
+    and a
+    jr z, .crown
     call RibbonCount
     cp NUM_BIOMES
     ret nz
     call AlbumCount
     cp NUM_BIOMES
     ret nz
+.crown:
     ld hl, wPartied
     set 7, [hl]
     ret

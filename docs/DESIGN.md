@@ -360,6 +360,14 @@ order, one pull request per round, tests green after each.
 - **The grand finale.** Every treasure, every ribbon and all 8 blooms: the bunny wears a
   little crown, on every screen. It stays when a new world empties the album, as a
   trophy; the golden fur still goes with the album.
+- In Cuddle, which has no treasures or ribbons, the 8 blooms alone earn it (David's choice).
+
+### Round H: little hands (built Dec 22)
+David asked that a small child can't leave the Cuddle game by accident. The map takes a
+long press and shuts by itself, the way out takes two buttons held together, and on the
+title a saved Cuddle world takes a long press to change mode or player and two buttons to
+replace. A, B and Start on the title still play at once, so the child can always get back in.
+Adventure keeps its quick buttons.
 
 ### Decisions made without David (Dec 22, at David's request)
 - **The album resets with a new world.** As David chose before: each world is its own hunt.

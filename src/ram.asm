@@ -93,7 +93,11 @@ wPalBuf:        ds 32           ; BG palettes 1-4 as they should look now
 wMapBiome:      ds 1
 wMapMarkN:      ds 1            ; map: burrows whose treasure the album lacks,
 wMapMarks:      ds 32           ; as sprite y, x (at most 16)
-wStartHold:     ds 1            ; map: frames Start has been held
+wStartHold:     ds 1            ; frames the map's way out has been held; Cuddle in play:
+                                ; frames Select has ($FF: let go of it first)
+wMapIdle:       ds 1            ; Cuddle: the map closes by itself (counts every 4 frames)
+wTitleHold:     ds 1            ; title, a saved Cuddle world: frames a direction was held
+wTitlePress:    ds 1            ; title: the direction that counts this frame
 
 wFurDirty:      ds 1            ; recolour the bunny's fur in the next VBlank
 wPointsShown:   ds 1            ; the points the HUD last showed (0 once cleared)

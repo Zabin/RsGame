@@ -247,7 +247,7 @@ def generate_data():
     for label, s in (('TxtTitle', 'BUNNY QUEST'), ('TxtPressStart', 'PRESS START'),
                      ('TxtSeed', 'SEED'), ('TxtBest', 'BEST'), ('TxtCuddle', 'CUDDLE'), ('TxtAdventure', 'ADVENTURE'),
                      ('TxtLevel', 'LEVEL'), ('TxtPoints', 'POINTS'), ('TxtStars', 'STARS'), ('TxtOf', 'OF'),
-                     ('TxtMax', 'MAX'), ('TxtPass', 'HOLD START TO SWAP'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
+                     ('TxtMax', 'MAX'), ('TxtPass', 'HOLD START TO SWAP'), ('TxtPassCuddle', 'HOLD START+SELECT'), ('TxtTreasures', 'TREASURES'), ('TxtOfNine', 'OF 9'),
                      ('TxtAllNine', 'ALL NINE TREASURES'),
                      ('TxtRibbons', 'RIBBONS'), ('TxtAllRibbons', 'ALL NINE RIBBONS')):
         out += [f'{label}:'] + db_lines(text(s))
