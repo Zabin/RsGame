@@ -28,8 +28,8 @@ There are two ways to play, picked on the title screen:
   treasure, kept in an album (Select on the map); find all nine and the bunny
   turns golden.
 
-This branch (`fresh-start`) is a rebuild from scratch. The old version, its
-docs pipeline and its skills are still on `main`.
+This is a rebuild from scratch. The old version, with its docs pipeline and
+skills, is in the git history: the last commit that has it is `cfbbe55`.
 
 ## Play
 
