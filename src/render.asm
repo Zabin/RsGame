@@ -236,10 +236,17 @@ LoadBiomeTiles:
     ld hl, $8000 + SPR_CRITTER * 16
     ld bc, 256
     call MemCopy
+    ld a, [wGiant]
+    and a
+    jp nz, GiantArt
     ld a, [wIsHome]
     and a
-    jp nz, GuestTiles
-    ret
+    ret z
+    ld de, TileData + GARDEN_TILES * 16     ; (a giant may have used their place)
+    ld hl, $8000 + GARDEN_TILES * 16
+    ld bc, 28 * 16
+    call MemCopy
+    jp GuestTiles
 
 ; The HUD lives in the window: a carrot and the count (LCD off).
 DrawHud:

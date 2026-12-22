@@ -257,7 +257,7 @@ MapCellAddr:
 ; (they blink the other way round).
 MapSprites:
     ld hl, ShadowOAM + 8
-    ld b, 33
+    ld b, 35
     xor a
 .hide:
     ld [hl+], a

@@ -70,7 +70,7 @@ tests/test_game.py headless PyBoy checks
   `wFamStart`..`wFamEnd` is shared by all three. Save RAM: a page each for
   players and family, and a second copy written first (see `save.asm`). Magic
   "BQ7!": change it when a block changes, and keep loading the old ones
-  ("BQ4!"-"BQ6!" become player 1). `wRibbons` and the spares are
+  ("BQ4!"-"BQ6!" become player 1). The spares are
   reserved for the plan in `docs/DESIGN.md`. Screens are rebuilt from the seed
   on entry (the Ember Deep idea).
 - Any list that stops stars or treasures being earned twice must be in the save
@@ -108,6 +108,18 @@ tests/test_game.py headless PyBoy checks
   (`ShadeStep`, never while scrolling); `BuildPals` and `wGroundPals` hold the
   colours for the hour, so anything that loads palettes must take them from there.
   At night Cuddle critters doze (`Dozing`) and Adventure ones notice from NIGHT_RANGE.
+- Critter habits (Adventure, one per biome): `Habit` gives the biome whose habits a
+  critter has ($FF for a giant); the list is at the top of `src/critter.asm`, the
+  numbers in `tools/balance.py`. The first leap always follows CR_WARN; a frog's
+  second is the same CR_LEAP with its timer set again. While CR_REST, `wCDir` = 1
+  means "after a leap" (a hedgehog is curled up). `Shielded` stops shots.
+  In Cuddle only the ways of walking show (crabs sideways, chicks hop, bats hover).
+- Sleepy giants (`wGiant`, `worldref.giant`): 1 room in GIANT_ODDS at least GIANT_FAR
+  screens out, without pillars, holds one 32x32 critter. X, Y is the 16x16 box in its
+  middle. `GiantArt` doubles the biome's critter into tiles 140-187 (LCD off), over the
+  garden's and visitors', so `LoadBiomeTiles` puts the garden back at home. It uses the
+  objects at bytes 24-39, 120-127 and 140-147. Calmed: CR_SLEEP, and a ribbon
+  (`wRibbons`, tile 254) beside that biome's treasure in the album.
 - The map's burrows (`BurrowOpen`) repeat the draws of `GenMaze` and `GenBurrow`
   without building the screen: change them together.
 - In Cuddle a bumped critter giggles, then becomes CR_FOLLOW, and hops with the bunny.
@@ -128,7 +140,7 @@ tests/test_game.py headless PyBoy checks
   56 title bunny / tree cursor, 64-87 shots (one object each), 88 balloon or
   gift, 92 level-up star, 96-119 the star burst when a critter is calmed,
   120 a room's third critter (`CritOam`), 128 its icon (`IconOam`), 132 the
-  burrow. `MapSprites`/`ScrollSprites` hide 33 objects from object 2.
+  burrow. `MapSprites`/`ScrollSprites` hide 35 objects from object 2.
 - Calmed critters in Adventure become CR_FOLLOW and walk behind the bunny in
   a line: `TrailTick` keeps the bunny's last 64 steps in `wTrail`, and
   friend k stands FOLLOW_GAP*(k+1) steps back (`wCDir` holds k). Friends
@@ -141,7 +153,7 @@ tests/test_game.py headless PyBoy checks
   pictures, 48-63 the current biome's blocks (48 + kind*4 + corner), 64-71
   the ground of the biomes across a border (kinds 4-5 in `wDrawCells`), 72-83
   map squares, 84-85 HUD level star, 86 HUD bubble, 87-88 tree pips, 89 '+', 90 the in-use mark,
-  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 140-167 the garden, 168-191 its visitors, 252-253 "Zz", 224-226 burrows on the map, 192+
+  91-99 skill icons on the tree, 100-139 the album's treasures and "?", 140-167 the garden, 168-191 its visitors, 252-253 "Zz", 254 the ribbon, 224-226 burrows on the map, 192+
   sprites (204-215 the current biome's critter: two walk frames, then the
   squish when calmed, frame*4, then the biome's treasure at 216; the
   burrow 220; icons 228+, puff 236,

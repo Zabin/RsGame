@@ -18,6 +18,8 @@ one of the rooms. Everything outside the block is walkable, the maze is one
 connected piece and both gates lead out, so nothing is walled in.
 """
 
+import balance
+
 COLS, ROWS = 10, 8
 NUM_BIOMES = 9           # meadow beach forest mountain lake village cave desert castle
 BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2)
@@ -32,6 +34,8 @@ SALT_DEEP = 0x29                 # the room under a burrow
 SALT_DEEP_CRITTER = SALT_CRITTER ^ 0x80
 MAX_CRITTERS = 3                 # one or two on a screen, three in a room below
 DEEP_CRITTERS = 3
+SALT_GIANT = 0x65
+GIANT_CELL = 34          # its sprite's middle is the room's: x 72, y 56
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
 # walkable cell gets a decoration (out of 256).
@@ -238,6 +242,17 @@ def burrow(seed, x, y):
     return cell
 
 
+def far_out(x, y):
+    """Screens from home, the larger way, around the wrap."""
+    return max(min(v & 255, 256 - (v & 255)) for v in (x, y))
+
+
+def giant(seed, x, y):
+    """Does the room under screen (x, y) hold a sleepy giant?"""
+    return far_out(x, y) >= balance.GIANT_FAR and \
+        rng_for(seed, x, y, SALT_GIANT).next() % balance.GIANT_ODDS == 0
+
+
 def room(seed, x, y):
     """The room under screen (x, y)'s burrow: (cells[80], way up, treasure)."""
     r = rng_for(seed, x, y, SALT_DEEP)
@@ -247,9 +262,11 @@ def room(seed, x, y):
             cells.append(1 if r.next() >= 256 - DEEP_DECOR else 0)
         else:
             cells.append(3)
+    big = giant(seed, x, y)     # a giant needs the space: no pillars
     for p in DEEP_PILLARS:
-        cells[p] = 2
-        cells[p + (1 if r.next() & 1 else COLS)] = 2
+        arm = p + (1 if r.next() & 1 else COLS)
+        if not big:
+            cells[p] = cells[arm] = 2
     k = r.next() & 3
     up, treasure = DEEP_CORNERS[k], DEEP_CORNERS[3 - k]
     cells[up] = cells[treasure] = 0
@@ -257,7 +274,10 @@ def room(seed, x, y):
 
 
 def deep_critters(seed, x, y, cells, up):
-    """The blocks the room's three critters start on, away from the way up."""
+    """The blocks the room's three critters start on, away from the way up;
+    or the giant's, in the middle."""
+    if giant(seed, x, y):
+        return [GIANT_CELL]
     r = rng_for(seed, x, y, SALT_DEEP_CRITTER)
     r.next()
     ur, uc = divmod(up, COLS)

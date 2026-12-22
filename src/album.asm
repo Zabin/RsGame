@@ -120,6 +120,7 @@ AlbumEnter:
     ld b, 6
     call PrintFixed
     pop bc
+    call Ribbon
     inc c
     ld a, c
     cp NUM_BIOMES
@@ -132,6 +133,32 @@ AlbumEnter:
     ldh [rBCPD], a
     dec b
     jr nz, .pal
+    ret
+
+; A ribbon beside picture C if its biome's giant was calmed. Keeps C.
+Ribbon:
+    ld b, 0
+    ld hl, wRibbons
+    add hl, bc
+    ld a, [hl]
+    and a
+    ret z
+    ld hl, AlbumSpots
+    add hl, bc
+    add hl, bc
+    ld a, [hl+]
+    ld h, [hl]
+    add a, 2
+    ld l, a
+    ld [hl], RIBBON_TILE
+    ld a, [wIsCGB]
+    cp $11
+    ret nz
+    ld a, 1
+    ldh [rVBK], a
+    ld [hl], 5                  ; the carrot's orange
+    xor a
+    ldh [rVBK], a
     ret
 
 AlbumUpdate:

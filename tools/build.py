@@ -87,6 +87,11 @@ def generate_data():
             f'DEF SALT_PEEK EQU ${worldref.SALT_PEEK:02X}',
             f'DEF PEEK_ODDS EQU {worldref.PEEK_ODDS}',
             f'DEF SALT_BURROW EQU ${worldref.SALT_BURROW:02X}',
+            f'DEF GIANT_TILES EQU {art.GARDEN_TILES}',
+            f'DEF GARDEN_TILES EQU {art.GARDEN_TILES}',
+            f'DEF RIBBON_TILE EQU {art.RIBBON_TILE}',
+            f'DEF SALT_GIANT EQU ${worldref.SALT_GIANT:02X}',
+            f'DEF GIANT_CELL EQU {worldref.GIANT_CELL}',
             f'DEF SALT_DEEP EQU ${worldref.SALT_DEEP:02X}',
             f'DEF SALT_DEEP_CRITTER EQU ${worldref.SALT_DEEP_CRITTER:02X}',
             f'DEF BURROW_ODDS EQU {worldref.BURROW_ODDS}',
@@ -98,8 +103,12 @@ def generate_data():
     b = balance
     for name in ('TIER_STEP', 'NUM_TIERS', 'MAX_LEVEL', 'TIER2_LEVEL', 'TIER3_LEVEL', 'MAX_RANK',
                  'MAX_SHOTS', 'SHOT_HIT', 'BALLOON_ODDS',
-                 'BALLOON_RISE', 'BALLOON_DELAY', 'BUBBLE_BLINK'):
+                 'BALLOON_RISE', 'GOAT_LEAP', 'CAT_CREEP', 'CAT_SPOT', 'NIGHT_LESS', 'FLEE_LEN', 'FLEE_TURN',
+                 'CURL_OPEN', 'GIANT_FAR', 'GIANT_ODDS', 'GIANT_HP', 'GIANT_STARS', 'GIANT_WARN', 'GIANT_AIM', 'GIANT_SPOT',
+                 'GIANT_HIT', 'GIANT_SHOT', 'BALLOON_DELAY', 'BUBBLE_BLINK'):
         out.append(f'DEF {name} EQU {getattr(b, name)}')
+    for i, name in enumerate(art.BIOMES):
+        out.append(f'DEF {name} EQU {i}')
     out += ['']
     out += ['TileData:'] + db_lines(art.tile_bytes()) + ['']
     out += ['BiomeTiles:          ; 256 bytes per biome'] + db_lines(art.biome_bytes()) + ['']

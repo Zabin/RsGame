@@ -13,6 +13,13 @@
 ; rest of the visit. A hit only knocks the bunny back and drops a carrot that
 ; can be picked up again once the bunny stops blinking (a BUBBLE skill takes
 ; the hit instead). There is no game over.
+; Each biome's critter has its own habit (Habit): chicks hop about, crabs only
+; go sideways, hedgehogs curl up after a leap, goats leap further, frogs twice
+; (the second time the same way), cats creep closer before they warn, bats fly
+; over obstacles, tortoises' shells stop shots from the front, mice run away and
+; then turn. Whatever the habit, the first leap always comes after the "!".
+; Some rooms far from home hold one sleepy giant instead (wGiant): 32x32, its
+; record's X, Y the 16x16 box in its middle. Calmed, it falls asleep.
 
 DEF CRIT_SIZE   EQU 10          ; X, Y, state, timer, dir, step X, step Y, face, HP, flash
 
@@ -26,6 +33,8 @@ DEF CR_DIZZY    EQU 6           ; adventure: hurt by THORNS, upside down
 DEF CR_FOLLOW   EQU 7           ; a friend: follows the bunny in a line
 
 DEF CR_PEEK     EQU 8           ; cuddle: behind a bush, its ears showing
+DEF CR_FLEE     EQU 9           ; adventure: a mouse running away, about to turn
+DEF CR_SLEEP    EQU 10          ; adventure: a calmed giant, asleep
 
 DEF PEEK_RANGE  EQU 30
 DEF HAPPY_LEN   EQU 48
@@ -34,7 +43,6 @@ DEF LEAP_LEN    EQU 16
 DEF DIZZY_LEN   EQU 120
 DEF START_REST  EQU 60          ; adventure: a pause when the bunny walks in
 DEF SPOT_RANGE  EQU 40          ; how close the bunny can come before a warning
-DEF NIGHT_RANGE EQU 28          ; ... and at night
 DEF HUG_RANGE   EQU 12
 DEF HIT_RANGE   EQU 10
 DEF BLINK_LEN   EQU 60
@@ -55,6 +63,18 @@ GenCritters:
     ld a, [wRegionY]
     ld c, a
     ld d, SALT_CRITTER
+    ld a, [wGiant]
+    and a
+    jr z, .normal
+    ld [wCritCount], a          ; one, in the middle
+    ld a, GIANT_CELL
+    ld [wCritCell], a
+    ld a, 72
+    ld [wCritters], a
+    ld a, 56
+    ld [wCritters + 1], a
+    ret
+.normal:
     ld a, [wUnder]
     and a
     jr z, .salt
@@ -297,6 +317,18 @@ StartCritters:
     call FindPair
     pop bc
     jr c, .friends
+    ld a, [wGiant]              ; a giant takes more calming
+    and a
+    jr z, .guests
+    xor a
+    ld c, GIANT_HP
+.hps:
+    add a, b
+    dec c
+    jr nz, .hps
+    ld b, a
+    jr .hp
+.guests:
     ld a, [wGuestN]             ; visitors are friends already
     and a
     jr z, .hp
@@ -339,6 +371,16 @@ StartCritters:
     inc hl
     dec c
     jr nz, .loop
+    ld a, [wGiant]
+    ld c, a
+    ld a, b
+    and a
+    jr nz, .awake
+    or c
+    jr z, .awake
+    ld a, CR_SLEEP              ; a giant calmed not long ago
+    ld [wCritters + 2], a
+.awake:
     ld a, [wPeekHere]
     and a
     ret z
@@ -434,8 +476,80 @@ StepCoord:
     ret
 
 CritterStep:
+    ld a, [wGiant]
+    and a
+    ld h, 24                    ; a giant keeps its big feet off the walls
+    jr nz, .free
+    ld a, [wBiome]
+    cp CAVE
+    jr nz, .walks
+    ld a, [wUnder]              ; bats fly over obstacles (not in the thick walls below)
+    ld h, a
+    ld a, [wMode]
+    xor 1
+    or h
+    ld h, 0
+    jr z, .free
+.walks:
     ld hl, wCX
     jp StepAt
+.free:                          ; anywhere at least H pixels from the screen's edges
+    ld a, h
+    add a, a
+    ld l, a
+    ld a, [wCX]
+    add a, d
+    sub h
+    ld b, a
+    ld a, EDGE_RIGHT
+    sub l
+    cp b
+    ret c
+    ld a, [wCY]
+    add a, e
+    sub h
+    ld c, a
+    ld a, EDGE_DOWN
+    sub l
+    cp c
+    ret c
+    ld a, b
+    add a, h
+    ld [wCX], a
+    ld a, c
+    add a, h
+    ld [wCY], a
+    and a
+    ret
+
+; A = the biome whose habits critter wCIdx has, $FF for a giant. Keeps the rest.
+Habit:
+    ld a, [wGiant]
+    and a
+    ld a, $FF
+    ret nz
+    ld a, [wGuestN]
+    and a
+    ld a, [wBiome]
+    ret z
+    push hl
+    push bc
+    ld a, [wCIdx]
+    ld c, a
+    call GuestBiome
+    pop bc
+    pop hl
+    ret
+
+; A = 1, 0 or -1: the way from B to A.
+SignTo:
+    cp b
+    ld a, 0
+    ret z
+    inc a
+    ret nc
+    ld a, $FF
+    ret
 
 ; A = |A - B|
 AbsDiff:
@@ -534,8 +648,10 @@ CritterThink:
     jp z, CrDizzy
     cp CR_FOLLOW
     jp z, CrFollow
+    cp CR_FLEE
+    jp z, CrFlee
     cp CR_PEEK
-    ret nz
+    ret nz                      ; (a giant asleep just sleeps)
     ; hiding: when the bunny comes up, out it pops
     ld e, PEEK_RANGE
     call BunnyWithin
@@ -699,23 +815,76 @@ CrWander:
     ld e, HUG_RANGE             ; cuddle: a bump makes it happy
     call BunnyWithin
     jp c, CuddleBump
-    jr .walk
+    jp .walk
 .adventure:
-    ld e, SPOT_RANGE            ; adventure: too close, so warn first
+    call Habit                  ; adventure: too close, so warn first
+    ld e, GIANT_SPOT
+    cp $FF
+    jr z, .see
+    ld e, CAT_CREEP
+    cp VILLAGE
+    jr z, .see
+    ld e, SPOT_RANGE
+.see:
     ld a, [wLight]
     cp 2
-    jr nz, .see
-    ld e, NIGHT_RANGE
-.see:
+    jr nz, .lit
+    ld a, e
+    sub NIGHT_LESS
+    ld e, a
+.lit:
     call BunnyWithin
     jr nc, .walk
-    ld a, CR_WARN
-    ld [wCState], a
-    ld a, WARN_LEN
-    ld [wCTimer], a
+    call Habit
+    cp CASTLE
+    jr z, .flee
+    cp VILLAGE
+    jp nz, ToWarn
+    ld e, CAT_SPOT              ; a cat creeps closer first
+    call BunnyWithin
+    jp c, ToWarn
     call FaceBunny
-    ld hl, SfxWarn
-    jp SfxPlay
+    ld a, [wFrame]
+    and 3
+    ret nz
+    call .away
+    ld a, d                     ; the other way: toward the bunny
+    cpl
+    inc a
+    ld d, a
+    ld a, e
+    cpl
+    inc a
+    ld e, a
+    push de
+    ld e, 0
+    call CritterStep
+    pop de
+    ld d, 0
+    jp CritterStep
+.away:                          ; D, E = the way from the bunny to the critter
+    ld a, [wPlayerY]
+    ld b, a
+    ld a, [wCY]
+    call SignTo
+    ld e, a
+    ld a, [wPlayerX]
+    ld b, a
+    ld a, [wCX]
+    call SignTo
+    ld d, a
+    ret
+.flee:                          ; a mouse runs away first
+    call .away
+    ld a, d
+    ld [wCSX], a
+    ld a, e
+    ld [wCSY], a
+    ld a, CR_FLEE
+    ld [wCState], a
+    ld a, FLEE_LEN
+    ld [wCTimer], a
+    ret
 .walk:
     call Dozing
     ret c
@@ -732,6 +901,15 @@ CrWander:
     jr c, .dir
     ld a, 4                     ; stay put for a while
 .dir:
+    ld b, a
+    call Habit
+    cp BEACH
+    ld a, b
+    jr nz, .way
+    cp 4
+    jr z, .way
+    and 1                       ; crabs only go sideways
+.way:
     ld [wCDir], a
     cp 2
     jr nc, .go
@@ -739,9 +917,18 @@ CrWander:
 .go:
     ld hl, wCTimer
     dec [hl]
+    call Habit
+    ld b, 0                     ; crabs scuttle: a pixel every frame
+    cp BEACH
+    jr z, .pace
+    ld b, 3                     ; giants plod: every fourth
+    cp $FF
+    jr z, .pace
+    ld b, 1                     ; the rest every other
+.pace:
     ld a, [wFrame]
-    and 1
-    ret nz                      ; one pixel every other frame
+    and b
+    ret nz
     ld a, [wCDir]
     add a, a
     ld e, a
@@ -761,13 +948,86 @@ CrHappy:
     ld hl, wCTimer
     dec [hl]
     ret nz
+    ld a, [wGiant]
+    and a
+    jr z, .join
+    ld a, CR_SLEEP              ; a giant falls asleep instead
+    ld [wCState], a
+    ret
+.join:
     jp JoinLine                 ; calmed, or bumped in Cuddle: off to join the line
+
+; Stop, and show "!".
+ToWarn:
+    ld a, CR_WARN
+    ld [wCState], a
+    ld a, [wGiant]
+    and a
+    ld a, WARN_LEN
+    jr z, .len
+    ld a, GIANT_WARN
+.len:
+    ld [wCTimer], a
+    call FaceBunny
+    ld hl, SfxWarn
+    jp SfxPlay
+
+; A mouse runs the way it set off, then turns on the bunny if it is still near.
+CrFlee:
+    ld a, [wCSX]
+    ld d, a
+    ld e, 0
+    ld a, d                     ; facing where it runs
+    rlca
+    and 1
+    ld [wCFace], a
+    call CritterStep
+    ld a, [wCSY]
+    ld e, a
+    ld d, 0
+    call CritterStep
+    ld hl, wCTimer
+    dec [hl]
+    ret nz
+    ld e, FLEE_TURN
+    call BunnyWithin
+    jr c, ToWarn
+    ld a, CR_WANDER
+    ld [wCState], a
+    ret
 
 CrWarn:
     ld hl, wCTimer
     dec [hl]
+    ld a, [wGiant]              ; a giant picks where to leap well before it does
+    and a
+    jr z, .quick
+    ld a, [hl]
+    cp GIANT_AIM
+    jr z, .aim
+    and a
     ret nz
-    ld a, [wCX]                 ; leap at where the bunny is now
+    jr .leap
+.quick:
+    ld a, [hl]
+    and a
+    ret nz
+    call .aim
+.leap:
+    ld a, CR_LEAP
+    ld [wCState], a
+    ld a, 1                     ; a frog has a second leap; a hedgehog will curl up
+    ld [wCDir], a
+    call Habit
+    cp MOUNTAIN
+    ld a, GOAT_LEAP
+    jr z, .far
+    ld a, LEAP_LEN
+.far:
+    ld [wCTimer], a
+    ret
+.aim:
+    ld a, [wCX]                 ; at where the bunny is now
     ld b, a
     ld a, [wPlayerX]
     call LeapStep
@@ -778,10 +1038,21 @@ CrWarn:
     call LeapStep
     ld [wCSY], a
     call FaceBunny
-    ld a, CR_LEAP
-    ld [wCState], a
-    ld a, LEAP_LEN
-    ld [wCTimer], a
+    call Habit
+    cp BEACH
+    ret nz
+    xor a                       ; crabs leap sideways too
+    ld [wCSY], a
+    ld a, [wCSX]
+    and a
+    ret nz
+    ld a, [wCFace]
+    and a
+    ld a, 2
+    jr z, .side
+    ld a, $FE
+.side:
+    ld [wCSX], a
     ret
 
 CrLeap:
@@ -797,7 +1068,17 @@ CrLeap:
     ld hl, wCTimer
     dec [hl]
     ret nz
-    ; fall through
+    call Habit
+    cp LAKE
+    jr nz, ToRest
+    ld hl, wCDir                ; a frog leaps once more, the same way
+    ld a, [hl]
+    and a
+    jr z, ToRest
+    ld [hl], 0
+    ld a, LEAP_LEN
+    ld [wCTimer], a
+    ret
 ToRest:
     ld a, CR_REST
     ld [wCState], a
@@ -828,6 +1109,11 @@ TryHit:
     and a
     ret nz                      ; still blinking from the last bump
     ld e, HIT_RANGE
+    ld a, [wGiant]
+    and a
+    jr z, .reach
+    ld e, GIANT_HIT
+.reach:
     call BunnyWithin
     ret nc
     ; THORNS: it hurts the critter that leapt
@@ -937,6 +1223,9 @@ DrawCritters:
     ld hl, ShadowOAM + 120      ; (the third, below a burrow)
     ld b, 3
     call .hide
+    ld hl, ShadowOAM + 140      ; (the rest of a giant)
+    ld b, 2
+    call .hide
     ld [wCIdx], a
     jr .loop
 .hide:
@@ -972,11 +1261,65 @@ DrawCritter:
     ld a, [wCFlash]             ; hit by a shot: flicker
     and 2
     ret nz
+    ld a, [wGiant]
+    and a
+    jp nz, DrawGiant
     ld d, 0                     ; how high it is off the ground
+    call Dozing
+    jp c, .nolift
+    call Habit
+    cp CAVE
+    jr z, .flies
+    cp MEADOW
+    ld a, [wCState]
+    jr nz, .grounded
+    cp CR_WANDER                ; chicks hop about
+    jr nz, .grounded
+    ld a, [wCDir]
+    cp 4
+    jp z, .nolift
+    ld a, [wCTimer]
+    and 15
+    ld e, a
+    push hl
+    ld hl, HopHeight
+    add hl, de
+    ld d, [hl]
+    pop hl
+    srl d
+    jr .nolift
+.flies:                         ; bats hover, unless they leap, follow or giggle
     ld a, [wCState]
     cp CR_LEAP
+    jr z, .grounded
+    cp CR_FOLLOW
+    jr z, .grounded
+    cp CR_PEEK
+    jr z, .grounded
+    cp CR_HAPPY
+    jr z, .grounded
+    ld d, 4
+    ld a, [wFrame]
+    and 16
+    jr z, .nolift
+    ld d, 6
+    jr .nolift
+.grounded:
+    cp CR_LEAP
     jr nz, .notleap
+    call Habit
+    cp MOUNTAIN
     ld a, [wCTimer]
+    jr nz, .lift
+    cp GOAT_LEAP / 2            ; a goat's longer arc: up, along, down
+    jr c, .updown
+    ld e, a
+    ld a, GOAT_LEAP
+    sub e
+.updown:
+    cp 8
+    jr c, .lift
+    ld a, 8
     jr .lift
 .notleap:
     cp CR_PEEK
@@ -1037,9 +1380,25 @@ DrawCritter:
     jr z, .walking
     cp CR_FOLLOW
     jr z, .follow
+    cp CR_FLEE
+    jr z, .walking
+    cp CR_REST
+    jr z, .rest
     cp CR_HAPPY
     jr nz, .frame
     call Squished               ; just calmed: squished flat for a moment
+    jr c, .frame
+    ld d, SPR_CRITTER + 8
+    jr .frame
+.rest:                          ; a hedgehog curled up after a leap
+    call Habit
+    cp FOREST
+    jr nz, .frame
+    ld a, [wCDir]
+    and a
+    jr z, .frame
+    ld a, [wCTimer]
+    cp CURL_OPEN
     jr c, .frame
     ld d, SPR_CRITTER + 8
     jr .frame
@@ -1089,7 +1448,10 @@ DrawCritter:
     push bc
     call TwoObjects
     pop bc
-    ; the icon over it
+    ; fall through
+
+; The icon over it (B, C = where its left half is, as object x, y).
+CritIcon:
     ld a, [wCIdx]
     ld e, a
     ld d, 0
@@ -1104,8 +1466,11 @@ DrawCritter:
     jr z, .warn
     cp CR_DIZZY
     jr z, .star
+    cp CR_SLEEP
+    jr z, .zz
     call Dozing
     ret nc
+.zz:
     ld a, [wFrame]              ; "Zz", now and then
     and 64
     ret z
@@ -1166,6 +1531,151 @@ DrawCritter:
     ld a, $13                   ; palette 3 / OBP1
     ld [hl], a
     ret
+
+; A giant: 8 objects from the tiles GiantArt made (GIANT_TILES: two walking
+; frames, then flat out).
+DrawGiant:
+    ld d, 0
+    ld a, [wCState]
+    cp CR_LEAP
+    jr nz, .low
+    ld a, [wCTimer]
+    ld e, a
+    ld hl, HopHeight
+    add hl, de
+    ld d, [hl]
+.low:
+    ld a, [wCY]                 ; its top row
+    add a, 8
+    sub d
+    ld c, a
+    ld a, [wCX]
+    ld b, a
+    ld d, GIANT_TILES
+    ld a, [wCState]
+    cp CR_SLEEP
+    jr z, .flat
+    cp CR_HAPPY
+    jr z, .flat
+    cp CR_WANDER
+    jr z, .walk
+    cp CR_LEAP
+    jr nz, .frame
+.walk:
+    ld a, [wFrame]
+    and 16
+    jr z, .frame
+    ld d, GIANT_TILES + 16
+    jr .frame
+.flat:
+    ld d, GIANT_TILES + 32
+.frame:
+    ld e, 0                     ; E = object 0-7, down each column in turn
+.object:
+    push de
+    ld d, 0
+    ld hl, GiantOam
+    add hl, de
+    ld l, [hl]
+    ld h, HIGH(ShadowOAM)
+    ld a, e                     ; y
+    and 1
+    swap a
+    add a, c
+    ld [hl+], a
+    ld a, e                     ; x: the columns run backwards when mirrored
+    and 6
+    ld d, a
+    ld a, [wCFace]
+    and a
+    ld a, d
+    jr z, .right
+    ld a, 6
+    sub d
+.right:
+    add a, a
+    add a, a
+    add a, b
+    ld [hl+], a
+    pop de
+    ld a, e
+    add a, a
+    add a, d
+    ld [hl+], a
+    ld a, [wCFace]
+    and a
+    ld a, $12
+    jr z, .attr
+    ld a, $32
+.attr:
+    ld [hl], a
+    inc e
+    ld a, e
+    cp 8
+    jr nz, .object
+    ld a, b
+    add a, 8
+    ld b, a
+    jp CritIcon
+
+GiantOam:
+    db 24, 28, 32, 36, 120, 124, 140, 144
+
+; The biome's critter at twice the size into GIANT_TILES (LCD off): 3 frames.
+GiantArt:
+    ld a, [wBiome]
+    add a, HIGH(CritterTiles)
+    ld h, a
+    ld l, LOW(CritterTiles)
+    ld de, $8000 + GIANT_TILES * 16
+    ld c, 6                     ; 16-row columns, left and right of each frame
+.column:
+    push hl
+    ld b, 0                     ; its left half, then its right
+    call .half
+    pop hl
+    ld b, 1
+    call .half
+    dec c
+    jr nz, .column
+    ret
+.half:
+    push bc
+    ld c, 16
+.row:                           ; every row goes in twice
+    call .bytes
+    dec hl
+    dec hl
+    call .bytes
+    dec c
+    jr nz, .row
+    pop bc
+    ret
+.bytes:                         ; two bytes at HL, half B of each doubled, to DE
+    call .byte
+.byte:
+    ld a, [hl+]
+    push hl
+    bit 0, b
+    jr nz, .low
+    swap a
+.low:
+    and $0F
+    push de
+    ld e, a
+    ld d, 0
+    ld hl, Doubled
+    add hl, de
+    ld a, [hl]
+    pop de
+    pop hl
+    ld [de], a
+    inc de
+    ret
+
+; Four pixels as eight.
+Doubled:
+    db $00, $03, $0C, $0F, $30, $33, $3C, $3F, $C0, $C3, $CC, $CF, $F0, $F3, $FC, $FF
 
 ; Where each critter and its icon go in the sprite table (the third one,
 ; only in a room below a burrow, sits after the star burst).

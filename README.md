@@ -36,6 +36,12 @@ skills, is in the git history: the last commit that has it is `cfbbe55`.
 The home screen of every world has a family garden, shared by all three players:
 each has their own flower, and every 10 carrots they pick makes it grow.
 
+In Adventure each kind of critter has its own habit. Crabs only go sideways, goats leap
+further, frogs leap twice, cats creep up first, mice run away and then turn, and bats fly
+over obstacles. A hedgehog curls up after a leap and a tortoise's shell stops shots from the
+front, so wait or go round. Eight or more screens from home, some rooms below hold a sleepy
+giant: calm it and it falls asleep and leaves a ribbon in the album.
+
 Calm every critter in a room below a burrow and one of them comes to visit the garden
 for good. A day lasts about 4 minutes, then dusk, 2 minutes of night and dawn. At
 night critters doze in Cuddle, and in Adventure they notice you from less far away.

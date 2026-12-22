@@ -67,6 +67,24 @@ ResetGrowth:
     ret
 
 ; On entering a screen (both modes): no shots, the tier, the balloon.
+; A = the larger distance from screen (0, 0), around the wrap.
+HowFar:
+    ld a, [wRegionX]
+    call .dist
+    ld b, a
+    ld a, [wRegionY]
+    call .dist
+    cp b
+    ret nc
+    ld a, b
+    ret
+.dist:                          ; |A| as a signed screen number
+    bit 7, a
+    ret z
+    cpl
+    inc a
+    ret
+
 StartCombat:
     ld hl, wShots
     ld bc, MAX_SHOTS * SHOT_SIZE
@@ -77,16 +95,7 @@ StartCombat:
     ld [wBalState], a
     ld [wHopSub], a
     ld [wFriendDone], a
-    ; the tier: the larger distance from screen (0, 0), around the wrap
-    ld a, [wRegionX]
-    call .dist
-    ld b, a
-    ld a, [wRegionY]
-    call .dist
-    cp b
-    jr nc, .far
-    ld a, b
-.far:
+    call HowFar                 ; the tier grows with the distance from home
     ld b, 0
 .div:
     cp TIER_STEP
@@ -142,12 +151,6 @@ StartCombat:
     ld [wBalTimer], a
     ld a, BAL_FLY
     ld [wBalState], a
-    ret
-.dist:                          ; |A| as a signed screen number
-    bit 7, a
-    ret z
-    cpl
-    inc a
     ret
 
 ; ---------------------------------------------------------------- each frame
@@ -521,7 +524,7 @@ ShotCritters:
     ld b, a
     ld a, [de]
     call AbsDiff
-    cp SHOT_HIT
+    call .near
     jr nc, .far
     ld a, [hl]
     add a, 8
@@ -530,9 +533,11 @@ ShotCritters:
     ld a, [de]
     dec de
     call AbsDiff
-    cp SHOT_HIT
+    call .near
     jr nc, .far
     pop hl
+    call Shielded
+    jr c, .blocked
     ; a hit
     push de
     push hl
@@ -564,7 +569,91 @@ ShotCritters:
 .next:
     ld hl, wTmp + 3
     inc [hl]
-    jr .loop
+    jp .loop
+.near:                          ; carry if A is near enough for a hit
+    ld b, a
+    ld a, [wGiant]
+    and a
+    ld a, b
+    jr z, .small
+    cp GIANT_SHOT
+    ret
+.small:
+    cp SHOT_HIT
+    ret
+.blocked:                       ; it bounces off: a tick, and the shot is gone
+    ld a, $61
+    ldh [rNR42], a
+    ld a, $21
+    ldh [rNR43], a
+    ld a, $80
+    ldh [rNR44], a
+    ld h, d
+    ld l, e
+    ld bc, 4
+    add hl, bc
+    ld [hl], 0
+    ret
+
+; Carry set if the critter whose record is at HL shrugs off the shot at DE: a
+; curled-up hedgehog, or a tortoise's shell from the front (not while it rests
+; after a leap, nor from above or below). Keeps HL, DE.
+Shielded:
+    ld a, [wGiant]
+    and a
+    ret nz
+    ld a, [wBiome]
+    cp FOREST
+    jr z, .hedgehog
+    cp DESERT
+    jr z, .tortoise
+    and a
+    ret
+.hedgehog:
+    push hl
+    inc hl
+    inc hl
+    ld a, [hl+]                 ; state
+    cp CR_REST
+    jr nz, .no
+    ld a, [hl+]                 ; timer
+    cp CURL_OPEN
+    jr c, .no
+    ld a, [hl]                  ; dir: 1 after a leap
+    and a
+    jr z, .no
+.yes:
+    pop hl
+    scf
+    ret
+.tortoise:
+    push hl
+    inc hl
+    inc hl
+    ld a, [hl]
+    cp CR_WANDER
+    jr z, .front
+    cp CR_WARN
+    jr nz, .no
+.front:
+    ld bc, 5
+    add hl, bc
+    ld c, [hl]                  ; facing: 0 right, 1 left
+    ld h, d
+    ld l, e
+    inc hl
+    inc hl
+    ld a, [hl]                  ; the shot's x step
+    and a
+    jr z, .no
+    rlca
+    and 1                       ; 1: flying left, so it meets one facing right
+    xor c
+    jr nz, .yes
+.no:
+    pop hl
+    and a
+    ret
 
 ; B damage to the critter whose record (or the wCX copy) is at HL.
 ; At 0 it calms down: giggles, shows a heart, and gives stars.
@@ -617,6 +706,26 @@ HurtCritter:
     ld hl, StarsPerCalm
     add hl, de
     ld a, [hl]
+    ld b, a
+    ld a, [wGiant]
+    and a
+    ld a, b
+    jr z, AddXP
+    ld a, [wBiome]              ; a giant: a ribbon in the album, and more stars
+    ld e, a
+    ld hl, wRibbons
+    add hl, de
+    ld [hl], 1
+    push bc
+    ld hl, SfxTreasure
+    call SfxPlay
+    pop bc
+    ld c, GIANT_STARS
+    xor a
+.stars:
+    add a, b
+    dec c
+    jr nz, .stars
     ; fall through
 
 ; A more stars. Each level up gives a skill point (up to MAX_LEVEL).

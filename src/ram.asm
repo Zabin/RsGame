@@ -81,6 +81,7 @@ wClockLo:       ds 1
 wLight:         ds 1            ; 0 day, 1 dusk or dawn, 2 night
 wShadeStep:     ds 1            ; BG palettes still to recolour in VBlank (6-1)
 wGroundPals:    ds 72           ; each biome's ground colours in this light (for borders)
+wGiant:         ds 1            ; a sleepy giant's room (one critter, 32x32)
 wPeekHere:      ds 1            ; Cuddle: the last critter is hiding behind a bush
 wSingPos:       ds 1            ; Cuddle: the next note of wMelody a flower sings
 wSingSfx:       ds 6            ; that note as a sound effect

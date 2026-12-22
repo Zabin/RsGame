@@ -1319,11 +1319,11 @@ g.press('start')
 g.tick(10)
 
 
-def burrow_screens(rnd, n, want=True):
+def burrow_screens(rnd, n, want=True, giant=False):
     out = []
     while len(out) < n:
         s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 256), rnd.randrange(256)
-        if (worldref.burrow(s, x, y) is not None) == want:
+        if (worldref.burrow(s, x, y) is not None) == want and (not want or worldref.giant(s, x, y) == giant):
             out.append((s, x, y))
     return out
 
@@ -1383,7 +1383,7 @@ for _ in range(3000):
     shut = any(cells[i] < 2 and i not in seen for i in range(80))
     crits = worldref.deep_critters(s, x, y, cells, up)
     near = any(max(abs(c // 10 - up // 10), abs(c % 10 - up % 10)) < 3 for c in crits)
-    if not ring or shut or treasure not in seen or near or len(set(crits)) != 3 \
+    if not ring or shut or treasure not in seen or near or len(set(crits)) != (1 if worldref.giant(s, x, y) else 3) \
             or any(cells[c] >= 2 for c in crits):
         bad.append((hex(s), x, y))
 check('rooms below: walled all round, nothing shut away, critters start 3 blocks from the way up '
@@ -2251,7 +2251,7 @@ g.tick(2)
 unseen = crit(g, 0)['state']
 g.between_frames(lambda: spot_at(24))
 g.tick(2)
-check('Adventure: at night critters notice from less far away', unseen == CR_WANDER and crit(g, 0)['state'] == CR_WARN,
+check('Adventure: at night critters notice from less far away', unseen == CR_WANDER and crit(g, 0)['state'] == 9,   # (a mouse: it runs first)
       (unseen, crit(g, 0)))
 g.between_frames(lambda: g.__setitem__('wMode', 0))
 g.go_to(8, 9)
@@ -2276,6 +2276,281 @@ g.between_frames(lambda: (g.__setitem__('wPlayerX', 84), g.__setitem__('wPlayerY
 g.tick(3)
 check('Cuddle: a bump wakes one with a heart', crit(g, 0)['state'] == CR_HAPPY and
       g.m[0xFE00 + 42] == art.SPR_HEART, crit(g, 0))
+g.stop(save=False)
+
+# ------------------------------------------------------------------ critter habits (Adventure)
+import balance  # noqa: E402
+
+CR_FLEE, CR_SLEEP = 9, 10
+MEADOW, BEACH, FOREST, MOUNTAIN, LAKE, VILLAGE, CAVE, DESERT, CASTLE = range(9)
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+g.set_seed(0x2468)
+SPOT = {}
+for y in range(4, 40):
+    for x in range(4, 40):
+        SPOT.setdefault(worldref.biome_at(0x2468, x, y), (x, y))
+
+
+def arena(g, biome, dx, dy=0, walls=(), **kw):
+    """One critter at (72, 56) on bare ground of this biome, the bunny (dx, dy) from it."""
+    if g['wBiome'] != biome:
+        g.go_to(*SPOT[biome])
+
+    def put():
+        for i in range(80):
+            g.m[SYMS['wCells'] + i] = 2 if i in walls else 0
+        g['wCritCount'], g['wTier'], g['wBalState'], g['wCarrotHere'], g['wBurrowHere'] = 1, 0, 0, 0, 0
+        g['wPlayerX'], g['wPlayerY'] = 72 + dx, 56 + dy
+        g['wHop'], g['wBlink'], g['wKnock'], g['wDropHere'], g['wFireCD'] = 0, 0, 0, 0, 0
+        g['wWeapon'], g['wFriendDone'] = 0, 0
+        for i in range(36):
+            g.m[SYMS['wShots'] + i] = 0
+        for i in range(9):
+            g.m[SYMS['wRanks'] + i] = 0
+        rec = dict(x=72, y=56, state=CR_WANDER, timer=0, dir=4, sx=0, sy=0, face=0, hp=5, flash=0)
+        rec.update(kw)
+        set_crit(g, 0, **rec)
+    g.between_frames(put)
+
+
+def watch(g, frames, until=None):
+    out = []
+    for _ in range(frames):
+        g.tick()
+        out.append(crit(g, 0))
+        if until and out[-1]['state'] == until:
+            break
+    return out
+
+
+def leap_of(biome, dx=30, dy=0):
+    """A whole leap from the "!": (warning frames, leap frames, where it went)."""
+    arena(g, biome, dx, dy, state=CR_WARN, timer=40)
+    g.between_frames(lambda: g.__setitem__('wBlink', 250))     # so a hit does not cut it short
+    log = watch(g, 160, CR_REST)
+    warn = [c for c in log if c['state'] == CR_WARN]
+    leap = [c for c in log if c['state'] == CR_LEAP]
+    return len(warn), len(leap), log[-1]['x'] - 72, log[-1]['y'] - 56
+
+
+leaps = {b: leap_of(b, 0, 30) for b in range(9) if b != BEACH}
+check('a leap is 32 pixels, a goat\'s 48, a frog\'s twice 32 (it stops at the edge of the screen)',
+      all(v[3] == (48 if b == MOUNTAIN else 56 if b == LAKE else 32) for b, v in leaps.items()), leaps)
+crab = leap_of(BEACH, 20, 30)
+check('a crab leaps only sideways', crab[2:] == (32, 0), crab)
+arena(g, LAKE, 30, state=CR_WARN, timer=2)
+dirs = {(c['sx'], c['sy']) for c in watch(g, 60) if c['state'] == CR_LEAP}
+check('a frog\'s second leap goes the way of the first', dirs == {(2, 0)}, dirs)
+arena(g, BEACH, 72, 56)
+log = watch(g, 300)
+check('crabs only walk sideways', {c['y'] for c in log} == {56} and len({c['x'] for c in log}) > 10)
+
+arena(g, VILLAGE, 52)
+log = watch(g, 200, CR_WARN)
+check('a cat creeps closer before it warns', log[-1]['state'] == CR_WARN and 72 + 52 - log[-1]['x'] < 28 and len(log) > 60,
+      (len(log), log[-1]))
+arena(g, CASTLE, 30)
+log = watch(g, 100, CR_WARN)
+ran = [c for c in log if c['state'] == CR_FLEE]
+check('a mouse runs away, then turns', len(ran) >= 30 and ran[-1]['x'] < 72 - 28 and log[-1]['state'] == CR_WARN and
+      log[-1]['face'] == 0, (len(ran), log[-1]))
+arena(g, CAVE, 60, walls=(35, 36, 45, 46), state=CR_WANDER, dir=0, timer=60)
+over = watch(g, 60)
+arena(g, FOREST, 60, walls=(35, 36, 45, 46), state=CR_WANDER, dir=0, timer=60)
+stopped = watch(g, 20)
+check('bats fly over obstacles, the others do not', max(c['x'] for c in over) > 84 and max(c['x'] for c in stopped) <= 72,
+      (over[-1], stopped[-1]))
+
+
+def shoot(g, biome, dx, dy, **kw):
+    """Hit points lost to one shot fired at it from (dx, dy) away."""
+    arena(g, biome, dx, dy, **kw)
+    aim = (4 if dx > 0 else 0) if dx else (6 if dy > 0 else 2)
+    g.between_frames(lambda: (g.__setitem__('wAim', aim), g.__setitem__('wFacing', int(dx > 0))))
+    g.press('b', 1)
+    g.tick(22)
+    return 5 - crit(g, 0)['hp']
+
+
+calm_dir = dict(state=CR_REST, timer=90)
+got = {
+    'curled': shoot(g, FOREST, 30, 0, dir=1, **calm_dir), 'rest before a leap': shoot(g, FOREST, 30, 0, dir=0, **calm_dir),
+    'uncurled': shoot(g, FOREST, 30, 0, state=CR_REST, timer=31, dir=1),
+    'shell': shoot(g, DESERT, 30, 0, state=CR_WARN, timer=60, face=0),
+    'shell left': shoot(g, DESERT, -30, 0, state=CR_WARN, timer=60, face=1),
+    'behind': shoot(g, DESERT, -30, 0, state=CR_WARN, timer=60, face=0),
+    'above': shoot(g, DESERT, 0, -30, state=CR_WARN, timer=60, face=0),
+    'tired': shoot(g, DESERT, 30, 0, face=0, dir=1, **calm_dir),
+    'cat': shoot(g, VILLAGE, 30, 0, state=CR_WARN, timer=60, face=0)}
+check('a curled-up hedgehog and the front of a tortoise\'s shell stop shots, nothing else does',
+      got == {k: int(k not in ('curled', 'shell', 'shell left')) for k in got}, got)
+
+rnd = random.Random(71)
+bad, leapt = [], set()
+for b in range(9):
+    g.tick(8)                   # the bunny may just have walked off the last one
+    g.settle()
+    g.go_to(*SPOT[b])
+    was, warned = {}, {}
+    for i in range(1500):
+        if i % 15 == 0:
+            for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+                g.pb.button_release(btn)
+            px, py = g['wPlayerX'], g['wPlayerY']
+            to = [d for d, ok in (('up', py > 20), ('down', py < 92), ('left', px > 20), ('right', px < 124)) if ok]
+            g.pb.button_press(rnd.choice(to))
+        g.tick()
+        if g['wBiome'] != b:
+            break
+        for k in range(g['wCritCount']):
+            c = crit(g, k)
+            if c['state'] == CR_LEAP and was.get(k) != CR_LEAP:
+                leapt.add(b)
+                if was.get(k) != CR_WARN or warned.get(k, 0) < 30:
+                    bad.append((b, i, k, was.get(k), warned.get(k)))
+            warned[k] = warned.get(k, 0) + 1 if c['state'] == CR_WARN else 0
+            was[k] = c['state']
+            if c['x'] > 144 or c['y'] > 112 or (b != CAVE and not crit_feet_clear(g, c)):
+                bad.append((b, i, k, c))
+for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+    g.pb.button_release(btn)
+check('in every biome, every first leap comes after a warning, and nothing gets stuck in a wall',
+      not bad and len(leapt) >= 7, (bad[:3], leapt))
+
+# ------------------------------------------------------------------ sleepy giants
+rnd = random.Random(72)
+picks = burrow_screens(rnd, 6, giant=True)
+bad = []
+for s, x, y in picks:
+    g.set_seed(s)
+    g.go_to(x, y)
+    tier = g['wTier']
+    through(g, quiet=False)
+    cells, up, treasure = worldref.room(s, x, y)
+    c = crit(g, 0)
+    want = (1, cells, up, treasure, 1, 1, (72, 56), balance.GIANT_HP * balance.CRITTER_HP[min(tier + 2, 5)])
+    got = (g['wGiant'], g.cells(), g['wBurrowY'] // 16 * 10 + g['wBurrowX'] // 16, g['wCarrotCell'], g['wUnder'],
+           g['wCritCount'], (c['x'], c['y']), c['hp'])
+    if got != want:
+        bad.append((hex(s), x, y, [k for k in range(8) if got[k] != want[k]], c))
+    through(g)
+    if g['wGiant'] or g['wUnder']:
+        bad.append('back up')
+check('giants\' rooms are as the reference says: no pillars, one critter, many hit points', not bad, bad[:3])
+rnd = random.Random(73)
+rooms = [(s, x, y) for s, x, y in ((rnd.randrange(1, 65536), rnd.randrange(256), rnd.randrange(256)) for _ in range(4000))]
+check('no giants within 8 screens of home, and 1 room in 3 further out',
+      not any(worldref.giant(s, x % 8, y % 8) for s, x, y in rooms) and
+      1100 < sum(worldref.giant(s, 8 + x % 120, y) for s, x, y in rooms) < 1550)
+
+s, x, y = picks[0]
+g.set_seed(s)
+g.go_to(x, y)
+through(g, quiet=False)
+giant_biome = g['wBiome']
+OBJS = (6, 7, 8, 9, 30, 31, 35, 36)
+g.tick(30)
+c = crit(g, 0)
+objs = [tuple(g.m[0xFE00 + 4 * k + j] for j in range(4)) for k in OBJS]
+check('the giant is drawn 32x32', {(o[1] - c['x'], o[0] - c['y'] - 8) for o in objs} == {(a, b) for a in (0, 8, 16, 24) for b in (0, 16)}
+      and len({o[2] for o in objs}) == 8, objs)
+
+
+def pixels(g, tile):
+    return [[(g.m[0x8000 + tile * 16 + 2 * r] >> (7 - p) & 1) + 2 * (g.m[0x8000 + tile * 16 + 2 * r + 1] >> (7 - p) & 1)
+             for p in range(8)] for r in range(8)]
+
+
+def sheet(g, first, cols, rows):
+    """The picture in 8x16-object order: tiles go down each column."""
+    out = [[0] * (8 * cols) for _ in range(8 * rows)]
+    for t in range(cols * rows):
+        for r, row in enumerate(pixels(g, first + t)):
+            for p, v in enumerate(row):
+                out[t % rows * 8 + r][t // rows * 8 + p] = v
+    return out
+
+
+ok = True
+for f in range(3):
+    small, big = sheet(g, art.SPR_CRITTER + 4 * f, 2, 2), sheet(g, art.GARDEN_TILES + 16 * f, 4, 4)
+    ok &= all(big[r][p] == small[r // 2][p // 2] for r in range(32) for p in range(32))
+check('... from the biome\'s own critter, twice the size', ok)
+g.pb.screen.image.save(os.path.join(TMP, 'giant.png'))
+
+rnd = random.Random(74)
+bad, warned, was, aim, leaps, hits, blink = [], 0, 0, None, 0, 0, 0
+for i in range(3000):
+    if i % 15 == 0:
+        for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+            g.pb.button_release(btn)
+        g.pb.button_press(rnd.choice(('up', 'down', 'left', 'right')))
+    g.tick()
+    c = crit(g, 0)
+    if c['state'] == CR_LEAP and was != CR_LEAP:
+        leaps += 1
+        if was != CR_WARN or warned < 70 or (c['sx'], c['sy']) != aim:
+            bad.append((i, was, warned, aim, c))
+    if c['state'] == CR_WARN and c['timer'] == balance.GIANT_AIM - 2:
+        aim = (c['sx'], c['sy'])
+    warned = warned + 1 if c['state'] == CR_WARN else 0
+    was = c['state']
+    hits += g['wBlink'] > blink
+    blink = g['wBlink']
+    if not (24 <= c['x'] <= 120 and 24 <= c['y'] <= 88) or not feet_clear(g):
+        bad.append((i, c))
+for btn in ('up', 'down', 'left', 'right', 'a', 'b'):
+    g.pb.button_release(btn)
+check('a giant warns long, picks its spot well before it leaps, and stays off the walls', not bad and leaps > 5, (bad[:3], leaps))
+check('a giant\'s bump is like any other: the game goes on', hits > 0 and g['wGameState'] == 1, hits)
+
+ribbons = SYMS['wRibbons']
+
+
+def one_shot_left():
+    g['wPlayerX'], g['wPlayerY'], g['wAim'], g['wFacing'] = 24, 60, 0, 0
+    g['wHop'], g['wKnock'], g['wFireCD'], g['wBlink'], g['wWeapon'] = 0, 0, 0, 0, 0
+    g['wLevel'], g['wXP'], g['wTier'] = 10, 0, 3
+    set_crit(g, 0, x=72, y=56, state=CR_REST, timer=200, hp=1, flash=0)
+
+
+g.between_frames(one_shot_left)
+g.hold('b', 40)
+c = crit(g, 0)
+check('calming a giant leaves a ribbon and four critters\' stars',
+      c['hp'] == 0 and g.m[ribbons + giant_biome] == 1 and g['wXP'] == balance.GIANT_STARS * balance.STARS_PER_CALM[3],
+      (c, g['wXP'], [g.m[ribbons + b] for b in range(9)]))
+g.tick(60)
+zz = max(g.m[0xFE00 + 42] == art.SPR_ZZZ and g.m[0xFE00 + 40] > 0 for _ in range(130) if g.tick() or True)
+c = crit(g, 0)
+check('... and it falls asleep where it is', c['state'] == CR_SLEEP and zz and g['wFollowers'] == 0 and
+      objs[0][2] != g.m[0xFE00 + 26], c)
+g.pb.screen.image.save(os.path.join(TMP, 'giant-asleep.png'))
+g.between_frames(lambda: (g.__setitem__('wDugCount', 0), g.__setitem__('wDugIdx', 0)))  # (its treasure may be taken)
+through(g, quiet=False)
+through(g, quiet=False)
+check('come back and it is still asleep', g['wGiant'] == 1 and crit(g, 0)['state'] == CR_SLEEP and crit(g, 0)['hp'] == 0,
+      crit(g, 0))
+through(g, quiet=False)
+open_album(g)
+at = 0x9800 + (3 + 4 * (giant_biome // 3)) * 32 + 4 + 7 * (giant_biome % 3)
+check('the album shows the ribbon', [a for a in range(0x9800, 0x9800 + 512) if g.m[a] == art.RIBBON_TILE] == [at])
+g.pb.screen.image.save(os.path.join(TMP, 'ribbon.png'))
+g.press('b')
+g.tick(10)
+g.go_to(1, 0)
+g.go_to(0, 0)
+g.between_frames(lambda: g.__setitem__('wCritCount', 0))
+first = art.GARDEN_TILES * 16
+rom = open(ROM, 'rb').read()
+check('the garden\'s flowers are back at home', bytes(g.m[0x8000 + first + i] for i in range(28 * 16)) ==
+      rom[SYMS['TileData'] + first:SYMS['TileData'] + first + 28 * 16])
+g.stop(save=True)
+g = Game(keep_save=True)
+check('ribbons are saved', g.m[ribbons + giant_biome] == 1)
 g.stop(save=False)
 
 # ------------------------------------------------------------------ original Game Boy

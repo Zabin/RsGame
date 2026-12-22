@@ -246,7 +246,7 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
 
-## Plan: three players and ten features (rounds A to D built)
+## Plan: three players and ten features (all built)
 
 Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
 order, one pull request per round, tests green after each.
@@ -319,15 +319,15 @@ order, one pull request per round, tests green after each.
   Rooms below keep their own dim. On an original Game Boy only the critters
   change.
 
-### Round E: a deeper Adventure
+### Round E: a deeper Adventure (built Dec 22)
 - **9. Critter habits.** One per biome: chick hops about, crab scuttles
   sideways, hedgehog curls up after a leap, goat leaps further, frog leaps
   twice, cat creeps closer first, bat flies over walls, tortoise blocks shots
   from the front, mouse runs away then turns. Always "!" before the first leap;
   the frog's second leap goes the same way, so one step aside dodges both.
 - **10. Sleepy giants.** Some rooms 8 or more screens out hold one 32x32
-  critter instead of three. It is slow, warns for longer, and takes about three
-  critters' worth of calming; then it falls asleep and leaves a ribbon on that
+  critter instead of three. It is slow, warns for longer, and has six times a
+  critter's hit points (every bubble of a wide burst hits it); then it falls asleep and leaves a ribbon on that
   biome's place in the album. A hit still drops one carrot. No game over.
 
 ### Limits to plan around

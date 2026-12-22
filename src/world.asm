@@ -106,6 +106,8 @@ GenRegion:
     xor a
 .home:
     ld [wIsHome], a
+    xor a
+    ld [wGiant], a
     call BiomeAt
     ld [wBiome], a
     ld a, [wUnder]              ; in the room below this screen
@@ -310,6 +312,23 @@ CellXY:
 ; each with an arm to the right or below, a few decorations, the way up in one
 ; inside corner and the treasure in the opposite one. Mirrors worldref.room().
 GenRoom:
+    call HowFar                 ; far from home, some rooms hold a giant
+    cp GIANT_FAR
+    jr c, .small
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    ld d, SALT_GIANT
+    call RngFor
+    call Rand
+    ld e, GIANT_ODDS
+    call ModE
+    and a
+    jr nz, .small
+    inc a
+    ld [wGiant], a
+.small:
     ld a, [wRegionX]
     ld b, a
     ld a, [wRegionY]
@@ -354,15 +373,19 @@ GenRoom:
     ld d, 0
     ld hl, wCells
     add hl, de
-    ld [hl], 2
     call Rand
     and 1
     ld de, 1                    ; its arm: right ...
     jr nz, .arm
     ld de, 10                   ; ... or below
 .arm:
+    ld a, [wGiant]              ; a giant needs the space: no pillars
+    and a
+    jr nz, .open
+    ld [hl], 2
     add hl, de
     ld [hl], 2
+.open:
     pop hl
     pop bc
     dec b
