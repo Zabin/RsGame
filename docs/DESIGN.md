@@ -355,6 +355,12 @@ order, one pull request per round, tests green after each.
 - **Lullabies.** At night, and beside a sleeping giant, the tune plays slower and softer.
 - **Gifts.** A treasure or a new bloom leaves the other two players a box of 3 carrots.
 
+### Round G: the crown (built Dec 22)
+- A full treasure album gives a party on every visit home too, and critters hop at parties.
+- **The grand finale.** Every treasure, every ribbon and all 8 blooms: the bunny wears a
+  little crown, on every screen. It stays when a new world empties the album, as a
+  trophy; the golden fur still goes with the album.
+
 ### Decisions made without David (Dec 22, at David's request)
 - **The album resets with a new world.** As David chose before: each world is its own hunt.
   Ribbons go with it. The garden, visitors, gifts and best count stay.

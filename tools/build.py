@@ -89,6 +89,7 @@ def generate_data():
             f'DEF SALT_BURROW EQU ${worldref.SALT_BURROW:02X}',
             f'DEF GIANT_TILES EQU {art.GARDEN_TILES}',
             f'DEF GARDEN_TILES EQU {art.GARDEN_TILES}',
+            f'DEF SPR_CROWN EQU {art.SPR_CROWN}',
             f'DEF RIBBON_TILE EQU {art.RIBBON_TILE}',
             f'DEF SALT_GIANT EQU ${worldref.SALT_GIANT:02X}',
             f'DEF GIANT_CELL EQU {worldref.GIANT_CELL}',

@@ -116,18 +116,21 @@ MainLoop:
     cp STATE_ALBUM
     jr z, .album
     call TitleUpdate
-    jr MainLoop
+    jr EndFrame
 .album:
     call AlbumUpdate
-    jr MainLoop
+    jr EndFrame
 .tree:
     call TreeUpdate
-    jr MainLoop
+    jr EndFrame
 .map:
     call MapUpdate
-    jr MainLoop
+    jr EndFrame
 .play:
     call PlayUpdate
+    jr EndFrame
+EndFrame:
+    call DrawCrown
     jr MainLoop
 
 ; Screen writes that must happen in VBlank, done first thing in the frame.

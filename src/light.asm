@@ -187,6 +187,9 @@ Shade:
 ; Carry set if the critter in wCX... is dozing: Cuddle, at night, left alone.
 ; Keeps BC, DE, HL.
 Dozing:
+    ld a, [wParty]              ; nobody sleeps through a party
+    and a
+    ret nz
     ld a, [wMode]
     and a
     ret nz

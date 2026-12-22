@@ -1265,6 +1265,23 @@ DrawCritter:
     and a
     jp nz, DrawGiant
     ld d, 0                     ; how high it is off the ground
+    ld a, [wParty]              ; a party at home: they all hop, each in its own time
+    and a
+    jr z, .noparty
+    ld a, [wCState]
+    cp CR_WARN
+    jr z, .noparty
+    cp CR_LEAP
+    jr z, .noparty
+    ld a, [wCIdx]
+    add a, a
+    add a, a
+    ld e, a
+    ld a, [wFrame]
+    add a, e
+    and 15
+    jp .lift
+.noparty:
     call Dozing
     jp c, .nolift
     call Habit
