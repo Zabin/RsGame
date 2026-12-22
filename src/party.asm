@@ -18,7 +18,10 @@ PartyCheck:
     ld a, [hl]
     ld [hl], b
     cp b
-    jr c, .party                ; more than last time
+    jr nc, .same
+    call SendGifts              ; more than last time
+    jr .party
+.same:
     ld a, b
     cp GARDEN_SPOTS_EACH
     jr z, .party
@@ -80,4 +83,102 @@ PartyTick:
     ld [wBurstY], a
     ld a, BURST_LEN
     ld [wBurstT], a
+    ret
+
+; ---------------------------------------------------------------- gifts
+; A treasure taken, or a new full bloom, puts a gift box in the garden for each
+; of the other two players: GIFT_CARROTS carrots a gift, up to 7 waiting. Kept
+; in bits 1-3 of wGuests + player.
+
+DEF GIFT_CARROTS EQU 3
+DEF GIFT_X EQU 76               ; on the top row, between columns 4 and 5: always
+DEF GIFT_Y EQU 0                ; open, and no garden spot
+DEF GIFT_OAM EQU 148
+
+SendGifts:
+    ld hl, wGuests
+    ld b, 0
+.player:
+    ld a, [wPlayer]
+    cp b
+    jr z, .next
+    ld a, [hl]
+    and $0E
+    cp $0E
+    jr z, .next                 ; no room for more
+    inc [hl]
+    inc [hl]
+.next:
+    inc hl
+    inc b
+    ld a, b
+    cp 3
+    jr nz, .player
+    ret
+
+; HL = this player's byte, A = its gifts x 2 (Z if none, or if not at home).
+Gifts:
+    ld a, [wPlayer]
+    ld e, a
+    ld d, 0
+    ld hl, wGuests
+    add hl, de
+    ld a, [wIsHome]
+    and a
+    ret z
+    ld a, [hl]
+    and $0E
+    ret
+
+; Every frame of play: walk onto the box and it opens.
+GiftTick:
+    call Gifts
+    ret z
+    ld c, a
+    ld a, [wPlayerX]
+    add a, 4
+    ld b, GIFT_X
+    call Near
+    ret nc
+    ld a, [wPlayerY]
+    ld b, GIFT_Y
+    call Near
+    ret nc
+    ld a, [hl]
+    and 1
+    ld [hl], a
+    srl c
+    ld a, c
+    add a, a
+    add a, c                    ; x GIFT_CARROTS
+    ld c, a
+.carrot:
+    push bc
+    call PickCarrot
+    pop bc
+    dec c
+    jr nz, .carrot
+    ld a, PARTY_LEN / 2
+    ld [wParty], a
+    ld hl, SfxTreasure
+    call SfxPlay
+    jp SaveGame
+
+DrawGift:
+    call Gifts
+    ld hl, ShadowOAM + GIFT_OAM
+    jr nz, .show
+    ld [hl], 0
+    ret
+.show:
+    ld a, [wFrame]              ; it wobbles
+    and 16
+    swap a
+    add a, GIFT_Y + 16
+    ld [hl+], a
+    ld a, GIFT_X + 8
+    ld [hl+], a
+    ld a, SPR_CAPSULE
+    ld [hl+], a
+    ld [hl], $13                ; the gift's palette
     ret

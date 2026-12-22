@@ -2134,7 +2134,7 @@ here = g['wBiome']
 g.between_frames(lambda: [set_crit(g, k, hp=0, state=CR_WANDER, timer=10) for k in range(g['wCritCount'])])
 g.tick(3)
 check('calming a whole room sends its critter to the garden',
-      [g.m[SYMS['wGuests'] + b] for b in range(9)] == [int(b == here) for b in range(9)])
+      [g.m[SYMS['wGuests'] + b] & 1 for b in range(9)] == [int(b == here) for b in range(9)])
 through(g)
 g.stop(save=True)
 g = Game(keep_save=True)
@@ -2601,6 +2601,66 @@ for n, words in ((9, 'ALL NINE RIBBONS'), (3, 'RIBBONS 3 OF 9'), (0, '')):
         g.pb.screen.image.save(os.path.join(TMP, 'ribbons.png'))
     g.press('b')
     g.tick(10)
+g.stop(save=False)
+
+# ------------------------------------------------------------------ gifts between players
+def gifts(g):
+    return [g.m[SYMS['wGuests'] + p] >> 1 for p in range(3)]
+
+
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+check('no gift to begin with', gifts(g) == [0, 0, 0] and g.m[0xFE00 + 148] == 0)
+s, x, y = burrow_screens(random.Random(76), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+through(g)
+stand(g, g['wCarrotX'], g['wCarrotY'])
+g.tick(4)
+check('a treasure sends a gift to each of the other two players', gifts(g) == [0, 1, 1], gifts(g))
+set_guests(g, {0, 1})
+g.between_frames(lambda: [g.m.__setitem__(SYMS['wGuests'] + p, v) for p, v in enumerate((1, 1 | 2 * 7, 2 * 2))])
+through(g)
+g.between_frames(lambda: (g.__setitem__('wPickedHi', 0), g.__setitem__('wPickedLo', 0x30), g.__setitem__('wPartied', 0)))
+g.go_to(0, 0)
+g.tick(3)
+check('a new full bloom sends one too, up to 7, and visitors are kept',
+      gifts(g) == [0, 7, 3] and [g.m[SYMS['wGuests'] + p] & 1 for p in range(3)] == [1, 1, 0] and visitors(g) == [0, 1],
+      (gifts(g), visitors(g)))
+check('the sender sees no box', g.m[0xFE00 + 148] == 0)
+g.go_to(1, 0)
+g.go_to(0, 0)
+check('the same bloom is not sent twice', gifts(g) == [0, 7, 3], gifts(g))
+g.stop(save=True)
+g = Game(keep_save=True)
+pick(g, 2)
+g.press('start')
+g.tick(10)
+had, ever = carrots(g), picked_all(g)[2]
+g.tick(5)
+check('after power-off the box waits at home for player 3, in Cuddle too', g['wMode'] == 0 and gifts(g)[2] == 3 and
+      g.m[0xFE00 + 150] == art.SPR_CAPSULE and g.m[0xFE00 + 149] == 84)
+g.pb.screen.image.save(os.path.join(TMP, 'gift.png'))
+g.press('select')
+g.tick(12)
+check('the box is not on the map', g.m[0xFE00 + 148] == 0)
+g.press('b')
+g.tick(12)
+g.between_frames(lambda: (g.__setitem__('wCritCount', 0), g.__setitem__('wCarrotHere', 0)))
+stand(g, 72, 0)
+check('walk onto it: 3 carrots a gift, and a party', gifts(g) == [0, 7, 0] and carrots(g) == had + 9 and
+      g['wParty'] > 0 and g.m[0xFE00 + 148] == 0, (gifts(g), carrots(g), had, g['wParty']))
+g.tick(60)
+g.pb.screen.image.save(os.path.join(TMP, 'party.png'))
+g.stop(save=True)
+g = Game(keep_save=True)
+check('an opened gift is gone for good', gifts(g) == [0, 7, 0], gifts(g))
+g['wPartied'] = 8
+g.hold('select', 250)
+g.tick(10)
+check('a new world does not celebrate old blooms again', g['wPartied'] == 8)
 g.stop(save=False)
 
 # ------------------------------------------------------------------ lullabies

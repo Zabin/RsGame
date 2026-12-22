@@ -161,6 +161,7 @@ PlayUpdate:
     call TrailTick
     call ThinkCritters
     call PartyTick
+    call GiftTick
     jp UpdateSprites
 
 ; Carry set if the bunny stands on a burrow (or, below, the way up), on the ground.
@@ -469,6 +470,7 @@ TakeTreasure:
     dec c
     jr nz, .stars
     call AddXP
+    call SendGifts
     ld a, 1
     ld [wHudDirty], a
     ld a, [wBiome]              ; into the album
@@ -581,6 +583,7 @@ Near:
 
 ; Every sprite of the play screen.
 UpdateSprites:
+    call DrawGift
     ld a, [wPlayerX]
     ld b, a
     ld a, [wPlayerY]

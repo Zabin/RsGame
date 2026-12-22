@@ -19,6 +19,7 @@ src/scroll.asm    drawing blocks at the screen's origin, smooth scrolling to the
 src/map.asm       the Select map (STATE_MAP)
 src/garden.asm    the family garden on the home screen (0, 0) and its visitors
 src/light.asm     day and night
+src/party.asm     parties and gift boxes on the home screen
 src/album.asm     the treasure album (STATE_ALBUM, Select on the map in Adventure), the golden bunny
 src/render.asm    LCD, palettes, biome tiles, HUD, text
 src/sound.asm     seeded melody + bass, sound effects
@@ -120,6 +121,13 @@ tests/test_game.py headless PyBoy checks
   garden's and visitors', so `LoadBiomeTiles` puts the garden back at home. It uses the
   objects at bytes 24-39, 120-127 and 140-147. Calmed: CR_SLEEP, and a ribbon
   (`wRibbons`, tile 254) beside that biome's treasure in the album.
+- Parties and gifts (`src/party.asm`), home screen, both modes. `PartyCheck` runs in
+  `EnterRegion`: a new full bloom (`wPartied`, kept by a new world like `wPicked`), all
+  8 blooms, or all nine ribbons. A treasure or a new bloom sends the other two players a
+  gift (`SendGifts`): bits 1-3 of the first three `wGuests` bytes, so bit 0 alone is
+  the visitor: mask it. The box is the object at byte 148.
+- `Lullaby` (sound.asm): at night above ground, and beside a sleeping giant, the same
+  tune plays slower and softer.
 - The map's burrows (`BurrowOpen`) repeat the draws of `GenMaze` and `GenBurrow`
   without building the screen: change them together.
 - In Cuddle a bumped critter giggles, then becomes CR_FOLLOW, and hops with the bunny.
@@ -140,7 +148,7 @@ tests/test_game.py headless PyBoy checks
   56 title bunny / tree cursor, 64-87 shots (one object each), 88 balloon or
   gift, 92 level-up star, 96-119 the star burst when a critter is calmed,
   120 a room's third critter (`CritOam`), 128 its icon (`IconOam`), 132 the
-  burrow. `MapSprites`/`ScrollSprites` hide 35 objects from object 2.
+  burrow. `MapSprites`/`ScrollSprites` hide 36 objects from object 2.
 - Calmed critters in Adventure become CR_FOLLOW and walk behind the bunny in
   a line: `TrailTick` keeps the bunny's last 64 steps in `wTrail`, and
   friend k stands FOLLOW_GAP*(k+1) steps back (`wCDir` holds k). Friends

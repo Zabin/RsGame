@@ -108,7 +108,7 @@ PickGuests:
     add hl, bc
     pop bc
     ld a, [hl]
-    and a
+    and 1
     jr z, .next
     ld hl, wGuestN
     ld a, [hl]

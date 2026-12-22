@@ -348,3 +348,19 @@ order, one pull request per round, tests green after each.
   match the melody; palette writes stay inside VBlank; the grey Game Boy.
 - **E:** every first leap follows a warning; playbots before and after, with
   careful bots staying near today's 0.5 hits a minute.
+
+### Round F: reasons to come home (built Dec 22)
+- **Parties.** A new full bloom in the garden, all 8 blooms, or all nine ribbons give a
+  fanfare and bursts of stars at home. The album counts ribbons too.
+- **Lullabies.** At night, and beside a sleeping giant, the tune plays slower and softer.
+- **Gifts.** A treasure or a new bloom leaves the other two players a box of 3 carrots.
+
+### Decisions made without David (Dec 22, at David's request)
+- **The album resets with a new world.** As David chose before: each world is its own hunt.
+  Ribbons go with it. The garden, visitors, gifts and best count stay.
+- **#40 stays open; round F goes on top of it.** It needs a person to play it, which bots
+  can't stand in for. The commits are separate, so either part can be changed or undone.
+- **The lullaby is the biome's own tune, slowed,** not a new one: the singing flowers
+  still match it, and it costs almost no space.
+- **Parties are only a look,** so Cuddle gets them too and nobody has to replay for stars.
+- **Gifts can't be farmed:** a bloom is sent once even after a new world, and at most 7 wait.

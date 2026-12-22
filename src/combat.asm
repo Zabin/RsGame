@@ -909,7 +909,7 @@ FriendTick:
     ld hl, wGuests
     ld d, 0
     add hl, de
-    ld [hl], 1
+    set 0, [hl]
 .list:
     call FriendList
     ld c, 8
