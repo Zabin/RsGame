@@ -100,6 +100,10 @@ tests/test_game.py headless PyBoy checks
 - The map's burrows (`BurrowOpen`) repeat the draws of `GenMaze` and `GenBurrow`
   without building the screen: change them together.
 - In Cuddle a bumped critter giggles, then becomes CR_FOLLOW, and hops with the bunny.
+  About 1 Cuddle screen in 6 has one more critter, the last, in CR_PEEK: behind an
+  obstacle (sprite priority bit) until the bunny is near (`GenPeek`/`worldref.peek`).
+  Landing a hop on a decoration or garden flower plays the next note of `wMelody`
+  (`SingNote`) as a sound effect built in RAM.
 - Tests: a tick ends while the game is still filling ShadowOAM; read $FE00 for
   what is really on the screen.
 - The treasure album: `wTreasures` has a byte per biome, set in `TakeTreasure`,

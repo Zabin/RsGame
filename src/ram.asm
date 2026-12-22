@@ -72,6 +72,9 @@ wFamEnd:
 wSum:           ds 2            ; the checksum of the block being saved
 wIsHome:        ds 1            ; this is screen (0, 0), where the family garden is
 wOldHome:       ds 1
+wPeekHere:      ds 1            ; Cuddle: the last critter is hiding behind a bush
+wSingPos:       ds 1            ; Cuddle: the next note of wMelody a flower sings
+wSingSfx:       ds 6            ; that note as a sound effect
 wPalBuf:        ds 32           ; BG palettes 1-4 as they should look now
 wMapBiome:      ds 1
 wMapMarkN:      ds 1            ; map: burrows whose treasure the album lacks,

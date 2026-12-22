@@ -11,7 +11,8 @@ There are two ways to play, picked on the title screen:
 
 - **Cuddle (the heart):** for a toddler. Critters wander about and giggle
   with a heart when the bunny bumps them, then follow it in a line and hop when
-  it hops. Nothing can hurt the bunny.
+  it hops. Some hide behind a bush and play peekaboo. Hopping on flowers, shells
+  and the like plays the tune, note by note. Nothing can hurt the bunny.
 - **Adventure (the star):** for a parent. A little top-down shooter: blow
   soap bubbles at critters until they calm down and become friends. A
   critter that sees the bunny stops, shows "!", then leaps; hop over it or

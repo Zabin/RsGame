@@ -246,7 +246,7 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
 
-## Plan: three players and ten features (rounds A and B built)
+## Plan: three players and ten features (rounds A to C built)
 
 Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
 order, one pull request per round, tests green after each.
@@ -299,7 +299,7 @@ order, one pull request per round, tests green after each.
 - **8. Treasure map (Adventure).** The map marks the burrows on its 9x7
   screens; ones in a biome missing from the album blink. A closed one has no mark.
 
-### Round C: toddler delights
+### Round C: toddler delights (built Dec 22)
 - **5. Singing flowers (Cuddle).** Landing a hop on a decoration plays the next
   note of `wMelody` as a sound effect.
 - **7. Peekaboo (Cuddle).** On about 1 screen in 6 a critter hides behind an

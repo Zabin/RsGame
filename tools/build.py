@@ -78,6 +78,8 @@ def generate_data():
             f'DEF SPR_CAPSULE EQU {art.SPR_CAPSULE}',
             f'DEF SPR_TREASURE EQU {art.SPR_TREASURE}',
             f'DEF SPR_BURROW EQU {art.SPR_BURROW}',
+            f'DEF SALT_PEEK EQU ${worldref.SALT_PEEK:02X}',
+            f'DEF PEEK_ODDS EQU {worldref.PEEK_ODDS}',
             f'DEF SALT_BURROW EQU ${worldref.SALT_BURROW:02X}',
             f'DEF SALT_DEEP EQU ${worldref.SALT_DEEP:02X}',
             f'DEF SALT_DEEP_CRITTER EQU ${worldref.SALT_DEEP_CRITTER:02X}',

@@ -26,6 +26,8 @@ SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
 SALT_BALLOON = 0xD1
 SALT_MAZE = 0x6E
 SALT_BURROW = 0x8B
+SALT_PEEK = 0x47
+PEEK_ODDS = 6            # Cuddle: 1 screen in this many has a critter playing peekaboo
 SALT_DEEP = 0x29                 # the room under a burrow
 SALT_DEEP_CRITTER = SALT_CRITTER ^ 0x80
 MAX_CRITTERS = 3                 # one or two on a screen, three in a room below
@@ -307,6 +309,22 @@ def critters(seed, x, y, cells):
             cell = (cell + 1) % (COLS * ROWS)
         out.append(cell)
     return out
+
+
+def peek(seed, x, y, cells):
+    """Cuddle: the obstacle a critter hides behind on this screen, with open
+    ground above it for its ears, or None. Never at home."""
+    if (x & 255, y & 255) == (0, 0):
+        return None
+    r = rng_for(seed, x, y, SALT_PEEK)
+    if r.next() % PEEK_ODDS:
+        return None
+    cell = r.next() % (COLS * ROWS)
+    for _ in range(COLS * ROWS):
+        if cell >= COLS and cells[cell] >= 2 and cells[cell - COLS] < 2:
+            return cell
+        cell = (cell + 1) % (COLS * ROWS)
+    return None
 
 
 def balloon(seed, x, y):

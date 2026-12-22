@@ -25,6 +25,9 @@ DEF CR_REST     EQU 5           ; a pause before wandering again
 DEF CR_DIZZY    EQU 6           ; adventure: hurt by THORNS, upside down
 DEF CR_FOLLOW   EQU 7           ; a friend: follows the bunny in a line
 
+DEF CR_PEEK     EQU 8           ; cuddle: behind a bush, its ears showing
+
+DEF PEEK_RANGE  EQU 30
 DEF HAPPY_LEN   EQU 48
 DEF WARN_LEN    EQU 40
 DEF LEAP_LEN    EQU 16
@@ -107,7 +110,84 @@ GenCritters:
     ld b, a
     ld a, [wCritCount]
     cp b
-    jr nz, .next
+    jp nz, .next
+    ; fall through
+
+; Cuddle: on about 1 screen in PEEK_ODDS (never home) one more critter hides
+; behind an obstacle with open ground above it. Mirrors worldref.peek().
+GenPeek:
+    xor a
+    ld [wPeekHere], a
+    ld a, [wMode]
+    ld b, a
+    ld a, [wUnder]
+    or b
+    ld b, a
+    ld a, [wIsHome]
+    or b
+    ret nz
+    ld a, [wRegionX]
+    ld b, a
+    ld a, [wRegionY]
+    ld c, a
+    ld d, SALT_PEEK
+    call RngFor
+    call Rand
+    ld e, PEEK_ODDS
+    call ModE
+    and a
+    ret nz
+    call Rand
+    ld e, 80
+    call ModE
+    ld c, a
+    ld b, 80
+.try:
+    ld a, c
+    cp 10
+    jr c, .no
+    ld e, a
+    ld d, 0
+    ld hl, wCells
+    add hl, de
+    ld a, [hl]
+    cp 2
+    jr c, .no
+    ld de, $FFF6                ; the block above: -10
+    add hl, de
+    ld a, [hl]
+    cp 2
+    jr c, .here
+.no:
+    inc c
+    ld a, c
+    cp 80
+    jr c, .inside
+    ld c, 0
+.inside:
+    dec b
+    jr nz, .try
+    ret                         ; nothing to hide behind
+.here:
+    ld a, 1
+    ld [wPeekHere], a
+    ld a, [wCritCount]
+    ld [wCIdx], a
+    ld e, a
+    inc a
+    ld [wCritCount], a
+    ld d, 0
+    ld hl, wCritCell
+    add hl, de
+    ld [hl], c
+    ld a, c
+    call CellXY
+    call CritterPtr
+    ld [hl], d
+    inc hl
+    ld a, e
+    sub 11                      ; its head over the top
+    ld [hl], a
     ret
 
 ; Block number A into row B and column A.
@@ -248,6 +328,16 @@ StartCritters:
     inc hl
     dec c
     jr nz, .loop
+    ld a, [wPeekHere]
+    and a
+    ret z
+    ld a, [wCritCount]
+    dec a
+    ld [wCIdx], a
+    call CritterPtr
+    inc hl
+    inc hl
+    ld [hl], CR_PEEK
     ret
 
 ; ---------------------------------------------------------------- records
@@ -433,7 +523,20 @@ CritterThink:
     jp z, CrDizzy
     cp CR_FOLLOW
     jp z, CrFollow
-    ret
+    cp CR_PEEK
+    ret nz
+    ; hiding: when the bunny comes up, out it pops
+    ld e, PEEK_RANGE
+    call BunnyWithin
+    ret nc
+CuddleBump:
+    ld a, CR_HAPPY
+    ld [wCState], a
+    ld a, HAPPY_LEN
+    ld [wCTimer], a
+    call FaceBunny
+    ld hl, SfxGiggle
+    jp SfxPlay
 
 ; A calmed critter takes the next place in the line behind the bunny.
 JoinLine:
@@ -584,14 +687,8 @@ CrWander:
 .cuddle:
     ld e, HUG_RANGE             ; cuddle: a bump makes it happy
     call BunnyWithin
-    jr nc, .walk
-    ld a, CR_HAPPY
-    ld [wCState], a
-    ld a, HAPPY_LEN
-    ld [wCTimer], a
-    call FaceBunny
-    ld hl, SfxGiggle
-    jp SfxPlay
+    jp c, CuddleBump
+    jr .walk
 .adventure:
     ld e, SPOT_RANGE            ; adventure: too close, so warn first
     call BunnyWithin
@@ -864,6 +961,14 @@ DrawCritter:
     ld a, [wCTimer]
     jr .lift
 .notleap:
+    cp CR_PEEK
+    jr nz, .notpeek
+    ld a, [wFrame]              ; its ears bob up and down
+    and 32
+    jr z, .nolift
+    ld d, $FD
+    jr .nolift
+.notpeek:
     cp CR_FOLLOW
     jr nz, .nothop
     ld a, [wMode]               ; Cuddle: friends hop when the bunny does
@@ -927,6 +1032,10 @@ DrawCritter:
     ld e, $32                   ; mirrored
 .noflip:
     ld a, [wCState]
+    cp CR_PEEK
+    jr nz, .infront
+    set 7, e                    ; behind the bush
+.infront:
     cp CR_DIZZY
     jr nz, .draw
     ld a, e

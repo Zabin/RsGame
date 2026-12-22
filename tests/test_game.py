@@ -619,18 +619,97 @@ g.press('start')
 g.tick(3)
 
 # ------------------------------------------------------------------ critters (Cuddle)
-ok, bad = True, None
+ok, bad, peeks = True, None, 0
 for _ in range(40):
     s, x, y = random.randrange(65536), random.randrange(256), random.randrange(256)
     g.set_seed(s)
     g.go_to(x, y)
     _, cells, _ = worldref.region(s, x, y)
     want = worldref.critters(s, x, y, cells)
+    hiding = worldref.peek(s, x, y, cells)
+    want += [hiding] if hiding is not None else []
+    peeks += hiding is not None
     got = [g.m[SYMS['wCritCell'] + i] for i in range(g['wCritCount'])]
-    if got != want:
+    if got != want or g['wPeekHere'] != (hiding is not None):
         ok, bad = False, (hex(s), x, y, got, want)
         break
-check('critters start where the reference says (40 screens)', ok, bad)
+check('critters start where the reference says, peekaboo ones too (40 screens)', ok and peeks, bad)
+
+# peekaboo: hiding behind a bush until the bunny comes up
+rnd = random.Random(51)
+CR_PEEK = 8
+while True:
+    s, x, y = rnd.randrange(1, 65536), rnd.randrange(256), rnd.randrange(1, 256)
+    _, cells, _ = worldref.region(s, x, y)
+    hiding = worldref.peek(s, x, y, cells)
+    if hiding is not None and cells[hiding - 10] == 0:
+        break
+g.set_seed(s)
+g.go_to(x, y)
+k = g['wCritCount'] - 1
+
+
+def far_away():
+    g['wPlayerX'], g['wPlayerY'] = (hiding % 10 * 16 + 80) % 144, 112 if hiding < 40 else 0
+
+
+g.between_frames(far_away)
+g.tick(40)
+c = crit(g, k)
+check('Cuddle: a hiding critter is behind its bush, ears over the top',
+      c['state'] == CR_PEEK and (c['x'], c['y'] + 11) == (hiding % 10 * 16, hiding // 10 * 16) and
+      g.m[0xFE00 + (24, 32, 120)[k] + 3] & 0x80, (c, hiding))
+g.pb.screen.image.save(os.path.join(TMP, 'peek.png'))
+g.between_frames(lambda: (g.__setitem__('wPlayerX', c['x']), g.__setitem__('wPlayerY', max(0, c['y'] - 5))))
+g.tick(3)
+check('Cuddle: walk up and it pops out giggling', crit(g, k)['state'] == CR_HAPPY and
+      not g.m[0xFE00 + (24, 32, 120)[k] + 3] & 0x80, crit(g, k))
+g.tick(60)
+check('Cuddle: ... and follows the bunny', crit(g, k)['state'] == CR_FOLLOW, crit(g, k))
+rnd = random.Random(52)
+n = sum(worldref.peek(s, x, y, worldref.region(s, x, y)[1]) is not None
+        for s, x, y in ((rnd.randrange(1, 65536), rnd.randrange(256), rnd.randrange(256)) for _ in range(3000)))
+check('about 1 Cuddle screen in 6 has a peekaboo critter', 400 < n < 600, n)
+
+# singing flowers
+while True:
+    s, x, y = rnd.randrange(1, 65536), rnd.randrange(256), rnd.randrange(256)
+    b, cells, _ = worldref.region(s, x, y)
+    drawn = worldref.draw_cells(s, x, y, cells)
+    if 1 in drawn and any(cells[i] == drawn[i] == 0 for i in range(80)):
+        break
+g.set_seed(s)
+g.go_to(x, y)
+
+
+def hop_on(cell):
+    def put():
+        g['wCritCount'] = 0
+        g['wPlayerX'], g['wPlayerY'] = cell % 10 * 16, cell // 10 * 16
+        g['wHop'], g['wCarrotHere'] = 0, 0
+    g.between_frames(put)
+    at = g['wSingPos']
+    g.press('a')
+    g.tick(20)
+    note = g.m[SYMS['wSingSfx'] + 3] | g.m[SYMS['wSingSfx'] + 4] << 8
+    return at, g['wSingPos'], note
+
+
+tune = worldref.melody(s, b)
+heard, flower = [], drawn.index(1)
+for _ in range(12):
+    was_at, now_at, note = hop_on(flower)
+    nxt = (was_at + 1) % 32
+    while tune[nxt] == worldref.REST:
+        nxt = (nxt + 1) % 32
+    heard.append(now_at == nxt and note == worldref.note_freq(tune[nxt]))
+check('Cuddle: hopping on a flower sings the next note of the tune (12 hops)', all(heard), heard)
+was_at, now_at, _ = hop_on(next(i for i in range(80) if cells[i] == drawn[i] == 0))
+check('Cuddle: bare ground does not sing', was_at == now_at)
+g.between_frames(lambda: g.__setitem__('wMode', 1))
+was_at, now_at, _ = hop_on(flower)
+check('Adventure: flowers do not sing', was_at == now_at)
+g.between_frames(lambda: g.__setitem__('wMode', 0))
 
 g.set_seed(0x2468)
 g.go_to(5, 5)
@@ -648,7 +727,7 @@ for i in range(3000):
     for k in range(g['wCritCount']):
         c = crit(g, k)
         states.add(c['state'])
-        if c['state'] != CR_FOLLOW and not crit_feet_clear(g, c):   # friends walk where the bunny did
+        if c['state'] != CR_FOLLOW and not (g['wPeekHere'] and k == g['wCritCount'] - 1) and not crit_feet_clear(g, c):   # friends walk where the bunny did
             ok, bad = False, (i, k, c)
     if carrots(g) < 50 or not ok:
         ok, bad = False, bad or (i, carrots(g))
