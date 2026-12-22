@@ -245,3 +245,105 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      album; treasures taken before it existed don't count. A new world
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
+
+## Plan: three players and ten features (not built yet)
+
+Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
+order, one pull request per round, tests green after each.
+
+### Round A: three players, and passing the game
+- **Three players.** Three save files, one each. A player is a world plus
+  everything grown in it, and is not tied to a mode: any player can play Cuddle
+  or Adventure, switch at any time, and keep the same world, carrots, level and
+  album. Each player's last mode is remembered.
+- **Picking.** On the title, Up/Down picks the player and Left/Right the mode.
+  Each has their own ear colour (pink, blue, green) and one, two or three dots,
+  so no reading is needed and it works in grey. A golden bunny keeps its ears.
+  The game starts on whoever played last.
+- **1. Pass the game.** Hold Start on the map for 2 seconds: save and go to the
+  title. (A tap of Start there does nothing any more; the other buttons still
+  close the map.) Works in both modes, also from a room below.
+- **New world** wipes only the picked player's world, never another's. With
+  more to lose, the hold goes from 2 to 4 seconds, the bunny curls up while it
+  runs, and letting go cancels.
+- **Save layout** (8 KB of save RAM, about 0.7 KB used):
+
+  | Where | What |
+  |---|---|
+  | $A000, $A100, $A200 | players 1-3: magic "BQ7!", data, checksum (about 160 bytes each) |
+  | $A300 | family: last player, garden friends, checksum |
+  | $A400-$A7FF | a second copy of all four |
+
+  Write one copy, then the other: switching off mid-save, which toddlers do,
+  loses at most the last save. Load the first copy if its checksum is right,
+  else the second, else that player is new.
+- **Older saves.** A "BQ4!"-"BQ6!" save sits at $A000 and becomes player 1;
+  players 2 and 3 start new.
+- **Save these as well:** `wDug`, `wFriends`, `wDeep` with their counts (54
+  bytes). They are lost at power-off today; once a swap is one button away,
+  going to the title and back would reopen burrows and make critters pay stars
+  again. Loading a player must also replace every list `NewWorld` clears.
+- **Reserve now** for the later rounds, so the format changes once: carrots
+  ever picked (2 bytes), nine giant ribbons, 16 spare.
+
+### Round B: little things for both
+- **2. Family garden.** The home screen of every world shows one garden, shared
+  by the three players. Each has their own flower shape (daisy, tulip,
+  sunflower) and 8 spots; every 10 carrots a spot goes from sprout to flower to
+  bloom. It counts carrots ever picked, not carrots held, and a dropped carrot
+  picked up again doesn't count. A new world keeps it. Flowers are ground the
+  bunny can walk on, so nothing gets walled in.
+- **6. Follow me (Cuddle).** A bumped critter giggles, then joins the line
+  behind the bunny until it leaves the screen (`CR_FOLLOW`, `TrailTick`).
+- **8. Treasure map (Adventure).** The map marks the burrows on its 9x7
+  screens; ones in a biome missing from the album blink. A closed one has no mark.
+
+### Round C: toddler delights
+- **5. Singing flowers (Cuddle).** Landing a hop on a decoration plays the next
+  note of `wMelody` as a sound effect.
+- **7. Peekaboo (Cuddle).** On about 1 screen in 6 a critter hides behind an
+  obstacle with its ears showing. Walk up and it pops out giggling with a
+  heart. Placed from its own seed salt, in `worldref.py` too.
+
+### Round D: a living world
+- **3. Friends come to visit.** Calming every critter in a biome's room sends
+  one to the family garden for good. Up to three visit at a time (sprite
+  palettes 2, 6 and 7), changing on each visit home, in place of the home
+  screen's own critters. In Cuddle they giggle and follow; in Adventure they
+  are already friends.
+- **4. Day and night.** About 4 minutes of day, a dusk, 2 of night, a dawn; it
+  starts in the day. In Cuddle critters doze at night and wake with a heart; in
+  Adventure they notice the bunny from less far away. Colours are worked out in
+  game logic and written a few palettes per VBlank, never during a scroll.
+  Rooms below keep their own dim. On an original Game Boy only the critters
+  change.
+
+### Round E: a deeper Adventure
+- **9. Critter habits.** One per biome: chick hops about, crab scuttles
+  sideways, hedgehog curls up after a leap, goat leaps further, frog leaps
+  twice, cat creeps closer first, bat flies over walls, tortoise blocks shots
+  from the front, mouse runs away then turns. Always "!" before the first leap;
+  the frog's second leap goes the same way, so one step aside dodges both.
+- **10. Sleepy giants.** Some rooms 8 or more screens out hold one 32x32
+  critter instead of three. It is slow, warns for longer, and takes about three
+  critters' worth of calming; then it falls asleep and leaves a ribbon on that
+  biome's place in the album. A hit still drops one carrot. No game over.
+
+### Limits to plan around
+- Tiles 140-191 are the only big free block (52). Garden (28) and visitors (24)
+  fill it exactly on the home screen; a giant's frames take it in its room. So
+  it is loaded per screen, and home is always redrawn, never scrolled into.
+- All eight sprite palettes are taken: visitors borrow the treasure's and the
+  burrow's, as home has neither.
+- Cuddle keeps its rule of no shots, no danger, B hops, Start does nothing in
+  play. Features 5-7 only add to it; reword `CLAUDE.md` when they land.
+
+### How each round is checked
+- **A:** three players with different worlds, modes and levels survive
+  power-off and swapping; a new world leaves the other two byte for byte the
+  same; a broken first copy loads the second; old saves become player 1; going
+  to the title and back earns nothing; button mashing never wipes a player.
+- **B-D:** placement against `worldref.py`; garden never blocks a path; notes
+  match the melody; palette writes stay inside VBlank; the grey Game Boy.
+- **E:** every first leap follows a warning; playbots before and after, with
+  careful bots staying near today's 0.5 hits a minute.
