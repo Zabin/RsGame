@@ -360,6 +360,7 @@ order, one pull request per round, tests green after each.
 - **The grand finale.** Every treasure, every ribbon and all 8 blooms: the bunny wears a
   little crown, on every screen. It stays when a new world empties the album, as a
   trophy; the golden fur still goes with the album.
+- In Cuddle, which has no treasures or ribbons, the 8 blooms alone earn it (David's choice).
 
 ### Decisions made without David (Dec 22, at David's request)
 - **The album resets with a new world.** As David chose before: each world is its own hunt.

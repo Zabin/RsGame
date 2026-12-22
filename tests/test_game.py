@@ -2578,7 +2578,7 @@ def go_home(picked, ribbons=0, partied=None):
         g.tick()
         bursts += g['wBurstT'] > was
         was = g['wBurstT']
-    return party and bursts >= 3 and not away, party or bursts > 0, g['wPartied']
+    return party and bursts >= 3 and not away, party or bursts > 0, g['wPartied'] & 0x7F
 
 
 got = [go_home(29, partied=0), go_home(30), go_home(59), go_home(60), go_home(239), go_home(239), go_home(240), go_home(9999)]
@@ -2630,14 +2630,19 @@ def crown(g):
     return g.m[o + 1] - g.m[0xFE01], g.m[o] - g.m[0xFE00], g.m[o + 2], g.m[o + 3]
 
 
+treasures(g, 0)
+got = [(go_home(239, 0, 0), crown(g))[1], (go_home(240), crown(g))[1]]
+check('Cuddle: 8 full blooms are enough for the crown', got[0] is None and got[1] is not None and g['wPartied'] == 0x88, got)
+g.between_frames(lambda: (g.__setitem__('wMode', 1), g.__setitem__('wPartied', 0)))
 got = []
 for blooms, rib, tre in ((239, 9, 9), (240, 8, 9), (240, 9, 8), (240, 9, 9)):
     treasures(g, tre)
     go_home(blooms, rib)
     got.append(crown(g))
-check('the crown comes with every treasure, ribbon and bloom, and not before',
+check('Adventure: the crown comes with every treasure, ribbon and bloom, and not before',
       got[:3] == [None] * 3 and got[3] is not None and got[3][1:] == (-3, art.SPR_CROWN, 0x13) and g['wPartied'] == 0x88, got)
 g.pb.screen.image.save(os.path.join(TMP, 'crown.png'))
+g.between_frames(lambda: g.__setitem__('wMode', 0))
 seen = set()
 for btn in ('right', 'left'):
     for i in range(40):

@@ -124,7 +124,7 @@ tests/test_game.py headless PyBoy checks
 - Parties and gifts (`src/party.asm`), home screen, both modes. `PartyCheck` runs in
   `EnterRegion`: a new full bloom (`wPartied`, kept by a new world like `wPicked`), all
   8 blooms, all nine treasures or all nine ribbons. `wParty` makes home's critters hop.
-  Coming home with all three sets bit 7 of `wPartied`, the crown (mask the count with
+  Coming home with all three (in Cuddle, the 8 blooms alone) sets bit 7 of `wPartied`, the crown (mask the count with
   $7F): kept for good, drawn by `DrawCrown` at the end of every frame from where the
   bunny's objects are, object at byte 152. A treasure or a new bloom sends the other two players a
   gift (`SendGifts`): bits 1-3 of the first three `wGuests` bytes, so bit 0 alone is
