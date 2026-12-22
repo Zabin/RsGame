@@ -129,7 +129,7 @@ def main():
         else:
             md += ['No rule broke.']
         md += ['', f"Build `{ex['rom_sha1'][:10]}`. "
-               '`python3 tools/explore.py --minutes 25 --seed 7 --out /tmp/ex --sheet docs/playtest/explore-sheet.png`, '
+               '`python3 tools/explore.py --minutes 30 --seed 7 --out /tmp/ex --sheet docs/playtest/explore-sheet.png`, '
                'then copy `/tmp/ex/report.json` to `docs/playtest/explore.json`.', '']
 
     # ---------------------------------------------------------------- styles
