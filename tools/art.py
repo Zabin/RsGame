@@ -922,6 +922,8 @@ MAP_TILES = 72           # the map screen: a 16x16 square in colour 1, 2 and 3
 ALBUM_TILES = 100        # the treasure album: each biome's treasure (4 tiles each), then the "?"
 GARDEN_TILES = 140       # the family garden's flowers: 7 blocks, drawn as kinds 23-29
 GARDEN_KIND = 23         # sprout, then flower and bloom for players 1, 2 and 3
+GUEST_TILES = 168        # home: two walking frames for each of three visitors, copied in
+SPR_ZZZ = 252            # a critter dozing at night
 MAP_BURROW = 224         # the map: a corner with a burrow, for map colours 1, 2 and 3
 HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
 HUD_BUBBLE = 86
@@ -945,6 +947,8 @@ PIP_FULL_PIC = ['........', '..3333..', '.322333.', '.323333.', '.333333.', '.33
 MARK_PIC = ['........', '....33..', '...313..', '..3113..', '.31113..', '..3113..', '...313..', '....33..']
 PIP_EMPTY_PIC = ['........', '..1111..', '.1....1.', '.1....1.', '.1....1.', '.1....1.', '..1111..', '........']
 SHOT_PIC = ['........', '..3333..', '.311223.', '.312223.', '.322223.', '.322223.', '..3333..', '........'] + ['........'] * 8
+ZZZ_PIC = ['33333...', '31113...', '33313...', '.3133333', '31133113', '33333313', '....3133', '....3111'] + \
+          ['....3333'] + ['........'] * 7
 SEED_PIC = ['.2.1.2..', '..212...', '2.111.2.', '.21312..', '2.111.2.', '..212...', '.2.3.2..', '...3....'] + ['........'] * 8
 FIZZ_PIC = ['....33..', '...3113.', '...3123.', '.33.33..', '3113....', '3123..3.', '.33..313', '......3.'] + ['........'] * 8
 ACORN_PIC = ['...2....', '..3333..', '.333333.', '.311113.', '.311113.', '..3113..', '...33...', '........'] + ['........'] * 8
@@ -1056,6 +1060,7 @@ def tile_table():
         t[SKILL_ICONS + i] = pic
     t[EXTRA_CHARS['+']] = font_tile('+')
     t[SPR_SHOT], t[SPR_SHOT + 1] = SHOT_PIC[:8], SHOT_PIC[8:]
+    t[SPR_ZZZ], t[SPR_ZZZ + 1] = ZZZ_PIC[:8], ZZZ_PIC[8:]
     for base, pic in ((SPR_BALLOON, balloon()), (SPR_CAPSULE, gift()), (SPR_SEED, SEED_PIC),
                       (SPR_FIZZ, FIZZ_PIC), (SPR_ACORN, ACORN_PIC)):
         t[base], t[base + 1] = pic[:8], pic[8:]

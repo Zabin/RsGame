@@ -6,6 +6,7 @@ DEF EDGE_DOWN  EQU 112          ; (128 - 16)
 
 PlayEnter:
     call StorePicked
+    call BuildGrounds
     ld a, STATE_PLAY
     ld [wGameState], a
     xor a
@@ -16,6 +17,12 @@ PlayEnter:
 ; Build, draw and save the screen at wRegionX/Y. Music changes with the biome.
 EnterRegion:
     call GenRegion
+    ld a, [wIsHome]             ; the visitors' turns: once an entry (a screen may be
+    and a                       ; built twice on the way in)
+    jr z, .turns
+    ld a, [wGuestAfter]
+    ld [wGuestNext], a
+.turns:
     ld a, [wPlayerX]            ; standing in a wall (a save from before mazes):
     ld b, a                     ; step up onto the open top row
     ld a, [wPlayerY]
@@ -64,6 +71,7 @@ PlayUpdate:
     ld a, [wScrollDir]
     and a
     jp nz, ScrollTick           ; on the way to the next screen
+    call ClockTick
     ld a, [wJoyPressed]
     and PAD_SELECT
     jp nz, MapEnter

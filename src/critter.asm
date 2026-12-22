@@ -34,6 +34,7 @@ DEF LEAP_LEN    EQU 16
 DEF DIZZY_LEN   EQU 120
 DEF START_REST  EQU 60          ; adventure: a pause when the bunny walks in
 DEF SPOT_RANGE  EQU 40          ; how close the bunny can come before a warning
+DEF NIGHT_RANGE EQU 28          ; ... and at night
 DEF HUG_RANGE   EQU 12
 DEF HIT_RANGE   EQU 10
 DEF BLINK_LEN   EQU 60
@@ -70,6 +71,12 @@ GenCritters:
     ld a, DEEP_CRITTERS
     ld [wCritCount], a
 .count:
+    call PickGuests             ; at home: the family garden's visitors, if any
+    ld a, [wGuestN]
+    and a
+    jr z, .own
+    ld [wCritCount], a
+.own:
     xor a
     ld [wCIdx], a
 .next:
@@ -289,7 +296,11 @@ StartCritters:
     call FriendList
     call FindPair
     pop bc
-    jr nc, .hp
+    jr c, .friends
+    ld a, [wGuestN]             ; visitors are friends already
+    and a
+    jr z, .hp
+.friends:
     ld b, 0
     ld a, 1
     ld [wFriendDone], a
@@ -691,6 +702,11 @@ CrWander:
     jr .walk
 .adventure:
     ld e, SPOT_RANGE            ; adventure: too close, so warn first
+    ld a, [wLight]
+    cp 2
+    jr nz, .see
+    ld e, NIGHT_RANGE
+.see:
     call BunnyWithin
     jr nc, .walk
     ld a, CR_WARN
@@ -701,6 +717,8 @@ CrWander:
     ld hl, SfxWarn
     jp SfxPlay
 .walk:
+    call Dozing
+    ret c
     ld a, [wCTimer]
     and a
     jr nz, .go
@@ -1000,6 +1018,18 @@ DrawCritter:
     ld b, a
     ld a, SPR_CRITTER           ; tiles: the loaded biome's critter, two frames
     ld d, a
+    ld a, [wGuestN]             ; a visitor has its own tiles
+    and a
+    jr z, .own
+    ld a, [wCIdx]
+    add a, a
+    add a, a
+    add a, a
+    add a, GUEST_TILES
+    ld d, a
+.own:
+    call Dozing
+    jr c, .frame
     ld a, [wCState]
     cp CR_WANDER
     jr z, .walking
@@ -1026,10 +1056,24 @@ DrawCritter:
     ld d, a
 .frame:
     ld e, $12                   ; palette 2 / OBP1
+    ld a, [wGuestN]
+    and a
+    jr z, .pal
+    push hl
+    push bc
+    ld a, [wCIdx]
+    ld c, a
+    ld b, 0
+    ld hl, GuestAttrs
+    add hl, bc
+    ld e, [hl]
+    pop bc
+    pop hl
+.pal:
     ld a, [wCFace]
     and a
     jr z, .noflip
-    ld e, $32                   ; mirrored
+    set 5, e                    ; mirrored
 .noflip:
     ld a, [wCState]
     cp CR_PEEK
@@ -1060,6 +1104,20 @@ DrawCritter:
     jr z, .warn
     cp CR_DIZZY
     jr z, .star
+    call Dozing
+    ret nc
+    ld a, [wFrame]              ; "Zz", now and then
+    and 64
+    ret z
+    ld a, c
+    sub 10
+    ld [hl+], a
+    ld a, b
+    add a, 10
+    ld [hl+], a
+    ld a, SPR_ZZZ
+    ld [hl+], a
+    ld [hl], $14                ; palette 4 / OBP1
     ret
 .heart:                         ; floats up as it goes
     ld a, [wCTimer]

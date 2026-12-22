@@ -338,6 +338,30 @@ def balloon(seed, x, y):
     return weapon, 16 + (r.next() & 127)
 
 
+# Day and night: the light changes as wClock counts frames of play, in steps of
+# 256 (about 4 seconds): day, dusk, night, dawn. 0 is day, 1 dusk or dawn, 2 night.
+DUSK_AT, NIGHT_AT, DAWN_AT, DAY_LEN = 56, 59, 87, 90
+
+
+def light(clock):
+    t = (clock >> 8) % DAY_LEN
+    return 0 if t < DUSK_AT else 1 if t < NIGHT_AT else 2 if t < DAWN_AT else 1
+
+
+def dim(c):
+    """A colour at three quarters."""
+    return ((c >> 1) & 0x3DEF) + ((c >> 2) & 0x1CE7)
+
+
+def shade(c, level):
+    """A background colour in this light: warm at dusk, blue at night."""
+    if level == 1:
+        return (dim(c) & 0x7FE0) | (c & 0x1F)
+    if level == 2:
+        return ((c >> 1) & 0x01EF) | (dim(c) & 0x7C00)
+    return c
+
+
 def melody(seed, biome):
     """32 steps: a semitone number (0 = C3) or REST. Pentatonic, so never a wrong note."""
     root, scale, _ = MUSIC[biome]

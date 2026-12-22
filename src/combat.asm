@@ -787,6 +787,16 @@ FriendTick:
     jr nz, .each
     ld a, 1
     ld [wFriendDone], a
+    ld a, [wUnder]              ; a room below: one of them will visit the garden
+    and a
+    jr z, .list
+    ld a, [wBiome]
+    ld e, a
+    ld hl, wGuests
+    ld d, 0
+    add hl, de
+    ld [hl], 1
+.list:
     call FriendList
     ld c, 8
     jp AddPair

@@ -66,12 +66,21 @@ wSaveEnd:
 ; ---- the family block: shared by the three players, saved on its own
 wFamStart:
 wPlayer:        ds 1            ; who is playing, 0-2
-wGuests:        ds 9            ; reserved: critters that moved into the family garden
+wGuests:        ds 9            ; 1 for each biome whose critter visits the family garden
 wPickedAll:     ds 6            ; each player's wPickedHi, wPickedLo, for the garden
 wFamEnd:
 wSum:           ds 2            ; the checksum of the block being saved
 wIsHome:        ds 1            ; this is screen (0, 0), where the family garden is
 wOldHome:       ds 1
+wGuestN:        ds 1            ; home: how many critters are visiting (0-3),
+wGuestOf:       ds 3            ; their biomes,
+wGuestNext:     ds 1            ; who comes first this time
+wGuestAfter:    ds 1            ; and the time after
+wClockHi:       ds 1            ; frames of play, DAY_LEN x 256 to a day
+wClockLo:       ds 1
+wLight:         ds 1            ; 0 day, 1 dusk or dawn, 2 night
+wShadeStep:     ds 1            ; BG palettes still to recolour in VBlank (6-1)
+wGroundPals:    ds 72           ; each biome's ground colours in this light (for borders)
 wPeekHere:      ds 1            ; Cuddle: the last critter is hiding behind a bush
 wSingPos:       ds 1            ; Cuddle: the next note of wMelody a flower sings
 wSingSfx:       ds 6            ; that note as a sound effect

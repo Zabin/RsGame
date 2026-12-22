@@ -2055,6 +2055,229 @@ check('Cuddle: no burrows on the map', not any(g.m[0x9800 + r * 32 + c] >= art.M
                                              for r in range(16) for c in range(20)) and g['wMapMarkN'] == 0)
 g.stop(save=False)
 
+# ------------------------------------------------------------------ visitors in the garden
+CRITTER_TILES = {}
+crit_bytes = open(ROM, 'rb').read()[SYMS['CritterTiles']:SYMS['CritterTiles'] + 256 * 9]
+
+
+def set_guests(g, biomes, first=0):
+    def put():
+        for b in range(9):
+            g.m[SYMS['wGuests'] + b] = int(b in biomes)
+        g['wGuestNext'] = first
+    g.between_frames(put)
+
+
+def visitors(g):
+    return [g.m[SYMS['wGuestOf'] + k] for k in range(g['wGuestN'])]
+
+
+def obj_pal(g, n):
+    out = []
+    for i in range(n * 8, n * 8 + 8, 2):
+        g.m[0xFF6A] = i
+        lo = g.m[0xFF6B]
+        g.m[0xFF6A] = i + 1
+        out.append(g.m[0xFF6B] << 8 | lo)
+    return out
+
+
+def visitors_drawn(g):
+    """Each visitor has its own biome's tiles and colours."""
+    for k, b in enumerate(visitors(g)):
+        at = 0x8000 + (art.GUEST_TILES + 8 * k) * 16
+        o = 0xFE00 + (24, 32, 120)[k]
+        if bytes(g.m[at + i] for i in range(128)) != crit_bytes[256 * b:256 * b + 128] or \
+                obj_pal(g, (2, 6, 7)[k]) != art.CRITTER_PALS[art.BIOMES[b]] or \
+                not art.GUEST_TILES + 8 * k <= g.m[o + 2] < art.GUEST_TILES + 8 * k + 8 or \
+                g.m[o + 3] & 7 != (2, 6, 7)[k]:
+            return False
+    return True
+
+
+g = Game()
+g.press('start')
+g.tick(10)
+check('no visitors yet: home has its own critters', g['wGuestN'] == 0 and g['wCritCount'] > 0)
+g.go_to(1, 0)
+set_guests(g, {1, 3, 4, 6, 8})
+seen, ok = [], True
+for _ in range(3):
+    g.go_to(0, 0)
+    g.tick(4)
+    seen.append(visitors(g))
+    ok &= g['wCritCount'] == 3 and visitors_drawn(g)
+    g.go_to(1, 0)
+    ok &= g['wGuestN'] == 0
+check('three visitors at a time, taking turns', seen == [[1, 3, 4], [6, 8, 1], [3, 4, 6]], seen)
+check('each visitor has its own shape and colours', ok)
+check('after home the burrow and treasure colours are back',
+      obj_pal(g, 7) == art.PAL_BURROW and obj_pal(g, 2) == art.CRITTER_PALS[art.BIOMES[g['wBiome']]])
+g.go_to(0, 0)
+g.tick(4)
+g.pb.screen.image.save(os.path.join(TMP, 'visitors.png'))
+g.between_frames(lambda: (g.__setitem__('wPlayerX', crit(g, 2)['x']), g.__setitem__('wPlayerY', crit(g, 2)['y'])))
+g.tick(70)
+check('Cuddle: a visitor giggles and follows', crit(g, 2)['state'] == CR_FOLLOW, crit(g, 2))
+g.between_frames(lambda: g.__setitem__('wMode', 1))
+g.go_to(1, 0)
+g.go_to(0, 0)
+g.tick(4)
+check('Adventure: visitors are friends already: no hit points, no stars', g['wCritCount'] == 3 and
+      all(crit(g, k)['hp'] == 0 for k in range(3)) and g['wFriendDone'] == 1 and visitors_drawn(g))
+set_guests(g, set())
+s, x, y = burrow_screens(random.Random(61), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+through(g)
+here = g['wBiome']
+g.between_frames(lambda: [set_crit(g, k, hp=0, state=CR_WANDER, timer=10) for k in range(g['wCritCount'])])
+g.tick(3)
+check('calming a whole room sends its critter to the garden',
+      [g.m[SYMS['wGuests'] + b] for b in range(9)] == [int(b == here) for b in range(9)])
+through(g)
+g.stop(save=True)
+g = Game(keep_save=True)
+pick(g, 2)
+g.press('start')
+g.tick(10)
+check('after power-off it visits every player\'s home', visitors(g) == [here] and visitors_drawn(g), visitors(g))
+
+# ------------------------------------------------------------------ day and night
+g.press('select')
+g.tick(10)
+g.press('b')
+g.tick(10)
+
+
+def flat(pals):
+    return [c for p in pals for c in p]
+
+
+def border_pals(g):
+    b = all_pals(g)
+    return [[b[8 * p + 2 * i] | b[8 * p + 2 * i + 1] << 8 for i in range(4)] for p in (6, 7)]
+
+
+def colours_right(g):
+    lt = worldref.light(g['wClockHi'] << 8)
+    want = [worldref.shade(c, lt) for c in flat(art.BIOME_PALS[art.BIOMES[g['wBiome']]])]
+    if (g['wRegionX'], g['wRegionY']) == (0, 0):
+        want[5:8] = [worldref.shade(c, lt) for c in art.PAL_GARDEN]
+    ok = g['wLight'] == lt and bg_pals(g) == want
+    for slot, border in enumerate(worldref.borders(g.seed(), g['wRegionX'], g['wRegionY'])):
+        if border:
+            ground = art.BIOME_PALS[art.BIOMES[border[1]]][0]
+            ok &= border_pals(g)[slot] == [worldref.shade(c, lt) for c in ground]
+    return ok and not region_on_map(g) and not slots_ok(g)
+
+
+def set_clock(g, hi, lo=0xF0):
+    def put():
+        g['wClockHi'], g['wClockLo'] = hi, lo
+    g.between_frames(put)
+
+
+g.set_seed(SCROLL_SEED)
+x, y = next((x, y) for y in range(1, 40) for x in range(1, 40) if all(worldref.borders(SCROLL_SEED, x, y)))
+g.go_to(x, y)
+g['wJobLate'] = 0
+bright = all_pals(g)
+seen, ok = [], colours_right(g)
+for hi in (worldref.DUSK_AT - 1, worldref.NIGHT_AT - 1, worldref.DAWN_AT - 1, worldref.DAY_LEN - 1):
+    set_clock(g, hi)
+    g.tick(30)
+    seen.append(g['wLight'])
+    ok &= colours_right(g)
+    if g['wLight'] == 2:
+        night = all_pals(g)
+        g.pb.screen.image.save(os.path.join(TMP, 'night.png'))
+check('dusk, night, dawn and day come round', seen == [1, 2, 1, 0], seen)
+check('each recolours the biome and both borders as the reference says', ok)
+check('the text, the carrot count and day itself look as before',
+      night[:8] == bright[:8] and night[40:48] == bright[40:48] and all_pals(g) == bright)
+check('the light changes only during VBlank', g['wJobLate'] == 0)
+mid = []
+for hi in (worldref.DUSK_AT - 1, worldref.NIGHT_AT - 1):       # the light changes just as the screen scrolls
+    for lo in range(0xF4, 0x100, 2):
+        g.go_to(5, 5)
+        set_clock(g, hi - 1, 0)
+        g.go_to(5, 5)
+
+        def at_edge():
+            g['wPlayerX'], g['wPlayerY'], g['wKnock'], g['wCritCount'] = 142, 56, 0, 0
+            g['wClockHi'], g['wClockLo'] = hi, lo
+        g.between_frames(at_edge)
+        g.hold('right', 12)
+        g.settle()
+        g.tick(24)
+        mid.append(colours_right(g) and g['wJobLate'] == 0 or (hi, lo, g['wLight'], g['wJobLate'], g['wRegionX'], g['wShadeStep']))
+check('a light change while the screen scrolls still ends right (12 times)', all(m is True for m in mid), mid)
+ok = True
+for i in range(8):
+    set_clock(g, worldref.NIGHT_AT + 2, 0)
+    g.go_to(rnd.randrange(256), rnd.randrange(256))
+    ok &= colours_right(g)
+g.go_to(0, 0)
+ok &= colours_right(g)
+g.press('select')
+g.tick(12)
+g.press('b')
+g.tick(12)
+check('at night new screens, home and coming back from the map are dark too', ok and colours_right(g))
+g.between_frames(lambda: g.__setitem__('wMode', 1))
+g.set_seed(s)
+g.go_to(x, y)
+s, x, y = burrow_screens(random.Random(62), 1)[0]
+g.set_seed(s)
+g.go_to(x, y)
+through(g)
+day = flat(art.BIOME_PALS[art.BIOMES[g['wBiome']]])
+check('rooms below keep their own dim at night', g['wLight'] == 2 and bg_pals(g) == [dim(c) for c in day])
+through(g)
+check('... and it is dark again above', colours_right(g))
+
+
+def spot_at(d):
+    g['wCritCount'] = 1
+    set_crit(g, 0, x=88, y=56, state=CR_WANDER, timer=60, hp=2, dir=0, sx=0, sy=0)
+    g['wPlayerX'], g['wPlayerY'], g['wHop'], g['wBlink'], g['wKnock'] = 88 - d, 56, 0, 0, 0
+
+
+g.set_seed(0x1357)
+g.go_to(9, 9)
+g.between_frames(lambda: spot_at(34))
+g.tick(2)
+unseen = crit(g, 0)['state']
+g.between_frames(lambda: spot_at(24))
+g.tick(2)
+check('Adventure: at night critters notice from less far away', unseen == CR_WANDER and crit(g, 0)['state'] == CR_WARN,
+      (unseen, crit(g, 0)))
+g.between_frames(lambda: g.__setitem__('wMode', 0))
+g.go_to(8, 9)
+set_clock(g, worldref.NIGHT_AT + 2, 0)
+
+
+def apart():
+    g['wCritCount'], g['wPeekHere'] = 1, 0
+    set_crit(g, 0, x=88, y=56, state=CR_WANDER, timer=20, hp=0)
+    g['wPlayerX'], g['wPlayerY'] = 0, 112
+
+
+g.between_frames(apart)
+zz = still = 0
+for _ in range(150):
+    g.tick()
+    zz += g.m[0xFE00 + 42] == art.SPR_ZZZ and g.m[0xFE00 + 40] > 0
+    still += (crit(g, 0)['x'], crit(g, 0)['y']) == (88, 56)
+check('Cuddle: at night critters doze', still == 150 and 50 < zz < 110, (still, zz))
+g.pb.screen.image.save(os.path.join(TMP, 'doze.png'))
+g.between_frames(lambda: (g.__setitem__('wPlayerX', 84), g.__setitem__('wPlayerY', 56)))
+g.tick(3)
+check('Cuddle: a bump wakes one with a heart', crit(g, 0)['state'] == CR_HAPPY and
+      g.m[0xFE00 + 42] == art.SPR_HEART, crit(g, 0))
+g.stop(save=False)
+
 # ------------------------------------------------------------------ original Game Boy
 g = Game(cgb=False)
 check('original Game Boy: the title pictures are intact',

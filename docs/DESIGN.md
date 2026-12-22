@@ -246,7 +246,7 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
 
-## Plan: three players and ten features (rounds A to C built)
+## Plan: three players and ten features (rounds A to D built)
 
 Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
 order, one pull request per round, tests green after each.
@@ -306,7 +306,7 @@ order, one pull request per round, tests green after each.
   obstacle with its ears showing. Walk up and it pops out giggling with a
   heart. Placed from its own seed salt, in `worldref.py` too.
 
-### Round D: a living world
+### Round D: a living world (built Dec 22)
 - **3. Friends come to visit.** Calming every critter in a biome's room sends
   one to the family garden for good. Up to three visit at a time (sprite
   palettes 2, 6 and 7), changing on each visit home, in place of the home

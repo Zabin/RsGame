@@ -85,3 +85,122 @@ DrawGarden:
     cp 3
     jr nz, .player
     ret
+
+; ---------------------------------------------------------------- visitors
+; Calming every critter in a biome's room sends one of them to the family garden
+; (wGuests). At home up to three at a time take the place of the screen's own
+; critters, starting with whoever is next in turn.
+
+; wGuestN and wGuestOf for this visit.
+PickGuests:
+    xor a
+    ld [wGuestN], a
+    ld a, [wIsHome]
+    and a
+    ret z
+    ld b, NUM_BIOMES
+    ld a, [wGuestNext]
+    ld c, a                     ; C = biome
+.look:
+    push bc
+    ld b, 0
+    ld hl, wGuests
+    add hl, bc
+    pop bc
+    ld a, [hl]
+    and a
+    jr z, .next
+    ld hl, wGuestN
+    ld a, [hl]
+    cp 3
+    ret nc
+    inc [hl]
+    ld e, a
+    ld d, 0
+    ld hl, wGuestOf
+    add hl, de
+    ld [hl], c
+.next:
+    inc c
+    ld a, c
+    cp NUM_BIOMES
+    jr c, .in
+    ld c, 0
+.in:
+    ld a, c
+    ld [wGuestAfter], a
+    dec b
+    jr nz, .look
+    ret
+
+; Their two walking frames into VRAM (LCD off).
+GuestTiles:
+    ld c, 0
+.guest:
+    ld a, [wGuestN]
+    cp c
+    ret z
+    push bc
+    call GuestBiome
+    add a, HIGH(CritterTiles)   ; x256 bytes per biome
+    ld d, a
+    ld e, LOW(CritterTiles)
+    ld a, c                     ; 128 bytes each
+    rrca
+    and $80
+    ld l, a
+    ld a, c
+    srl a
+    ld h, a
+    ld bc, $8000 + GUEST_TILES * 16
+    add hl, bc
+    ld bc, 128
+    call MemCopy
+    pop bc
+    inc c
+    jr .guest
+
+; Their colours into sprite palettes 2, 6 and 7 (LCD off).
+GuestPalettes:
+    ld c, 0
+.guest:
+    ld a, [wGuestN]
+    cp c
+    ret z
+    ld b, 0
+    ld hl, GuestAttrs
+    add hl, bc
+    ld a, [hl]
+    and 7
+    add a, a
+    add a, a
+    add a, a
+    or $80
+    ldh [rOCPS], a
+    call GuestBiome
+    add a, a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, CritterPals
+    add hl, de
+    ld b, 8
+.byte:
+    ld a, [hl+]
+    ldh [rOCPD], a
+    dec b
+    jr nz, .byte
+    inc c
+    jr .guest
+
+; A = the biome of visitor C.
+GuestBiome:
+    ld b, 0
+    ld hl, wGuestOf
+    add hl, bc
+    ld a, [hl]
+    ret
+
+GuestAttrs:
+    db $12, $16, $17

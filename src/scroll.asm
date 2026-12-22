@@ -874,15 +874,8 @@ LoadSlotPart:
     jr nz, .copy
     ret
 .pal:
-    ld l, e
-    ld h, 0
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl                  ; x32: the ground's palette is the biome's first
-    ld de, BiomePals
-    add hl, de
+    ld a, e                     ; the ground's palette, in the light of the hour
+    call GroundPal
     ld a, b
     add a, 6
     add a, a

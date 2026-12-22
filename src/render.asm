@@ -108,6 +108,16 @@ LoadBiomePalettes:
     ldh [rOCPD], a
     dec b
     jr nz, .treasure
+    ld hl, PalSprites + 7 * 8   ; sprite palette 7: the burrow (a visitor at home)
+    ld b, 8
+.burrow:
+    ld a, [hl+]
+    ldh [rOCPD], a
+    dec b
+    jr nz, .burrow
+    ld a, [wIsHome]
+    and a
+    jp nz, GuestPalettes
     ret
 
 .colour0:
@@ -119,7 +129,8 @@ LoadBiomePalettes:
     ret
 
 ; wPalBuf = BG palettes 1-4 as they should look: the biome's, at home with the
-; garden's flowers in place of the decorations, dimmer in a room below.
+; garden's flowers in place of the decorations, in the light of the hour, or
+; dimmer in a room below.
 BuildPals:
     ld a, [wBiome]
     ld l, a
@@ -146,14 +157,23 @@ BuildPals:
 .nogarden:
     ld a, [wUnder]
     and a
+    jr nz, .shaded
+    ld a, [wLight]
+    and a
     ret z
+.shaded:
     ld hl, wPalBuf
     ld b, 16
 .dim:
     ld e, [hl]
     inc hl
     ld d, [hl]
-    call Dim
+    ld a, [wUnder]
+    and a
+    push af
+    call nz, Dim
+    pop af
+    call z, Shade
     ld a, d
     ld [hl-], a
     ld a, e
@@ -215,7 +235,11 @@ LoadBiomeTiles:
     ld e, l
     ld hl, $8000 + SPR_CRITTER * 16
     ld bc, 256
-    jp MemCopy
+    call MemCopy
+    ld a, [wIsHome]
+    and a
+    jp nz, GuestTiles
+    ret
 
 ; The HUD lives in the window: a carrot and the count (LCD off).
 DrawHud:
