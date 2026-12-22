@@ -246,7 +246,7 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
 
-## Plan: three players and ten features (round A built)
+## Plan: three players and ten features (all built)
 
 Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
 order, one pull request per round, tests green after each.
@@ -287,7 +287,7 @@ order, one pull request per round, tests green after each.
 - **Reserve now** for the later rounds, so the format changes once: carrots
   ever picked (2 bytes), nine giant ribbons, 16 spare.
 
-### Round B: little things for both
+### Round B: little things for both (built Dec 22)
 - **2. Family garden.** The home screen of every world shows one garden, shared
   by the three players. Each has their own flower shape (daisy, tulip,
   sunflower) and 8 spots; every 10 carrots a spot goes from sprout to flower to
@@ -299,14 +299,14 @@ order, one pull request per round, tests green after each.
 - **8. Treasure map (Adventure).** The map marks the burrows on its 9x7
   screens; ones in a biome missing from the album blink. A closed one has no mark.
 
-### Round C: toddler delights
+### Round C: toddler delights (built Dec 22)
 - **5. Singing flowers (Cuddle).** Landing a hop on a decoration plays the next
   note of `wMelody` as a sound effect.
 - **7. Peekaboo (Cuddle).** On about 1 screen in 6 a critter hides behind an
   obstacle with its ears showing. Walk up and it pops out giggling with a
   heart. Placed from its own seed salt, in `worldref.py` too.
 
-### Round D: a living world
+### Round D: a living world (built Dec 22)
 - **3. Friends come to visit.** Calming every critter in a biome's room sends
   one to the family garden for good. Up to three visit at a time (sprite
   palettes 2, 6 and 7), changing on each visit home, in place of the home
@@ -319,15 +319,15 @@ order, one pull request per round, tests green after each.
   Rooms below keep their own dim. On an original Game Boy only the critters
   change.
 
-### Round E: a deeper Adventure
+### Round E: a deeper Adventure (built Dec 22)
 - **9. Critter habits.** One per biome: chick hops about, crab scuttles
   sideways, hedgehog curls up after a leap, goat leaps further, frog leaps
   twice, cat creeps closer first, bat flies over walls, tortoise blocks shots
   from the front, mouse runs away then turns. Always "!" before the first leap;
   the frog's second leap goes the same way, so one step aside dodges both.
 - **10. Sleepy giants.** Some rooms 8 or more screens out hold one 32x32
-  critter instead of three. It is slow, warns for longer, and takes about three
-  critters' worth of calming; then it falls asleep and leaves a ribbon on that
+  critter instead of three. It is slow, warns for longer, and has six times a
+  critter's hit points (every bubble of a wide burst hits it); then it falls asleep and leaves a ribbon on that
   biome's place in the album. A hit still drops one carrot. No game over.
 
 ### Limits to plan around
@@ -348,3 +348,19 @@ order, one pull request per round, tests green after each.
   match the melody; palette writes stay inside VBlank; the grey Game Boy.
 - **E:** every first leap follows a warning; playbots before and after, with
   careful bots staying near today's 0.5 hits a minute.
+
+### Round F: reasons to come home (built Dec 22)
+- **Parties.** A new full bloom in the garden, all 8 blooms, or all nine ribbons give a
+  fanfare and bursts of stars at home. The album counts ribbons too.
+- **Lullabies.** At night, and beside a sleeping giant, the tune plays slower and softer.
+- **Gifts.** A treasure or a new bloom leaves the other two players a box of 3 carrots.
+
+### Decisions made without David (Dec 22, at David's request)
+- **The album resets with a new world.** As David chose before: each world is its own hunt.
+  Ribbons go with it. The garden, visitors, gifts and best count stay.
+- **#40 stays open; round F goes on top of it.** It needs a person to play it, which bots
+  can't stand in for. The commits are separate, so either part can be changed or undone.
+- **The lullaby is the biome's own tune, slowed,** not a new one: the singing flowers
+  still match it, and it costs almost no space.
+- **Parties are only a look,** so Cuddle gets them too and nobody has to replay for stars.
+- **Gifts can't be farmed:** a bloom is sent once even after a new world, and at most 7 wait.

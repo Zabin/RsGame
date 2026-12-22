@@ -55,10 +55,11 @@ wDeep:          ds 16
 wFriendCount:   ds 1            ; screens where every critter was calmed (last 8):
 wFriendIdx:     ds 1            ; their critters stay friends when you come back
 wFriends:       ds 16           ; (x, y) pairs
-wRibbons:       ds 9            ; reserved: ribbons from sleepy giants, per biome
-wSpare:         ds 16           ; reserved, always 0
+wRibbons:       ds 9            ; 1 for each biome whose sleepy giant was calmed
+wSpare:         ds 15           ; reserved, always 0
 ; a new world resets everything from wLevel to here
 wGrowthEnd:
+wPartied:       ds 1            ; full blooms in the garden already celebrated (0-8)
 wPickedHi:      ds 1            ; carrots ever picked (not dropped ones picked up again),
 wPickedLo:      ds 1            ; 4 BCD digits, stops at 9999; kept when a new world is made
 wSaveEnd:
@@ -66,10 +67,31 @@ wSaveEnd:
 ; ---- the family block: shared by the three players, saved on its own
 wFamStart:
 wPlayer:        ds 1            ; who is playing, 0-2
-wGuests:        ds 9            ; reserved: critters that moved into the family garden
-wFamSpare:      ds 6            ; reserved, always 0
+wGuests:        ds 9            ; bit 0: this biome's critter visits the family garden;
+                                ; in the first three also bits 1-3: gifts waiting for player 0-2
+wPickedAll:     ds 6            ; each player's wPickedHi, wPickedLo, for the garden
 wFamEnd:
 wSum:           ds 2            ; the checksum of the block being saved
+wParty:         ds 1            ; home: a party goes on for this many more frames x 2
+wIsHome:        ds 1            ; this is screen (0, 0), where the family garden is
+wOldHome:       ds 1
+wGuestN:        ds 1            ; home: how many critters are visiting (0-3),
+wGuestOf:       ds 3            ; their biomes,
+wGuestNext:     ds 1            ; who comes first this time
+wGuestAfter:    ds 1            ; and the time after
+wClockHi:       ds 1            ; frames of play, DAY_LEN x 256 to a day
+wClockLo:       ds 1
+wLight:         ds 1            ; 0 day, 1 dusk or dawn, 2 night
+wShadeStep:     ds 1            ; BG palettes still to recolour in VBlank (6-1)
+wGroundPals:    ds 72           ; each biome's ground colours in this light (for borders)
+wGiant:         ds 1            ; a sleepy giant's room (one critter, 32x32)
+wPeekHere:      ds 1            ; Cuddle: the last critter is hiding behind a bush
+wSingPos:       ds 1            ; Cuddle: the next note of wMelody a flower sings
+wSingSfx:       ds 6            ; that note as a sound effect
+wPalBuf:        ds 32           ; BG palettes 1-4 as they should look now
+wMapBiome:      ds 1
+wMapMarkN:      ds 1            ; map: burrows whose treasure the album lacks,
+wMapMarks:      ds 32           ; as sprite y, x (at most 16)
 wStartHold:     ds 1            ; map: frames Start has been held
 
 wFurDirty:      ds 1            ; recolour the bunny's fur in the next VBlank

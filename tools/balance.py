@@ -22,6 +22,27 @@ TIER2_LEVEL = 3                 # the middle row of the tree opens at level 3
 TIER3_LEVEL = 6                 # the bottom row at level 6
 MAX_RANK = 3
 
+# ---- habits: how each biome's critter differs (chicks have none that matter)
+GOAT_LEAP = 24                  # frames a goat's leap lasts (others 16)
+CAT_CREEP = 60                  # how near the bunny may be before a cat creeps closer
+CAT_SPOT = 28                   # ... and how near before it warns
+NIGHT_LESS = 12                 # every critter notices from this much less far at night
+FLEE_LEN = 32                   # frames a mouse runs away before it turns
+FLEE_TURN = 76                  # it only turns on a bunny this near
+CURL_OPEN = 32                  # a hedgehog uncurls this many frames before it moves on
+
+# ---- sleepy giants, in some rooms far from home
+GIANT_FAR = 8                   # screens out before there are any
+GIANT_ODDS = 3                  # 1 room in this many out there
+GIANT_HP = 6                    # times a critter's hit points (every bubble of a wide burst hits it,
+                                # so with 3 it was calm as soon as one critter)
+GIANT_STARS = 4                 # times a critter's stars
+GIANT_WARN = 72                 # frames it warns for
+GIANT_AIM = 20                  # frames before the leap at which it picks where to
+GIANT_SPOT = 52
+GIANT_HIT = 15                  # how near its middle must land to bump the bunny
+GIANT_SHOT = 18                 # how near a shot must come
+
 # ---- shots
 MAX_SHOTS = 6
 SHOT_HIT = 11                   # how near a shot's centre must come to a critter's

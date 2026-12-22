@@ -5,7 +5,8 @@ DEF EDGE_RIGHT EQU 144          ; furthest the bunny's left edge goes (160 - 16)
 DEF EDGE_DOWN  EQU 112          ; (128 - 16)
 
 PlayEnter:
-    call SaveFamily             ; who is playing
+    call StorePicked
+    call BuildGrounds
     ld a, STATE_PLAY
     ld [wGameState], a
     xor a
@@ -16,6 +17,12 @@ PlayEnter:
 ; Build, draw and save the screen at wRegionX/Y. Music changes with the biome.
 EnterRegion:
     call GenRegion
+    ld a, [wIsHome]             ; the visitors' turns: once an entry (a screen may be
+    and a                       ; built twice on the way in)
+    jr z, .turns
+    ld a, [wGuestAfter]
+    ld [wGuestNext], a
+.turns:
     ld a, [wPlayerX]            ; standing in a wall (a save from before mazes):
     ld b, a                     ; step up onto the open top row
     ld a, [wPlayerY]
@@ -26,6 +33,7 @@ EnterRegion:
     ld [wPlayerY], a
 .clear:
     call StartCritters
+    call PartyCheck
     call FringeNeeds
     ld a, [wUnder]              ; below: walls all round, no borders to show
     and a
@@ -64,6 +72,7 @@ PlayUpdate:
     ld a, [wScrollDir]
     and a
     jp nz, ScrollTick           ; on the way to the next screen
+    call ClockTick
     ld a, [wJoyPressed]
     and PAD_SELECT
     jp nz, MapEnter
@@ -151,6 +160,8 @@ PlayUpdate:
     call CheckDrop
     call TrailTick
     call ThinkCritters
+    call PartyTick
+    call GiftTick
     jp UpdateSprites
 
 ; Carry set if the bunny stands on a burrow (or, below, the way up), on the ground.
@@ -250,7 +261,60 @@ HopTick:
 .tick:
     ld hl, wHop
     dec [hl]
-    ret
+    ret nz
+    ; landed. In Cuddle flowers, shells and the like sing
+    ld a, [wGameState]
+    cp STATE_PLAY
+    ret nz
+    ld a, [wMode]
+    and a
+    ret nz
+    ld a, [wPlayerX]
+    add a, 8
+    ld b, a
+    ld a, [wPlayerY]
+    add a, 12
+    ld c, a
+    call CellAt                 ; E = the block under the bunny
+    ld d, 0
+    ld hl, wDrawCells
+    add hl, de
+    ld a, [hl]
+    cp 1
+    jr z, SingNote
+    cp GARDEN_SPROUT
+    ret c
+    ; fall through
+
+; The next note of this biome's tune (rests are skipped) as a sound effect.
+SingNote:
+    ld hl, wSingPos
+    ld a, [hl]
+    inc a
+    and 31
+    ld [hl], a
+    ld e, a
+    ld d, 0
+    ld hl, wMelody
+    add hl, de
+    ld a, [hl]
+    cp $FF
+    jr z, SingNote
+    call NoteRegs
+    ld hl, wSingSfx
+    ld a, 16                    ; frames
+    ld [hl+], a
+    xor a                       ; no sweep
+    ld [hl+], a
+    ld a, $E2                   ; loud, fading
+    ld [hl+], a
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld [hl], 0
+    ld hl, wSingSfx
+    jp SfxPlay
 
 ; Left/right. Carry set if the bunny walked off the screen.
 MoveX:
@@ -406,6 +470,7 @@ TakeTreasure:
     dec c
     jr nz, .stars
     call AddXP
+    call SendGifts
     ld a, 1
     ld [wHudDirty], a
     ld a, [wBiome]              ; into the album
@@ -518,6 +583,7 @@ Near:
 
 ; Every sprite of the play screen.
 UpdateSprites:
+    call DrawGift
     ld a, [wPlayerX]
     ld b, a
     ld a, [wPlayerY]

@@ -18,6 +18,8 @@ one of the rooms. Everything outside the block is walkable, the maze is one
 connected piece and both gates lead out, so nothing is walled in.
 """
 
+import balance
+
 COLS, ROWS = 10, 8
 NUM_BIOMES = 9           # meadow beach forest mountain lake village cave desert castle
 BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2)
@@ -26,10 +28,14 @@ SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
 SALT_BALLOON = 0xD1
 SALT_MAZE = 0x6E
 SALT_BURROW = 0x8B
+SALT_PEEK = 0x47
+PEEK_ODDS = 6            # Cuddle: 1 screen in this many has a critter playing peekaboo
 SALT_DEEP = 0x29                 # the room under a burrow
 SALT_DEEP_CRITTER = SALT_CRITTER ^ 0x80
 MAX_CRITTERS = 3                 # one or two on a screen, three in a room below
 DEEP_CRITTERS = 3
+SALT_GIANT = 0x65
+GIANT_CELL = 34          # its sprite's middle is the room's: x 72, y 56
 
 # Per biome: how likely a pocket cell is an obstacle, and how likely any
 # walkable cell gets a decoration (out of 256).
@@ -131,10 +137,36 @@ def borders(seed, x, y):
     return tuple(out)
 
 
-def draw_cells(seed, x, y, cells):
-    """The cells as drawn: kind 5 along a top/bottom border, then kind 4 along
-    a left/right one (the next biome's ground)."""
+# The family garden, on the home screen of every world: 8 spots a player, all on
+# blocks that are open in every world (rows 3-4, columns 4-5), from the middle
+# out. A spot goes sprout, flower, bloom, 10 carrots a step, one spot at a time.
+GARDEN_SPOTS = [34, 33, 36, 32, 37, 31, 38, 35,      # player 1: row 3
+                45, 46, 43, 47, 42, 48, 41, 44,      # player 2: row 4
+                24, 55, 25, 54, 14, 65, 15, 64]      # player 3: the columns above and below
+GARDEN_SPROUT = 23       # the block kinds they are drawn as
+
+
+def garden(picked):
+    """{block: kind drawn} for the carrots the three players ever picked."""
+    out = {}
+    for p in range(3):
+        n = min(24, picked[p] // 10)
+        for k in range(8):
+            stage = min(3, max(0, n - 3 * k))
+            if stage:
+                out[GARDEN_SPOTS[8 * p + k]] = GARDEN_SPROUT + (2 * p + stage - 1 if stage > 1 else 0)
+    return out
+
+
+def draw_cells(seed, x, y, cells, picked=(0, 0, 0)):
+    """The cells as drawn: at home the garden in place of the decorations, then
+    kind 5 along a top/bottom border, then kind 4 along a left/right one (the
+    next biome's ground)."""
     cells = list(cells)
+    if (x & 255, y & 255) == (0, 0):
+        cells = [0 if c == 1 else c for c in cells]
+        for i, kind in garden(picked).items():
+            cells[i] = kind
     lr, ud = borders(seed, x, y)
     if ud:
         row = 7 if ud[0] else 0
@@ -210,6 +242,17 @@ def burrow(seed, x, y):
     return cell
 
 
+def far_out(x, y):
+    """Screens from home, the larger way, around the wrap."""
+    return max(min(v & 255, 256 - (v & 255)) for v in (x, y))
+
+
+def giant(seed, x, y):
+    """Does the room under screen (x, y) hold a sleepy giant?"""
+    return far_out(x, y) >= balance.GIANT_FAR and \
+        rng_for(seed, x, y, SALT_GIANT).next() % balance.GIANT_ODDS == 0
+
+
 def room(seed, x, y):
     """The room under screen (x, y)'s burrow: (cells[80], way up, treasure)."""
     r = rng_for(seed, x, y, SALT_DEEP)
@@ -219,9 +262,11 @@ def room(seed, x, y):
             cells.append(1 if r.next() >= 256 - DEEP_DECOR else 0)
         else:
             cells.append(3)
+    big = giant(seed, x, y)     # a giant needs the space: no pillars
     for p in DEEP_PILLARS:
-        cells[p] = 2
-        cells[p + (1 if r.next() & 1 else COLS)] = 2
+        arm = p + (1 if r.next() & 1 else COLS)
+        if not big:
+            cells[p] = cells[arm] = 2
     k = r.next() & 3
     up, treasure = DEEP_CORNERS[k], DEEP_CORNERS[3 - k]
     cells[up] = cells[treasure] = 0
@@ -229,7 +274,10 @@ def room(seed, x, y):
 
 
 def deep_critters(seed, x, y, cells, up):
-    """The blocks the room's three critters start on, away from the way up."""
+    """The blocks the room's three critters start on, away from the way up;
+    or the giant's, in the middle."""
+    if giant(seed, x, y):
+        return [GIANT_CELL]
     r = rng_for(seed, x, y, SALT_DEEP_CRITTER)
     r.next()
     ur, uc = divmod(up, COLS)
@@ -283,6 +331,22 @@ def critters(seed, x, y, cells):
     return out
 
 
+def peek(seed, x, y, cells):
+    """Cuddle: the obstacle a critter hides behind on this screen, with open
+    ground above it for its ears, or None. Never at home."""
+    if (x & 255, y & 255) == (0, 0):
+        return None
+    r = rng_for(seed, x, y, SALT_PEEK)
+    if r.next() % PEEK_ODDS:
+        return None
+    cell = r.next() % (COLS * ROWS)
+    for _ in range(COLS * ROWS):
+        if cell >= COLS and cells[cell] >= 2 and cells[cell - COLS] < 2:
+            return cell
+        cell = (cell + 1) % (COLS * ROWS)
+    return None
+
+
 def balloon(seed, x, y):
     """Adventure: the weapon balloon on this screen (while its carrot is still
     there), as (weapon 1-3, x pixel), or None."""
@@ -292,6 +356,30 @@ def balloon(seed, x, y):
         return None
     weapon = 1 + r.next() % 3
     return weapon, 16 + (r.next() & 127)
+
+
+# Day and night: the light changes as wClock counts frames of play, in steps of
+# 256 (about 4 seconds): day, dusk, night, dawn. 0 is day, 1 dusk or dawn, 2 night.
+DUSK_AT, NIGHT_AT, DAWN_AT, DAY_LEN = 56, 59, 87, 90
+
+
+def light(clock):
+    t = (clock >> 8) % DAY_LEN
+    return 0 if t < DUSK_AT else 1 if t < NIGHT_AT else 2 if t < DAWN_AT else 1
+
+
+def dim(c):
+    """A colour at three quarters."""
+    return ((c >> 1) & 0x3DEF) + ((c >> 2) & 0x1CE7)
+
+
+def shade(c, level):
+    """A background colour in this light: warm at dusk, blue at night."""
+    if level == 1:
+        return (dim(c) & 0x7FE0) | (c & 0x1F)
+    if level == 2:
+        return ((c >> 1) & 0x01EF) | (dim(c) & 0x7C00)
+    return c
 
 
 def melody(seed, biome):
