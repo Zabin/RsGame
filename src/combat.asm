@@ -57,7 +57,7 @@ Rank:
 ; A fresh start for a world: level 1, nothing learnt, the seed shooter.
 ResetGrowth:
     ld hl, wLevel
-    ld bc, wSaveEnd - wLevel
+    ld bc, wGrowthEnd - wLevel
     xor a
     call MemFill
     ld a, 1

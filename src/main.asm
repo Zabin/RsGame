@@ -86,6 +86,8 @@ Start:
     ld a, 128
     ldh [rWY], a
 
+    ld a, $FF                   ; a button already down (Start, after "pass the
+    ld [wJoyHeld], a            ; game") doesn't count until it is let go
     call $FF80                  ; empty sprite table
     call TitleEnter
 
@@ -169,15 +171,19 @@ VBlankWork:
     ld [wTintDirty], a
     call TitleTint
 .noTint:
-    ld a, [wGoldDirty]
+    ld a, [wFurDirty]
     and a
-    call nz, GoldFur
+    call nz, BunnyFur
     ld a, [wSeedDirty]
     and a
     jp z, ScrollJob
-    xor a
+    dec a                       ; two VBlanks: it doesn't all fit in one
     ld [wSeedDirty], a
+    jr z, .second
     call DrawTitleSeed
+    jp DrawTitleBest
+.second:
+    call DrawTitlePlayer
     jp DrawTitleLevel
 
 WaitVBlank:

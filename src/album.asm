@@ -156,36 +156,43 @@ AlbumCount:
     ld a, c
     ret
 
-; The bunny's fur, plain and in a bubble (sprite palettes 0 and 5, colour 1):
-; golden with a full album, else as it always was. In VBlank.
-GoldFur:
+; The bunny's fur and ears, plain and in a bubble (sprite palettes 0 and 5,
+; colours 1 and 2): golden fur with a full album, else as it always was; the
+; ears are the player's own colour. In VBlank.
+BunnyFur:
     xor a
-    ld [wGoldDirty], a
+    ld [wFurDirty], a
+    ld a, [wPlayer]
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, EarPals
+    add hl, de
+    ld a, [hl+]
+    ld d, [hl]
+    ld e, a                     ; DE = the ears
     call AlbumCount
     cp NUM_BIOMES
-    ld de, GOLD_FUR
-    ld b, d
-    ld c, e
-    jr z, .set
-    ld hl, PalSprites + 2
-    ld a, [hl+]
-    ld e, a
-    ld d, [hl]
-    ld hl, PalSprites + 5 * 8 + 2
-    ld a, [hl+]
-    ld c, a
-    ld b, [hl]
-.set:
+    ld hl, GoldFur
     ld a, $80 | 2
+    jr z, .golden
+    ld hl, PalSprites + 2
+    call .set
+    ld hl, PalSprites + 5 * 8 + 2
+    ld a, $80 | (5 * 8 + 2)
+    jr .set
+.golden:
+    call .set
+    ld hl, GoldFur
+    ld a, $80 | (5 * 8 + 2)
+.set:                           ; A = where, HL = the fur colour, DE = the ears
     ldh [rOCPS], a
+    ld a, [hl+]
+    ldh [rOCPD], a
+    ld a, [hl]
+    ldh [rOCPD], a
     ld a, e
     ldh [rOCPD], a
     ld a, d
-    ldh [rOCPD], a
-    ld a, $80 | (5 * 8 + 2)
-    ldh [rOCPS], a
-    ld a, c
-    ldh [rOCPD], a
-    ld a, b
     ldh [rOCPD], a
     ret

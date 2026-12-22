@@ -4,12 +4,15 @@
 ; toddler: nothing can hurt the bunny), the star is Adventure mode (critters
 ; warn, then leap; A hops, B boops). Any of A, B or Start plays.
 ; A saved world carries on where it was left, in the mode it was played in.
-; Holding Select for 2 seconds makes a new world (a new seed); a toddler
-; mashing buttons won't do that by accident.
+; Up and Down pick one of three players, each with a saved world of their own
+; (one to three dots, and their own ear colour); the last to play comes first.
+; Holding Select for 4 seconds, while the bunny shivers, makes that player a
+; new world (a new seed); a toddler mashing buttons won't do that by accident,
+; and nothing is saved until it is played.
 ; The bunny hops over to the chosen picture, the background takes the mode's
 ; tint, and the saved Adventure bunny's level and weapon show under the star.
 
-DEF NEW_WORLD_HOLD EQU 120
+DEF NEW_WORLD_HOLD EQU 240
 DEF TITLE_X_CUDDLE EQU 52       ; where the bunny stands beside each picture
 DEF TITLE_X_ADVENTURE EQU 92
 
@@ -60,6 +63,24 @@ TitleEnter:
     xor a
     ldh [rVBK], a
 .grey:
+    call LoadFamily
+    call LoadPlayer
+    call DrawTitleSeed
+    call DrawTitleBest
+    call DrawTitlePlayer
+    call DrawTitleLevel
+    call TitleTarget
+    ld [wTitleX], a
+    call TitleTint
+    call TitleBunny
+    call TitleArrow
+    ld a, LCDC_TITLE
+    ldh [rLCDC], a
+    ret
+
+; Player wPlayer's saved world, or a new one, and everything on the title that
+; goes with it (the VBlanks after this draw it).
+LoadPlayer:
     call LoadGame               ; carry set if there is a saved world
     ld a, 0
     jr nc, .nosave
@@ -68,22 +89,34 @@ TitleEnter:
     ld [wHasSave], a
     and a
     call z, NewWorld
-    ld a, 1
-    ld [wGoldDirty], a          ; the saved bunny may be golden
-    call DrawTitleSeed
-    call DrawTitleBest
-    call DrawTitleLevel
-    call TitleMusic
     xor a
     ld [wHop], a
     call FaceMode
-    call TitleTarget
-    ld [wTitleX], a
-    call TitleTint
-    call TitleBunny
-    call TitleArrow
-    ld a, LCDC_TITLE
-    ldh [rLCDC], a
+    ld a, 1
+    ld [wTintDirty], a
+    ld [wFurDirty], a
+    inc a
+    ld [wSeedDirty], a
+    jp TitleMusic
+
+; The player's sign: one, two or three dots (LCD off, or in VBlank).
+DrawTitlePlayer:
+    ld hl, MAP0 + 5 * 32 + 8
+    ld a, [wPlayer]
+    inc a
+    ld b, a
+    ld c, NUM_PLAYERS
+.dot:
+    ld a, PIP_FULL
+    dec b
+    bit 7, b
+    jr z, .put
+    ld a, PIP_EMPTY
+.put:
+    ld [hl+], a
+    inc hl
+    dec c
+    jr nz, .dot
     ret
 
 ; The seed's four hex digits (LCD off, or in VBlank).
@@ -170,17 +203,11 @@ NewWorld:
     ld [wCarrotsLo], a
     ld [wRingCount], a
     ld [wRingIdx], a
-    ld [wFriendCount], a
-    ld [wFriendIdx], a
-    ld [wDugCount], a
-    ld [wDugIdx], a
-    ld [wDeepCount], a
-    ld [wDeepIdx], a
     ld a, 72
     ld [wPlayerX], a
     ld a, 56
     ld [wPlayerY], a
-    ld [wGoldDirty], a          ; (any non-zero) a new bunny is white again
+    ld [wFurDirty], a           ; (any non-zero) a new bunny is white again
     jp ResetGrowth
 
 ; Tiles A..A+3 as a 2x2 block at HL (top-left, top-right, bottom-left, bottom-right).
@@ -292,6 +319,16 @@ TitleArrow:
 TitleBunny:
     ld a, [wTitleX]
     ld b, a
+    ld a, [wSelectHold]         ; shivering: a new world is on its way
+    cp 30
+    jr c, .calm
+    cp NEW_WORLD_HOLD
+    jr nc, .calm
+    ld a, [wFrame]
+    and 2
+    add a, b
+    ld b, a
+.calm:
     ld c, 64
     call DrawBunny
     jp HideCarrot
@@ -336,11 +373,43 @@ TitleUpdate:
     call SetMode
 .noright:
     call TitleArrow
+    ; up and down pick the player
+    ld a, [wJoyPressed]
+    and PAD_DOWN
+    ld a, [wPlayer]
+    jr z, .nodown
+    inc a
+    cp NUM_PLAYERS
+    jr c, .player
+    xor a
+    jr .player
+.nodown:
+    ld b, a
+    ld a, [wJoyPressed]
+    and PAD_UP
+    jr z, .noup
+    ld a, b
+    and a
+    jr nz, .up
+    ld a, NUM_PLAYERS
+.up:
+    dec a
+.player:
+    ld [wPlayer], a
+    call LoadPlayer
+    ld hl, SfxPick
+    call SfxPlay
+    xor a
+    ld [wSelectHold], a
+    ret
+.noup:
     ; hold Select for a new world
     ld a, [wJoyHeld]
     and PAD_SELECT
     jr z, .noselect
     ld a, [wSelectHold]
+    cp NEW_WORLD_HOLD           ; once per hold
+    jr z, .buttons
     inc a
     ld [wSelectHold], a
     cp NEW_WORLD_HOLD
@@ -348,7 +417,7 @@ TitleUpdate:
     call NewWorld
     xor a
     ld [wHasSave], a
-    ld a, 1
+    ld a, 2
     ld [wSeedDirty], a
     call TitleMusic
     jr .buttons

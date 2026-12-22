@@ -13,7 +13,7 @@ wJoyPressed:    ds 1            ; buttons that went down this frame
 wGameState:     ds 1            ; STATE_TITLE or STATE_PLAY
 wHasSave:       ds 1
 wSelectHold:    ds 1            ; frames Select has been held on the title
-wSeedDirty:     ds 1            ; title: redraw the seed in the next VBlank
+wSeedDirty:     ds 1            ; title: redraw the player's lines over the next 2 VBlanks
 wHudDirty:      ds 1            ; play: redraw the carrot count in the next VBlank
 
 ; ---- the save block: everything from here to wSaveEnd goes to battery RAM
@@ -44,9 +44,35 @@ wWeapLv:        ds 4            ; unused (kept so saves line up)
 ; a "BQ5!" save ends here
 wSave5End:
 wTreasures:     ds 9            ; the treasure album: 1 for each biome's treasure found
+; a "BQ6!" save ends here
+wSave6End:
+wDugCount:      ds 1            ; rooms whose treasure is taken (last 8): their
+wDugIdx:        ds 1            ; burrows are closed
+wDug:           ds 16           ; (x, y) pairs
+wDeepCount:     ds 1            ; rooms where every critter was calmed (last 8)
+wDeepIdx:       ds 1
+wDeep:          ds 16
+wFriendCount:   ds 1            ; screens where every critter was calmed (last 8):
+wFriendIdx:     ds 1            ; their critters stay friends when you come back
+wFriends:       ds 16           ; (x, y) pairs
+wRibbons:       ds 9            ; reserved: ribbons from sleepy giants, per biome
+wSpare:         ds 16           ; reserved, always 0
+; a new world resets everything from wLevel to here
+wGrowthEnd:
+wPickedHi:      ds 1            ; carrots ever picked (not dropped ones picked up again),
+wPickedLo:      ds 1            ; 4 BCD digits, stops at 9999; kept when a new world is made
 wSaveEnd:
 
-wGoldDirty:     ds 1            ; recolour the bunny's fur in the next VBlank
+; ---- the family block: shared by the three players, saved on its own
+wFamStart:
+wPlayer:        ds 1            ; who is playing, 0-2
+wGuests:        ds 9            ; reserved: critters that moved into the family garden
+wFamSpare:      ds 6            ; reserved, always 0
+wFamEnd:
+wSum:           ds 2            ; the checksum of the block being saved
+wStartHold:     ds 1            ; map: frames Start has been held
+
+wFurDirty:      ds 1            ; recolour the bunny's fur in the next VBlank
 wPointsShown:   ds 1            ; the points the HUD last showed (0 once cleared)
 wTitleX:        ds 1            ; title: where the bunny stands
 wTintDirty:     ds 1            ; title: retint the background in the next VBlank
@@ -65,12 +91,6 @@ wBurrowY:       ds 1
 wUpX:           ds 1            ; below: where the burrow is up above (saved instead)
 wUpY:           ds 1
 wIsMaze:        ds 1            ; this screen is a hedge maze (no burrow then)
-wDugCount:      ds 1            ; rooms whose treasure is taken (last 8): their
-wDugIdx:        ds 1            ; burrows are closed
-wDug:           ds 16           ; (x, y) pairs
-wDeepCount:     ds 1            ; rooms where every critter was calmed (last 8)
-wDeepIdx:       ds 1
-wDeep:          ds 16
 
 ; ---- the current screen
 wRngHi:         ds 1
@@ -168,9 +188,6 @@ wBalTimer:      ds 1
 wTreeCur:       ds 1            ; the skill tree's cursor, 0-8
 wTreeDirty:     ds 1            ; redraw the description in the next VBlank
 wFriendDone:    ds 1            ; this screen is already in the friends list
-wFriendCount:   ds 1            ; screens where every critter was calmed (last 8):
-wFriendIdx:     ds 1            ; their critters stay friends when you come back
-wFriends:       ds 16           ; (x, y) pairs
 
 ; ---- sound
 wMelody:        ds 32           ; semitone per step, or $FF for a rest
@@ -193,6 +210,8 @@ DEF STATE_PLAY  EQU 1
 DEF STATE_MAP   EQU 2
 DEF SAVE_SIZE   EQU wSaveEnd - wSaveStart
 DEF OLD_SAVE_SIZE EQU wOldSaveEnd - wSaveStart
+DEF FAM_SIZE    EQU wFamEnd - wFamStart
+DEF SAVE6_SIZE  EQU wSave6End - wSaveStart
 DEF SAVE5_SIZE  EQU wSave5End - wSaveStart
 DEF STATE_TREE  EQU 3
 DEF STATE_ALBUM EQU 4

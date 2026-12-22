@@ -246,12 +246,12 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      empties it, like the level.
    - *Cost.* About 600 bytes of ROM (10.1 KB still free).
 
-## Plan: three players and ten features (not built yet)
+## Plan: three players and ten features (round A built)
 
 Sizes are guesses; together about 6 KB of the 10.1 KB free. Build in this
 order, one pull request per round, tests green after each.
 
-### Round A: three players, and passing the game
+### Round A: three players, and passing the game (built Dec 22)
 - **Three players.** Three save files, one each. A player is a world plus
   everything grown in it, and is not tied to a mode: any player can play Cuddle
   or Adventure, switch at any time, and keep the same world, carrots, level and
@@ -264,8 +264,9 @@ order, one pull request per round, tests green after each.
   title. (A tap of Start there does nothing any more; the other buttons still
   close the map.) Works in both modes, also from a room below.
 - **New world** wipes only the picked player's world, never another's. With
-  more to lose, the hold goes from 2 to 4 seconds, the bunny curls up while it
-  runs, and letting go cancels.
+  more to lose, the hold goes from 2 to 4 seconds, the bunny shivers while it
+  runs, and letting go cancels. The old world is only replaced once the new one
+  is played; looking at another player first brings it back.
 - **Save layout** (8 KB of save RAM, about 0.7 KB used):
 
   | Where | What |
@@ -274,7 +275,7 @@ order, one pull request per round, tests green after each.
   | $A300 | family: last player, garden friends, checksum |
   | $A400-$A7FF | a second copy of all four |
 
-  Write one copy, then the other: switching off mid-save, which toddlers do,
+  Write the second copy, then the first: switching off mid-save, which toddlers do,
   loses at most the last save. Load the first copy if its checksum is right,
   else the second, else that player is new.
 - **Older saves.** A "BQ4!"-"BQ6!" save sits at $A000 and becomes player 1;
