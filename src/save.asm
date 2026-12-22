@@ -38,7 +38,8 @@ SaveGame:
     ret
 
 ; Carry set (and the save block filled) if there is a saved world. A save
-; from before the skill tree ("BQ4!") keeps its world and starts at level 1.
+; from before the treasure album ("BQ5!") starts with an empty album; one from
+; before the skill tree ("BQ4!") keeps its world and starts at level 1.
 LoadGame:
     ld a, $0A
     ld [SRAM_ENABLE], a
@@ -46,11 +47,19 @@ LoadGame:
     call .magic
     ld b, SAVE_SIZE
     jr z, .copy
+    ld de, Save5Magic
+    call .magic
+    ld c, SAVE5_SIZE
+    jr z, .older
     ld de, OldMagic
     call .magic
     jr nz, .none
-    call ResetGrowth
-    ld b, OLD_SAVE_SIZE
+    ld c, OLD_SAVE_SIZE
+.older:
+    push bc
+    call ResetGrowth            ; whatever the old save doesn't have starts at 0
+    pop bc
+    ld b, c
 .copy:
     ld hl, SRAM_START + 4
     ld de, wSaveStart
@@ -106,6 +115,8 @@ LoadGame:
     ret
 
 SaveMagic:
+    db "BQ6!"
+Save5Magic:
     db "BQ5!"
 OldMagic:
     db "BQ4!"

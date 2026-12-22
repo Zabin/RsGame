@@ -919,6 +919,7 @@ BG_STAR = 44
 BLOCK_TILES = 48         # the current biome's 16 block tiles are copied here
 FRINGE_TILES = 64        # the next biome's ground at a border: 64-67 left/right, 68-71 up/down
 MAP_TILES = 72           # the map screen: a 16x16 square in colour 1, 2 and 3
+ALBUM_TILES = 100        # the treasure album: each biome's treasure (4 tiles each), then the "?"
 HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
 HUD_BUBBLE = 86
 PIP_FULL = 87            # the skill tree's rank pips
@@ -1058,7 +1059,9 @@ def tile_table():
     for colour in (1, 2, 3):
         for i, tile in enumerate(split16(map_square(colour))):
             t[MAP_TILES + (colour - 1) * 4 + i] = tile
-    for base, pic in ((BG_HEART, big_heart()), (BG_STAR, big_star())):
+    for base, pic in ((BG_HEART, big_heart()), (BG_STAR, big_star()),
+                      *((ALBUM_TILES + 4 * i, album_picture(name)) for i, name in enumerate(BIOMES)),
+                      (ALBUM_TILES + 4 * len(BIOMES), mystery())):
         for i, tile in enumerate(split16(pic)):
             t[base + i] = tile
     return t
@@ -1232,6 +1235,47 @@ TREASURE_PALS = {
     'DESERT': [0, rgb(31, 24, 6), rgb(31, 30, 18), rgb(11, 6, 1)],     # old coin
     'CASTLE': [0, rgb(31, 25, 4), rgb(29, 6, 12), rgb(11, 6, 1)],      # crown
 }
+# The treasure album shows all nine treasures at once as background tiles, but
+# only BG palettes 1-4 and 6-7 are free there (0 is text, 5 the HUD). So white
+# shine becomes the page colour (0), and alike treasures share a palette.
+# Per biome: the BG palette, and what the treasure's colours 1, 2, 3 become.
+ALBUM_LOOK = {
+    'MEADOW': (1, '123'), 'BEACH': (2, '103'), 'FOREST': (3, '123'),
+    'MOUNTAIN': (4, '103'), 'LAKE': (6, '103'), 'VILLAGE': (7, '023'),
+    'CAVE': (6, '203'), 'DESERT': (7, '103'), 'CASTLE': (7, '123'),
+}
+_PAGE = PAL_TEXT[0]
+ALBUM_PALS = {
+    1: [_PAGE] + TREASURE_PALS['MEADOW'][1:],
+    2: [_PAGE] + TREASURE_PALS['BEACH'][1:],
+    3: [_PAGE] + TREASURE_PALS['FOREST'][1:],
+    4: [_PAGE] + TREASURE_PALS['MOUNTAIN'][1:],
+    6: [_PAGE, TREASURE_PALS['LAKE'][1], TREASURE_PALS['CAVE'][1], TREASURE_PALS['LAKE'][3]],
+    7: [_PAGE] + TREASURE_PALS['CASTLE'][1:],
+}
+# What the bunny's white fur turns to once all nine treasures are found.
+GOLD_FUR = rgb(31, 26, 8)
+
+
+def album_picture(name):
+    look = '0' + ALBUM_LOOK[name][1]
+    return [''.join(look[int(ch)] for ch in r.replace('.', '0')) for r in TREASURE_ART[name]()]
+
+
+def mystery():
+    """A treasure not found yet: a "?" in a dashed frame."""
+    c = Canvas(0)
+    for i in range(1, 15):
+        if i % 4 != 3:
+            for x, y in ((i, 0), (i, 15), (0, i), (15, i)):
+                c.dot(x, y, 1)
+    for y, row in enumerate(('.2222.', '22..22', '....22', '...22.', '..22..', '..22..', '......', '..22..', '..22..')):
+        for x, ch in enumerate(row):
+            if ch == '2':
+                c.dot(5 + x, 3 + y, 1)
+    return c.rows()
+
+
 # The burrow (sprite palette 7): 1 the dark inside, 2 the dug earth, 3 its edge.
 PAL_BURROW = [0, rgb(4, 2, 2), rgb(20, 13, 6), rgb(10, 6, 3)]
 

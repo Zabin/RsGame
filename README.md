@@ -24,7 +24,9 @@ There are two ways to play, picked on the title screen:
   the bunny goes from home. About one screen in ten has a burrow: hop on it
   to go down to a dim room with three tougher critters and a treasure (a
   golden carrot, a pearl shell, a crown...) worth 5 carrots and a lot of
-  stars, then hop on the hole again to come back up.
+  stars, then hop on the hole again to come back up. Each biome hides its own
+  treasure, kept in an album (Select on the map); find all nine and the bunny
+  turns golden.
 
 This branch (`fresh-start`) is a rebuild from scratch. The old version, its
 docs pipeline and its skills are still on `main`.
@@ -40,6 +42,7 @@ docs pipeline and its skills are still on `main`.
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star) |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
 | Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. Any button goes back |
+| Select on the map (Adventure) | The treasure album: which of the nine biomes' treasures are found. Any button goes back |
 | Hold Select for 2 seconds on the title | A new world (new seed) |
 
 The game saves by itself on every new screen and every carrot. The title

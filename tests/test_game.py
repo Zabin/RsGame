@@ -503,7 +503,7 @@ check('an older save starts at level 1 with nothing learned',
 g.press('b')
 g.tick(5)
 g.stop(save=True)
-check('saving again writes the new format', open(g.path + '.ram', 'rb').read()[:4] == b'BQ5!')
+check('saving again writes the new format', open(g.path + '.ram', 'rb').read()[:4] == b'BQ6!')
 g = Game(keep_save=True)
 g.press('start')
 g.tick(3)
@@ -520,7 +520,7 @@ for i in range(3000):
             g.pb.button_press(btn)
     g.tick()
     pc = g.pb.register_file.PC
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3) \
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3, 4) \
             or (g['wGameState'] == 1 and g['wScrollDir'] == 0 and not feet_clear(g)):
         ok = False
         break
@@ -1197,7 +1197,7 @@ for i in range(3000):
     pc = g.pb.register_file.PC
     lo, hi = g['wCarrotsLo'], g['wCarrotsHi']
     bcd = all((v >> 4) < 10 and (v & 15) < 10 for v in (lo, hi))
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3) or not bcd \
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3, 4) or not bcd \
             or (g['wGameState'] == 1 and g['wScrollDir'] == 0 and not feet_clear(g)):
         ok = False
         break
@@ -1452,6 +1452,153 @@ check('a game saved below carries on above, on the burrow',
       (g['wUnder'], g['wRegionX'], g['wRegionY'], g['wPlayerX'], g['wPlayerY'], up_there))
 g.stop(save=False)
 
+# ------------------------------------------------------------------ the treasure album (Adventure)
+def album_flags(g):
+    return [g.m[SYMS['wTreasures'] + i] for i in range(9)]
+
+
+def fur(g):
+    """The bunny's fur colour, plain and in a bubble (sprite palettes 0 and 5, colour 1)."""
+    out = []
+    for i in (2, 5 * 8 + 2):
+        g.m[0xFF6A] = i
+        lo = g.m[0xFF6B]
+        g.m[0xFF6A] = i + 1
+        out.append(g.m[0xFF6B] << 8 | lo)
+    return out
+
+
+def all_pals(g):
+    out = []
+    for i in range(64):
+        g.m[0xFF68] = i
+        out.append(g.m[0xFF69])
+    return out
+
+
+def open_album(g):
+    g.press('select')
+    g.tick(10)
+    g.press('select')
+    g.tick(10)
+
+
+def album_wrong(g, found):
+    """Places in the open album that don't show what they should."""
+    bad = []
+    for b in range(9):
+        addr = 0x9800 + (3 + 4 * (b // 3)) * 32 + 2 + 7 * (b % 3)
+        first = art.ALBUM_TILES + 4 * (b if b in found else 9)
+        pal = art.ALBUM_LOOK[art.BIOMES[b]][0] if b in found else 0
+        at = (addr, addr + 1, addr + 32, addr + 33)
+        if [g.m[a] for a in at] != [first + k for k in range(4)] or any(g.m[1, a] != pal for a in at) \
+                or tile_text(g, addr + 62, 6) != text_tiles(worldref.ALBUM_NAMES[b]):
+            bad.append(art.BIOMES[b])
+    return bad
+
+
+def album_burrows(s):
+    """The nearest burrow of each biome in world s: {biome: (screens from home, x, y)}."""
+    near = {}
+    for y in range(-64, 64):
+        for x in range(-64, 64):
+            b, d = worldref.biome_at(s, x, y), max(abs(x), abs(y))
+            if (b not in near or d < near[b][0]) and worldref.burrow(s, x & 255, y & 255) is not None:
+                near[b] = (d, x & 255, y & 255)
+    return near
+
+
+ALBUM_SEED = 0x2468
+near = album_burrows(ALBUM_SEED)
+check('every biome has a burrow within 64 screens of home', len(near) == 9, near)
+
+g = Game()
+g.press('select')
+check('Select on the title does not open the album', g['wGameState'] == 0)
+g.press('start')                # Cuddle first
+g.tick(10)
+open_album(g)
+check('Cuddle: Select on the map goes back, there is no album', g['wGameState'] == 1)
+g.stop(save=False)
+
+g = Game()
+WHITE = [art.PAL_BUNNY[1], art.PAL_BUNNY_BUBBLE[1]]
+g.press('right')
+g.press('start')
+g.tick(10)
+g.set_seed(ALBUM_SEED)
+g.go_to(*next((x, y) for y in range(1, 60) for x in range(1, 60)
+              if all(worldref.borders(ALBUM_SEED, x, y))))     # both border palettes in use
+before = all_pals(g)
+open_album(g)
+check('Adventure: Select on the map opens the album', g['wGameState'] == 4)
+check('an empty album shows nine "?" and their biomes', not album_wrong(g, set()), album_wrong(g, set()))
+check('the album counts the treasures', tile_text(g, 0x9800 + 32 + 2, 16) == text_tiles('TREASURES 0 OF 9'))
+check('no sprites on the album', not any(g.m[OAM + 4 * k] for k in range(40)))
+g.press('b')
+g.tick(10)
+check('any button closes the album, back to the same screen and colours',
+      g['wGameState'] == 1 and all_pals(g) == before and not region_on_map(g) and not slots_ok(g))
+
+bad, colours = [], []
+for n, b in enumerate(sorted(near)):
+    _, x, y = near[b]
+    g.go_to(x, y)
+    colours.append(fur(g))
+    through(g)
+    stand(g, g['wCarrotX'], g['wCarrotY'])
+    g.tick(3)
+    if album_flags(g) != [int(k in sorted(near)[:n + 1]) for k in range(9)] or g['wUnder'] != 1:
+        bad.append((art.BIOMES[b], album_flags(g)))
+    if n == 4:
+        open_album(g)
+        some = album_wrong(g, set(sorted(near)[:5]))
+        count = tile_text(g, 0x9800 + 32 + 2, 16)
+        g.pb.screen.image.save(os.path.join(TMP, 'album-some.png'))
+        g.press('a')
+        g.tick(10)
+        check('the album opened in a room below: five found, four to find',
+              not some and count == text_tiles('TREASURES 5 OF 9'), (some, count))
+        check('and back to the room', g['wGameState'] == 1 and g['wUnder'] == 1)
+    if n < 8:
+        through(g)
+check('each biome\'s treasure goes into the album when it is taken', not bad, bad)
+check('the bunny stays white until the ninth', all(c == WHITE for c in colours), colours)
+check('the ninth treasure turns the bunny golden', fur(g) == [art.GOLD_FUR] * 2, fur(g))
+g.pb.screen.image.save(os.path.join(TMP, 'golden.png'))
+open_album(g)
+check('the full album shows all nine', not album_wrong(g, set(range(9))) and
+      tile_text(g, 0x9800 + 32 + 1, 18) == text_tiles('ALL NINE TREASURES'), album_wrong(g, set(range(9))))
+g.pb.screen.image.save(os.path.join(TMP, 'album-full.png'))
+g.press('start')
+g.tick(10)
+check('Start closes the album without opening the tree', g['wGameState'] == 1)
+g.stop(save=True)
+
+g = Game(keep_save=True)
+check('the album is saved, and the bunny is golden on the title',
+      album_flags(g) == [1] * 9 and fur(g) == [art.GOLD_FUR] * 2, (album_flags(g), fur(g)))
+g.pb.screen.image.save(os.path.join(TMP, 'golden-title.png'))
+g.hold('select', 130)
+g.tick(3)
+check('a new world empties the album and the bunny is white again',
+      album_flags(g) == [0] * 9 and fur(g) == WHITE, (album_flags(g), fur(g)))
+g.stop(save=False)
+
+# a save from before the album ("BQ5!") keeps its growth and starts the album empty
+ram = bytearray(open(g.path + '.ram', 'rb').read())
+at = lambda name: 4 + SYMS[name] - SYMS['wSaveStart']      # noqa: E731
+ram[0:4] = b'BQ5!'
+ram[at('wLevel')], ram[at('wRanks') + 2], ram[at('wWeapon')] = 7, 2, 3
+ram[at('wSave5End'):at('wSaveEnd')] = b'\x55' * (at('wSaveEnd') - at('wSave5End'))
+open(g.path + '.ram', 'wb').write(bytes(ram))
+g = Game(keep_save=True)
+check('a save from before the album keeps its growth, with an empty album',
+      (g['wHasSave'], g.seed(), g['wLevel'], g.m[SYMS['wRanks'] + 2], g['wWeapon']) == (1, ALBUM_SEED, 7, 2, 3)
+      and album_flags(g) == [0] * 9 and fur(g) == WHITE,
+      (g['wHasSave'], hex(g.seed()), g['wLevel'], g['wWeapon'], album_flags(g)))
+g.stop(save=False)
+
 # ------------------------------------------------------------------ original Game Boy
 g = Game(cgb=False)
 check('original Game Boy: the title pictures are intact',
@@ -1459,6 +1606,13 @@ check('original Game Boy: the title pictures are intact',
 g.press('right')
 g.press('start')
 g.tick(3)
+open_album(g)
+row = tile_text(g, 0x9800 + 3 * 32 + 2, 2)
+check('original Game Boy: the album is drawn', g['wGameState'] == 4 and
+      row == [art.ALBUM_TILES + 36, art.ALBUM_TILES + 37], (g['wGameState'], row))
+g.pb.screen.image.save(os.path.join(TMP, 'album-grey.png'))
+g.press('b')
+g.tick(5)
 row = tile_text(g, 0x9800, 20)
 check('original Game Boy: the screen is drawn with block tiles', all(t >= 48 for t in row), row)
 rnd = random.Random(2)
@@ -1470,7 +1624,7 @@ for i in range(1500):
         g.pb.button_press(rnd.choice(buttons[:2] + buttons[4:]))
     g.tick()
     pc = g.pb.register_file.PC
-    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3):
+    if not (pc < 0x8000 or 0xFF80 <= pc <= 0xFF8A) or g['wGameState'] not in (1, 2, 3, 4):
         ok = False
         break
 for _ in range(3):

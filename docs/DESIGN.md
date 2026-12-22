@@ -228,3 +228,20 @@ finds carrots; the parent can switch on a gentle adventure with critters.
      crashed or got stuck; two masher runs of 20 minutes found nothing.
      If rooms should feel riskier, DEEP_TIERS or a shorter rest below are
      the knobs.
+9. **Treasure album (built Dec 22, Adventure):** a reason to seek out every
+   biome.
+   - *The album.* Select on the map turns the page to nine places, one per
+     biome, each a "?" until the treasure from one of that biome's rooms is
+     taken. The names under them say where to look. Any button goes back.
+     In Cuddle, Select on the map still just goes back.
+   - *The reward.* The ninth treasure plays a longer fanfare and turns the
+     bunny golden for the rest of that world, on the title and in Cuddle too,
+     so the toddler gets the golden bunny as well. It changes nothing about
+     how the bunny plays. (On an original Game Boy there is no gold, only
+     the album.)
+   - *Within reach.* In 25 worlds checked with the reference, all nine
+     treasures lie within 7 to 17 screens of home, usually about 10.
+   - *Saving.* Nine bytes more ("BQ6!"). Older saves load with an empty
+     album; treasures taken before it existed don't count. A new world
+     empties it, like the level.
+   - *Cost.* About 600 bytes of ROM (10.1 KB still free).

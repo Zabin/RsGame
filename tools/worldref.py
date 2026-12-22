@@ -49,6 +49,8 @@ DEEP_CORNERS = [11, 18, 61, 68]
 DEEP_TIERS = 2           # the room's critters are this many tiers tougher
 TREASURE_CARROTS = 5
 TREASURE_GIFTS = 3       # the treasure's stars: this many star gifts
+# The treasure album's captions, in biome order 6 tiles each, centred.
+ALBUM_NAMES = ['MEADOW', ' BEACH', 'FOREST', ' PEAKS', ' LAKE ', ' TOWN ', ' CAVE ', 'DESERT', 'CASTLE']
 
 # Music per biome: root (semitones above C), scale, frames per step.
 MAJOR_PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
