@@ -141,7 +141,7 @@ def best_distance(w, rank, bal=B):
 
 
 class Session:
-    def __init__(self, player, build, seed, rnd, route='right', bal=B):
+    def __init__(self, player, build, seed, rnd, route='maze', bal=B):
         self.p, self.build, self.seed, self.r, self.route, self.B = player, build, seed, rnd, route, bal
         self.level, self.xp, self.points = 1, 0, 0
         self.ranks = [0] * 9
@@ -149,6 +149,7 @@ class Session:
         self.bubbles = 0
         self.t = 0.0
         self.x, self.y = 0, 0
+        self.came_from, self.visits = 0, {(0, 0): 1}
         self.log = {'calms': [], 'hits': 0, 'saves': 0, 'gifts': 0, 'screens': 0,
                     'level_at': {1: 0.0}, 'carrots': 0, 'slow_screens': 0, 'rooms': 0,
                     'treasures': 0, 'giants': 0}
@@ -180,7 +181,21 @@ class Session:
         self.spend()
 
     def next_screen(self):
-        if self.route == 'right':
+        if self.route == 'maze':            # through the world maze, as the bots go:
+            x, y = self.x & 255, self.y & 255   # the open side least walked into
+            sides = worldref.open_sides(self.seed, x, y)
+            step = {1: (1, 0), 2: (0, 1), 4: (-1, 0), 8: (0, -1)}
+            ways = [s for s in step if sides & s]
+            if len(ways) > 1 and self.came_from in ways:
+                ways.remove(self.came_from)
+            seen = lambda s: self.visits.get(((x + step[s][0]) & 255, (y + step[s][1]) & 255), 0)
+            least = min(seen(s) for s in ways)
+            s = self.r.choice([w for w in ways if seen(w) == least])
+            self.x, self.y = self.x + step[s][0], self.y + step[s][1]
+            self.came_from = {1: 4, 4: 1, 2: 8, 8: 2}[s]
+            key = (self.x & 255, self.y & 255)
+            self.visits[key] = self.visits.get(key, 0) + 1
+        elif self.route == 'right':
             self.x += 1
         elif self.route == 'loop':          # stays within a few screens of home
             self.x = (self.x + 1) % 6
@@ -290,7 +305,7 @@ class Session:
         return self.log
 
 
-def sessions(player, build, minutes, n, route='right', bal=B, seed0=1):
+def sessions(player, build, minutes, n, route='maze', bal=B, seed0=1):
     out = []
     for k in range(n):
         rnd = random.Random(seed0 * 1000 + k)
@@ -340,7 +355,7 @@ def fit(bot_json, minutes=20, n=12):
                 for walk in (3.0, 4.0, 6.0, 8.0):
                     for skip in (0.0, 0.15):
                         pl = Player(align=align, accuracy=acc, leap_reach=reach, walk=walk, skip=skip, dig=1.0)
-                        rp = report(sessions(pl, build, minutes, n, 'right'))
+                        rp = report(sessions(pl, build, minutes, n, 'maze'))
                         got = (rp['calms_per_min'], rp['hits_per_min'], rp['screens_per_min'],
                                rp['minutes_to_level'].get(10, minutes * 2))
                         err = sum(((g - t) / max(t, 0.3)) ** 2 for g, t in zip(got, target))
@@ -366,12 +381,12 @@ def main():
         print(json.dumps(fit(a.fit), indent=1))
         return
     pl = Player(**json.loads(a.player)) if a.player else CAREFUL
-    for route in ('right',):
+    for route in ('maze',):
         for build in BUILDS:
             rp = report(sessions(pl, build, a.minutes, a.n, route))
             print(f'{route:6s} {build:6s}', json.dumps(rp))
     for build in BUILDS:
-        rp = report(sessions(RUSHER, build, a.minutes, a.n, 'right'))
+        rp = report(sessions(RUSHER, build, a.minutes, a.n, 'maze'))
         print(f'rusher {build:6s}', json.dumps(rp))
 
 

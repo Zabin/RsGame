@@ -19,6 +19,8 @@ is cleared, so every pocket cell still touches open ground: nothing is walled
 in. Burrows go on dead ends (screens with one way out). Cuddle stays open.
 """
 
+import functools
+
 import balance
 
 COLS, ROWS = 10, 8
@@ -59,7 +61,7 @@ DEEP_PILLARS = [22, 24, 26, 42, 44, 46]
 DEEP_CORNERS = [11, 18, 61, 68]
 DEEP_TIERS = 2           # the room's critters are this many tiers tougher
 TREASURE_CARROTS = 5
-TREASURE_GIFTS = 3       # the treasure's stars: this many star gifts
+TREASURE_GIFTS = 1       # the treasure's stars: this many star gifts (3 until Dec 22: too quick)
 # The treasure album's captions, in biome order 6 tiles each, centred.
 ALBUM_NAMES = ['MEADOW', ' BEACH', 'FOREST', ' PEAKS', ' LAKE ', ' TOWN ', ' CAVE ', 'DESERT', 'CASTLE']
 
@@ -191,6 +193,7 @@ def interior(i):
     return 1 <= r <= ROWS - 2 and 1 <= c <= COLS - 2
 
 
+@functools.lru_cache(maxsize=4096)
 def block_maze(seed, bx, by):
     """The 64 screens of block (bx, by): bit 0 open to the east, bit 1 open to
     the south (inside the block). A recursive backtracker from a random
@@ -224,7 +227,7 @@ def block_maze(seed, bx, by):
         for bit, inside in ((1, (i & 7) < 7), (2, (i >> 3) < 7)):
             if inside and not cells[i] & bit and r.next() < WORLD_LOOPS:
                 cells[i] |= bit
-    return cells
+    return tuple(cells)
 
 
 def block_gaps(seed, bx, by):

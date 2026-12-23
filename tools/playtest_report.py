@@ -119,7 +119,7 @@ def main():
             ['Adventure biomes', f"{len(cov['biomes_adventure'])} of 9" + (f" (not {', '.join(missing_a)})" if missing_a else '')],
             ['Cuddle biomes', f"{len(cov['biomes_cuddle'])} of 9" + (f" (not {', '.join(missing_c)})" if missing_c else '')],
             ['Rooms below burrows', f"{cov['underground_cells']} situations"],
-            ['Hedge mazes', f"{cov['maze_cells']} situations"],
+            ['Dead ends of the world maze', f"{cov.get('dead_end_cells', cov.get('maze_cells', 0))} situations"],
             ['Weapons', ', '.join(('wand', 'PUFF', 'FIZZ', 'ACORN')[w] for w in cov['weapons_used'])],
             ['Players', ', '.join(str(p + 1) for p in cov['players'])],
         ]), '']

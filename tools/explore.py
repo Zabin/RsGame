@@ -427,6 +427,11 @@ def rd_opt(mc, name, default=0):
     return mc.m[s[name]] if name in s else default
 
 
+def dead_end(mc):
+    """1 on a dead end of the world maze (one side open), else 0."""
+    return int(rd_opt(mc, 'wSides', 15) in (1, 2, 4, 8))
+
+
 def boot(mc):
     for _ in range(120):
         mc.step()
@@ -445,7 +450,7 @@ def cell(mc):
         # level and stars toward the next one, so calming critters is progress
         return ('play', mode, rd_opt(mc, 'wUnder'), rd(mc, 'wBiome'),
                 rd(mc, 'wRegionX') // 2, rd(mc, 'wRegionY') // 2,
-                lv, rd(mc, 'wXP') // 4 if mode else 0, rd(mc, 'wWeapon'), rd_opt(mc, 'wIsMaze'))
+                lv, rd(mc, 'wXP') // 4 if mode else 0, rd(mc, 'wWeapon'), dead_end(mc))
     return (('', 'play', 'map', 'tree', 'album')[st], mode, lv)
 
 
@@ -466,7 +471,7 @@ def coverage(cells):
         'biomes_cuddle': sorted({c[3] for c in play if c[1] == 0}),
         'biomes_adventure': sorted({c[3] for c in adv}),
         'underground_cells': sum(1 for c in adv if c[2]),
-        'maze_cells': sum(1 for c in play if c[9]),
+        'dead_end_cells': sum(1 for c in play if c[9]),
         'levels_reached': sorted({c[6] for c in adv}),
         'weapons_used': sorted({c[8] for c in adv}),
         'players': sorted({c[1] for c in cells if c[0] == 'title'}),
@@ -496,7 +501,7 @@ def showcase(cells):
     c = first(x for x in adv if x[2])
     take(c, name(c) + ' underground' if c else '')
     c = first(x for x in adv if x[9])
-    take(c, name(c) + ' maze' if c else '')
+    take(c, name(c) + ' dead end' if c else '')
     seen = {adv[0][3]} if adv else set()
     for x in adv:
         if len(out) >= 5:
@@ -602,7 +607,7 @@ class Checks:
                 if self.wall > 8:
                     return self.broke('stuck-in-wall',
                                       (rd(mc, 'wRegionX'), rd(mc, 'wRegionY'), rd(mc, 'wPlayerX'), rd(mc, 'wPlayerY')),
-                                      where=(rd(mc, 'wBiome'), rd_opt(mc, 'wUnder'), rd_opt(mc, 'wIsMaze')))
+                                      where=(rd(mc, 'wBiome'), rd_opt(mc, 'wUnder'), rd_opt(mc, 'wSides', 15)))
             else:
                 self.wall = 0
         # the screen is never one flat colour for seconds while the LCD is on

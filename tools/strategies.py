@@ -39,7 +39,7 @@ def model(out, n=200):
     rows, curve = [], []
     for s in ORDER:
         for pl, who in ((M.CAREFUL, 'careful'), (M.RUSHER, 'rusher')):
-            logs = M.sessions(pl, s, 60, n, 'right')
+            logs = M.sessions(pl, s, 60, n, 'maze')
             t10 = [lg['level_at'].get(10) for lg in logs]
             rows.append({
                 'strategy': s, 'label': LABEL[s], 'player': who, 'runs': n,
