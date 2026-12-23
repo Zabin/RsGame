@@ -117,7 +117,21 @@ wBurrowX:       ds 1            ; its top-left, in pixels
 wBurrowY:       ds 1
 wUpX:           ds 1            ; below: where the burrow is up above (saved instead)
 wUpY:           ds 1
-wIsMaze:        ds 1            ; this screen is a hedge maze (no burrow then)
+wSides:         ds 1            ; Adventure: the screen's open sides (E 1, S 2, W 4, N 8)
+wMazeKeys:      ds 4 * 5        ; four blocks' world mazes, one per block parity (x & 1,
+                                ; y & 1), so any 2x2 blocks fit: valid, seed hi, lo, x, y
+wMazes:         ds 4 * 64       ; per screen of a block: bit 0 open east, 1 open south,
+                                ; (while making it) 2 seen, 4-5 the way back
+wMazeBase:      ds 2            ; the block in use: its 64 bytes in wMazes
+wMazeStart:     ds 1
+wMazeCur:       ds 1
+wMazeWays:      ds 4
+wSideX:         ds 1            ; ScreenSides' screen, its place in the block, the answer
+wSideY:         ds 1
+wSideI:         ds 1
+wSideOut:       ds 1
+wMapX:          ds 1            ; the map: the screen of the square being drawn
+wMapY:          ds 1
 
 ; ---- the current screen
 wRngHi:         ds 1

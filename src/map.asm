@@ -17,6 +17,10 @@ DEF MAP_IDLE EQU 150            ; times 4 frames
 
 MapEnter:
     call LcdOff
+    ld hl, $8000 + MAP_WALLS * 16   ; the walls borrow the garden's tiles
+    ld de, MapWallTiles
+    ld bc, 15 * 16
+    call MemCopy
     ld a, STATE_MAP
     ld [wGameState], a
     xor a
@@ -74,6 +78,10 @@ MapEnter:
     ld a, [wRegionY]
     add a, c
     ld c, a
+    ld a, b
+    ld [wMapX], a
+    ld a, c
+    ld [wMapY], a
     call BiomeAt
     ld [wMapBiome], a
     ld c, 0                     ; C = biome / 3, A = biome mod 3
@@ -105,6 +113,7 @@ MapEnter:
     xor a
     ldh [rVBK], a
 .burrow:
+    call MapWalls
     call MapBurrow
     ld hl, wMapCol
     inc [hl]
@@ -208,9 +217,8 @@ MapBurrow:
     ld [hl], a
     ret
 
-; Carry set if screen (wRegionX, wRegionY), of biome wMapBiome, has a burrow
-; that is still open. The same draws as GenMaze and GenBurrow, without
-; building the screen.
+; Carry set if screen (wRegionX, wRegionY) has a burrow that is still open:
+; a dead end of the world maze, not home, its treasure not taken.
 BurrowOpen:
     ld a, [wRegionX]
     ld b, a
@@ -218,29 +226,64 @@ BurrowOpen:
     ld c, a
     or b
     ret z                       ; home has none (carry clear)
-    push bc
-    ld d, SALT_MAZE
-    call RngFor
-    ld a, [wMapBiome]
-    ld e, a
-    ld d, 0
-    ld hl, MazeChance
-    add hl, de
-    call Rand
-    cp [hl]
-    pop bc
-    ccf
-    ret nc                      ; a maze
-    ld d, SALT_BURROW
-    call RngFor
-    call Rand
-    ld e, BURROW_ODDS
-    call ModE
-    and a
-    ret nz
+    call ScreenSides
+    call OneWay
+    ret nz                      ; (carry clear)
     ld hl, wDugCount
     call FindPair
     ccf
+    ret
+
+; Adventure: the world maze's walls on the east and south sides of the square
+; for screen (wMapX, wMapY): thick lines in the square's own tiles.
+MapWalls:
+    ld a, [wMode]
+    and a
+    ret z
+    ld a, [wMapX]
+    ld b, a
+    ld a, [wMapY]
+    ld c, a
+    call ScreenSides
+    cpl
+    and 3                       ; bit 0: closed east, bit 1: closed south
+    ret z
+    ld d, a
+    ld a, [wMapBiome]
+.mod3:
+    cp 3
+    jr c, .colour
+    sub 3
+    jr .mod3
+.colour:
+    ld e, a
+    add a, a
+    add a, a
+    add a, e
+    add a, MAP_WALLS
+    ld e, a                     ; this colour's five wall tiles
+    push de
+    call MapCellAddr
+    pop de
+    bit 0, d
+    jr z, .below
+    inc hl
+    ld [hl], e                  ; top-right, walled on the right
+    dec hl
+.below:
+    ld bc, 32
+    add hl, bc
+    bit 1, d
+    jr z, .corner
+    ld a, e
+    inc a
+    ld [hl], a                  ; bottom-left, walled below
+.corner:
+    inc hl
+    ld a, d                     ; bottom-right: right, below or both
+    add a, e
+    inc a
+    ld [hl], a
     ret
 
 ; HL = the map tile of cell (wMapCol, wMapRow): row 1 + 2r, column 1 + 2c.
@@ -372,6 +415,7 @@ BackToScreen:
     ld a, $FF                   ; Select has to be let go first (Cuddle)
     ld [wStartHold], a
     call LoadBiomePalettes
+    call LoadBiomeTiles         ; the map borrows the garden's tiles for walls
     call LoadFringes            ; the album borrows BG palettes 6 and 7
     call DrawRegion
     call UpdateSprites
