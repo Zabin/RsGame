@@ -192,6 +192,10 @@ def main():
                        'on average, so the model no longer matches the game. Refit it with '
                        '`python3 tools/montecarlo.py --fit docs/playtest/strategies.json` before trusting '
                        'its hour-long numbers.', '']
+            big = [r[0] for r in rows if abs(float(r[3])) > 2.5]
+            if big and abs(statistics.mean(gaps)) <= 1.5:
+                md += [f"The model matches the bots to within {statistics.mean(abs(g) for g in gaps):.1f} levels "
+                       f"on average. It still rates these orders low: {', '.join(big)}.", '']
             md += [table(['Order', 'Bots', 'Model', 'Gap'], rows), '']
 
     # ---------------------------------------------------------------- model

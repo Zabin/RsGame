@@ -58,20 +58,20 @@ Careful lines up and shoots, hops leaps and spends points; rusher heads for the 
 
 ## Model against the bots: level at 20 minutes (careful)
 
-The bots on this build level **+5.1** levels away from the model on average, so the model no longer matches the game. Refit it with `python3 tools/montecarlo.py --fit docs/playtest/strategies.json` before trusting its hour-long numbers.
+The model matches the bots to within 1.3 levels on average. It still rates these orders low: SPEED first, then PUFF.
 
 | Order | Bots | Model | Gap |
 |---|---|---|---|
-| PUFF, then GUARD | 14.5 | 10.0 | +4.5 |
-| PUFF, then SPEED | 18.5 | 11.5 | +7.0 |
-| PUFF, GUARD, SPEED in turn | 15.8 | 10.9 | +4.8 |
-| FIZZ, then GUARD | 14.5 | 9.3 | +5.2 |
-| FIZZ, then SPEED | 16.8 | 10.5 | +6.2 |
-| ACORN, then GUARD | 13.2 | 9.5 | +3.8 |
-| ACORN, then SPEED | 15.8 | 10.8 | +4.9 |
-| GUARD first, then PUFF | 11.8 | 8.5 | +3.2 |
-| SPEED first, then PUFF | 17.2 | 9.5 | +7.8 |
-| No weapon (GUARD, SPEED) | 13.0 | 9.2 | +3.8 |
+| PUFF, then GUARD | 14.5 | 14.7 | -0.2 |
+| PUFF, then SPEED | 18.5 | 16.1 | +2.4 |
+| PUFF, GUARD, SPEED in turn | 15.8 | 15.8 | -0.1 |
+| FIZZ, then GUARD | 14.5 | 13.3 | +1.2 |
+| FIZZ, then SPEED | 16.8 | 14.4 | +2.3 |
+| ACORN, then GUARD | 13.2 | 13.7 | -0.4 |
+| ACORN, then SPEED | 15.8 | 14.8 | +0.9 |
+| GUARD first, then PUFF | 11.8 | 12.0 | -0.2 |
+| SPEED first, then PUFF | 17.2 | 13.3 | +3.9 |
+| No weapon (GUARD, SPEED) | 13.0 | 12.1 | +0.9 |
 
 ## Monte Carlo model: an hour of play
 
@@ -79,24 +79,24 @@ The bots on this build level **+5.1** levels away from the model on average, so 
 
 | Order | Player | Sessions | Level at 20 min | Level at 60 min | Minutes to 10 | Carrots lost/min |
 |---|---|---|---|---|---|---|
-| PUFF, then GUARD | careful | 200 | 10.0 | 18.4 | 18.3 | 1.0 |
-| PUFF, then GUARD | rusher | 200 | 6.7 | 12.0 | 38.0 | 15.45 |
-| PUFF, then SPEED | careful | 200 | 11.5 | 19.3 | 14.9 | 1.8 |
+| PUFF, then GUARD | careful | 200 | 14.7 | 20 | 8.8 | 0.11 |
+| PUFF, then GUARD | rusher | 200 | 6.7 | 12.0 | 38.0 | 15.44 |
+| PUFF, then SPEED | careful | 200 | 16.1 | 20 | 7.6 | 0.39 |
 | PUFF, then SPEED | rusher | 200 | 7.2 | 13.6 | 30.5 | 22.44 |
-| PUFF, GUARD, SPEED in turn | careful | 200 | 10.9 | 19.1 | 16.4 | 0.87 |
-| PUFF, GUARD, SPEED in turn | rusher | 200 | 6.9 | 13.3 | 33.0 | 18.73 |
-| FIZZ, then GUARD | careful | 200 | 9.3 | 17.0 | 20.8 | 0.37 |
+| PUFF, GUARD, SPEED in turn | careful | 200 | 15.8 | 20 | 8.4 | 0.09 |
+| PUFF, GUARD, SPEED in turn | rusher | 200 | 6.9 | 13.3 | 33.0 | 18.72 |
+| FIZZ, then GUARD | careful | 200 | 13.3 | 20 | 10.5 | 0.06 |
 | FIZZ, then GUARD | rusher | 200 | 6.4 | 11.6 | 41.2 | 8.8 |
-| FIZZ, then SPEED | careful | 200 | 10.5 | 18.2 | 17.1 | 1.07 |
+| FIZZ, then SPEED | careful | 200 | 14.4 | 20 | 9.2 | 0.25 |
 | FIZZ, then SPEED | rusher | 200 | 6.7 | 13.0 | 33.8 | 14.06 |
-| ACORN, then GUARD | careful | 200 | 9.5 | 17.3 | 20.3 | 0.32 |
+| ACORN, then GUARD | careful | 200 | 13.7 | 20 | 9.9 | 0.05 |
 | ACORN, then GUARD | rusher | 200 | 6.5 | 11.8 | 39.9 | 7.84 |
-| ACORN, then SPEED | careful | 200 | 10.8 | 18.7 | 16.5 | 0.94 |
+| ACORN, then SPEED | careful | 200 | 14.8 | 20 | 8.8 | 0.21 |
 | ACORN, then SPEED | rusher | 200 | 6.9 | 13.0 | 33.0 | 12.7 |
-| GUARD first, then PUFF | careful | 200 | 8.5 | 17.1 | 24.7 | 0.36 |
+| GUARD first, then PUFF | careful | 200 | 12.0 | 20 | 13.6 | 0.03 |
 | GUARD first, then PUFF | rusher | 200 | 6.0 | 11.5 | 43.8 | 6.79 |
-| SPEED first, then PUFF | careful | 200 | 9.5 | 18.5 | 20.2 | 1.53 |
+| SPEED first, then PUFF | careful | 200 | 13.3 | 20 | 11.8 | 0.35 |
 | SPEED first, then PUFF | rusher | 200 | 6.8 | 12.1 | 38.4 | 19.05 |
-| No weapon (GUARD, SPEED) | careful | 200 | 9.2 | 16.0 | 21.2 | 0.26 |
+| No weapon (GUARD, SPEED) | careful | 200 | 12.1 | 19.6 | 12.2 | 0.03 |
 | No weapon (GUARD, SPEED) | rusher | 200 | 6.3 | 11.7 | 40.2 | 12.04 |
 
