@@ -95,7 +95,11 @@ def generate_data():
             f'DEF GIANT_CELL EQU {worldref.GIANT_CELL}',
             f'DEF SALT_DEEP EQU ${worldref.SALT_DEEP:02X}',
             f'DEF SALT_DEEP_CRITTER EQU ${worldref.SALT_DEEP_CRITTER:02X}',
-            f'DEF BURROW_ODDS EQU {worldref.BURROW_ODDS}',
+            f'DEF SALT_WORLD EQU ${worldref.SALT_WORLD:02X}',
+            f'DEF SALT_GAP EQU ${worldref.SALT_GAP:02X}',
+            f'DEF WORLD_LOOPS EQU {worldref.WORLD_LOOPS}',
+            f'DEF WALL_KIND EQU {worldref.WALL_KIND}',
+            f'DEF MAP_WALLS EQU {art.MAP_WALLS}',
             f'DEF DEEP_DECOR EQU {worldref.DEEP_DECOR}',
             f'DEF DEEP_CRITTERS EQU {worldref.DEEP_CRITTERS}',
             f'DEF DEEP_TIERS EQU {worldref.DEEP_TIERS}',
@@ -184,7 +188,7 @@ def generate_data():
     out += ['TitleTints:'] + dw_lines(art.TITLE_TINTS)
     out += ['BranchNames:'] + db_lines(text(''.join(n.ljust(6) for n in b.BRANCHES))[:-1])
     out += ['ObstacleChance:'] + db_lines(worldref.OBSTACLE_CHANCE)
-    out += ['MazeChance:'] + db_lines(worldref.MAZE_CHANCE)
+    out += ['MapWallTiles:'] + db_lines(art.map_wall_bytes())
     out += ['DecorThreshold:'] + db_lines([256 - c for c in worldref.DECOR_CHANCE])
     mask = [1 if worldref.pocket(i // worldref.COLS, i % worldref.COLS) else 0
             for i in range(worldref.COLS * worldref.ROWS)]

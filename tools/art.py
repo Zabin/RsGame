@@ -927,6 +927,9 @@ SPR_ZZZ = 252            # a critter dozing at night
 SPR_CROWN = 254          # for whoever has every treasure, ribbon and bloom
 RIBBON_TILE = 227        # album: the ribbon a sleepy giant leaves
 MAP_BURROW = 224         # the map: a corner with a burrow, for map colours 1, 2 and 3
+MAP_WALLS = GARDEN_TILES  # the map borrows the garden's tiles for the world maze's walls:
+                         # per map colour, the top-right with a wall on its right, the bottom-left
+                         # with one below, the bottom-right with one right, below, or both
 HUD_STAR = 84            # Adventure HUD: the level star (top, bottom), a bubble
 HUD_BUBBLE = 86
 PIP_FULL = 87            # the skill tree's rank pips
@@ -1194,6 +1197,32 @@ def map_square(colour):
     c.rect(15, 0, 15, 15, 0)
     c.rect(0, 15, 15, 15, 0)
     return c.rows()
+
+
+def map_walls():
+    """15 tiles: for map colours 1-3, a square's quarters with a thick line
+    (colour 0) for a closed side: top-right walled right, bottom-left walled
+    below, bottom-right walled right, below, and both."""
+    out = []
+    for colour in (1, 2, 3):
+        def square(right, below):
+            c = Canvas(colour)
+            c.rect(15, 0, 15, 15, 0)
+            c.rect(0, 15, 15, 15, 0)
+            if right:
+                c.rect(13, 0, 15, 15, 0)
+            if below:
+                c.rect(0, 13, 15, 15, 0)
+            return split16(c.rows())
+        out += [square(1, 0)[1], square(0, 1)[2], square(1, 0)[3], square(0, 1)[3], square(1, 1)[3]]
+    return out
+
+
+def map_wall_bytes():
+    out = bytearray()
+    for tile in map_walls():
+        out += bytes(encode_tile(tile))
+    return out
 
 
 def biome_tiles(name):

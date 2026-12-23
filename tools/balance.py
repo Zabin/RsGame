@@ -15,9 +15,12 @@ REST_BY_TIER = [90, 80, 70, 60, 50, 40] # frames a critter rests after a leap
 
 # ---- levels: one skill point each (Diablo 2 style), stars needed per level
 MAX_LEVEL = 20
-# Tuned with tools/montecarlo.py and the bots: a careful player reaches about
-# level 10 in 20 minutes and level 20 in one to two hours. Each entry fits a byte.
-LEVEL_NEED = [0] + [6 + 3 * lv + lv * lv // 3 for lv in range(1, MAX_LEVEL)]   # to go from lv to lv+1
+# Tuned with the bots and tools/montecarlo.py: a careful player reaches level
+# 20 in an hour or more, whatever order it spends its points in (David, Dec 22:
+# "Slow it to an hour or more"). Until then each step was 6 + 3lv + lv*lv//3:
+# now it is 1.35 times that and 5 stars a level more, at most a byte (255).
+LEVEL_NEED = [0] + [min(255, (6 + 3 * lv + lv * lv // 3) * 27 // 20 + 5 * lv)
+                    for lv in range(1, MAX_LEVEL)]   # to go from lv to lv+1
 TIER2_LEVEL = 3                 # the middle row of the tree opens at level 3
 TIER3_LEVEL = 6                 # the bottom row at level 6
 MAX_RANK = 3

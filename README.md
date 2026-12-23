@@ -21,14 +21,20 @@ There are two ways to play, picked on the title screen:
   points for a skill tree whose WEAPON branch picks how the bunny plays: a
   close dandelion burst (PUFF), a fast wobbly soda spray (FIZZ) or a slow,
   far, strong acorn (ACORN). Balloons drop a gift of stars. Calmed critters follow the bunny in a
-  line. Some screens are hedge or block mazes to explore, with the carrot
-  in one of the rooms. Critters get tougher, and pay more stars, the further
-  the bunny goes from home. About one screen in ten has a burrow: hop on it
-  to go down to a dim room with three tougher critters and a treasure (a
-  golden carrot, a pearl shell, a crown...) worth 5 carrots and a lot of
-  stars, then hop on the hole again to come back up. Each biome hides its own
+  line. The world itself is a maze: walls of bushes, rocks or barrels close
+  some sides of a screen, so the way on has to be found, and the map
+  (Select) shows the walls. Critters get tougher, and pay more stars, the
+  further the bunny goes from home. Every dead end of the maze has a burrow:
+  hop on it to go down to a dim room with three tougher critters and a
+  treasure (a golden carrot, a pearl shell, a crown...) worth 5 carrots and
+  some stars, then hop on the hole again to come back up. A careful player
+  reaches the top level, 20, in an hour or more. Each biome hides its own
   treasure, kept in an album (Select on the map); find all nine and the bunny
   turns golden.
+
+![Adventure's world maze: a meadow screen walled east and south, a castle dead end with a burrow, and the Select map with the walls drawn](docs/screens/world-maze.png)
+
+*Adventure's world maze (Dec 23, 2026): a meadow screen walled off to the east and south, a castle dead end with its burrow (top left), and the map, where thick lines are walls and the dark holes are burrows.*
 
 This is a rebuild from scratch. The old version, with its docs pipeline and
 skills, is in the git history: the last commit that has it is `cfbbe55`.
@@ -103,11 +109,11 @@ bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 
 ## Playtesting
 
-![Places the explorer reached at level 7: a castle, a room below a burrow, a castle maze, a lake, a cave, the skill tree, the treasure album and the map](docs/playtest/explore-sheet.png)
+![Places the explorer reached at level 3: a meadow, a village, a desert, a castle and a forest, the skill tree, the treasure album and the map with the world maze's walls](docs/playtest/explore-sheet.png)
 
-*What `tools/explore.py` reached in 30 minutes (about 14 hours of play, Dec 22, 2026): Adventure level 7 in all 9 biomes, rooms below burrows, mazes, all three weapons, the tree, the album and the map. `--sheet FILE.png` saves a picture like this one.*
+*What `tools/explore.py` reached in 30 minutes (about 13 hours of play, Dec 23, 2026), with the slower pace and the world maze: Adventure levels 1 to 3 in 8 of 9 biomes, 137 dead ends and 67 places in rooms below burrows, all weapons, the tree, the album and the map, with no rules broken. `--sheet FILE.png` saves a picture like this one.*
 
-**[Playtest report](docs/PLAYTEST.md):** the explorer's coverage, the three bot styles, ten orders of spending points on the real ROM, and the Monte Carlo model's hour of play, with charts.
+**[Playtest report](docs/PLAYTEST.md):** the explorer's coverage, the three bot styles, ten orders of spending points on the real ROM (two hours each), and the Monte Carlo model's two hours of play, with charts. On the Dec 23 build careful bots reach level 20 after 64 to 114 minutes, depending on the order they spend points in (FIZZ then GUARD was still at level 18 after two hours), and the model, refitted to them, says 65 to 95.
 
 ```
 python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM

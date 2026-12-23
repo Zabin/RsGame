@@ -23,13 +23,15 @@ EnterRegion:
     ld a, [wGuestAfter]
     ld [wGuestNext], a
 .turns:
-    ld a, [wPlayerX]            ; standing in a wall (a save from before mazes):
-    ld b, a                     ; step up onto the open top row
+    ld a, [wPlayerX]            ; standing in a wall (a save from before the
+    ld b, a                     ; world maze): step into the middle, always open
     ld a, [wPlayerY]
     ld c, a
     call Blocked
     jr nc, .clear
-    xor a
+    ld a, 72
+    ld [wPlayerX], a
+    ld a, 50
     ld [wPlayerY], a
 .clear:
     call StartCritters

@@ -66,7 +66,7 @@ class Game:
                 fn()
                 done.append(1)
         self.pb.hook_register(0, SYMS['WaitVBlank'], hook, None)
-        for _ in range(3):
+        for _ in range(8):              # making a block of the world maze takes 3 frames
             self.pb.tick()
             if done:
                 break
@@ -96,6 +96,10 @@ class Game:
     def open_map(self):
         """Select: a tap in Adventure, 1.5 seconds in Cuddle."""
         self.press('select', 2 if self['wMode'] else 91)
+        for _ in range(40):             # the world maze's walls: up to four blocks to make
+            if self['wGameState'] != 1 and self.m[0xFF40] & 0x80:
+                break
+            self.tick()
 
     def guarded(self):
         return self['wMode'] == 0 and self['wHasSave'] == 1
@@ -134,7 +138,8 @@ class Game:
             if (self['wRegionX'], self['wRegionY']) == (x & 0xFF, y & 0xFF):
                 break
         self.pb.button_release('right')
-        self.tick(4)                    # the redraw starts a frame or two later
+        self.tick(8)                    # the redraw starts a frame or two later (after
+                                        # three more if a block of the world maze is made)
         self.settle()
         self.tick(2)
 
@@ -634,6 +639,7 @@ g.press('right')
 g.press('start')
 g.tick(3)
 check('the title arrow goes away in play', g.m[OAM + 56] == 0)
+g.tick(8)                       # the first screen saves once its block of the world maze is made
 g.stop(save=True)
 g = Game(keep_save=True)
 check('the mode is saved with the world', g['wMode'] == 1 and g.m[OAM + 57] == 124)
@@ -797,24 +803,65 @@ g.press('start')
 g.tick(3)
 check('Cuddle: Start does not open the skill tree', g['wGameState'] == 1)
 
-# ------------------------------------------------------------------ hedge mazes (Adventure)
+# ------------------------------------------------------------------ the world maze (Adventure)
 g['wMode'] = 1
 rnd = random.Random(21)
-bad, mazes = [], 0
+bad, walled = [], 0
 for _ in range(40):
     s = rnd.randrange(1, 0x10000)
     x, y = rnd.randrange(1, 256), rnd.randrange(256)
     g.set_seed(s)
     g.go_to(x, y)
     b, cells, spot = worldref.region(s, x, y, adventure=True)
-    mazes += cells != worldref.region(s, x, y)[1]
-    if g.cells() != cells or g['wCarrotCell'] != spot:
+    walled += cells != worldref.region(s, x, y)[1]
+    if g.cells() != cells or g['wCarrotCell'] != spot or g['wSides'] != worldref.open_sides(s, x, y):
         bad.append((hex(s), x, y))
-check('Adventure: 40 screens, mazes and all, match the reference', not bad and mazes > 0, (bad[:3], mazes))
+check('Adventure: 40 screens, walls of the world maze and all, match the reference',
+      not bad and walled > 20, (bad[:3], walled))
 
+rnd = random.Random(24)
+bad = []
+for _ in range(2000):
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
+    a = worldref.open_sides(s, x, y)
+    if bool(a & worldref.E_OPEN) != bool(worldref.open_sides(s, x + 1, y) & worldref.W_OPEN) or \
+            bool(a & worldref.S_OPEN) != bool(worldref.open_sides(s, x, y + 1) & worldref.N_OPEN):
+        bad.append((hex(s), x, y))
+check('the world maze: each wall is the same from both sides (2000 screens)', not bad, bad[:3])
 
-def walled_in(cells, spot):
+bad = []
+for _ in range(200):
+    s, bx, by = rnd.randrange(1, 0x10000), rnd.randrange(32), rnd.randrange(32)
+    m = worldref.block_maze(s, bx, by)
     seen, todo = {0}, [0]
+    while todo:
+        i = todo.pop()
+        for j, ok in ((i + 1, m[i] & 1), (i + 8, m[i] & 2), (i - 1, i & 7 and m[i - 1] & 1),
+                      (i - 8, i >= 8 and m[i - 8] & 2)):
+            if ok and j not in seen:
+                seen.add(j)
+                todo.append(j)
+    east, south = worldref.block_gaps(s, bx, by)
+    if len(seen) != 64 or not east or not south:
+        bad.append((hex(s), bx, by, len(seen)))
+check('the world maze: every block joins up inside and has a way out east and south (200 blocks)',
+      not bad, bad[:3])
+
+rnd = random.Random(25)
+n, dead, closed = 3000, 0, 0
+for _ in range(n):
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
+    sides = worldref.open_sides(s, x, y)
+    dead += worldref.dead_end(s, x, y)
+    closed += 4 - bin(sides).count('1')
+check('the world maze has dead ends (4-10%) and loops (under 2 walls a screen)',
+      0.04 < dead / n < 0.10 and closed / n < 2, (dead / n, closed / n))
+
+
+def shut_away(cells, sides):
+    """Open ground that can't be reached from the middle, or an open side
+    with no way out to it."""
+    seen, todo = {34}, [34]
     while todo:
         i = todo.pop()
         r, c = divmod(i, 10)
@@ -822,45 +869,112 @@ def walled_in(cells, spot):
             if ok and j not in seen and cells[j] < 2:
                 seen.add(j)
                 todo.append(j)
-    return any(cells[i] < 2 and i not in seen for i in range(80)) or spot not in seen
+    exits = {worldref.E_OPEN: range(9, 80, 10), worldref.S_OPEN: range(70, 80),
+             worldref.W_OPEN: range(0, 80, 10), worldref.N_OPEN: range(10)}
+    return any(cells[i] < 2 and i not in seen for i in range(80)) or \
+        any(sides & bit and not any(i in seen for i in edge) for bit, edge in exits.items())
 
 
 rnd = random.Random(22)
-bad, mazes = [], 0
+bad = []
 for _ in range(3000):
     s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
     _, cells, spot = worldref.region(s, x, y, adventure=True)
-    mazes += cells != worldref.region(s, x, y)[1]
-    if walled_in(cells, spot):
+    if shut_away(cells, worldref.open_sides(s, x, y)) or cells[spot] >= 2:
         bad.append((hex(s), x, y))
-check('mazes never wall anything in, and the carrot can be reached (3000 screens)',
-      not bad and mazes > 300, (bad[:3], mazes))
+check('walls never shut anything in, and every open side can be walked out of (3000 screens)', not bad, bad[:3])
 
-# a gift that falls inside a maze lands on open ground, not in a hedge
-rnd = random.Random(23)
+# a closed side can't be walked through; an open one can
+rnd = random.Random(26)
 while True:
-    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 256), rnd.randrange(256)
-    _, cells, _ = worldref.region(s, x, y, adventure=True)
-    walls = [c for c in range(10) if cells[3 * 10 + c] >= 2]
-    if cells != worldref.region(s, x, y)[1] and walls:
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 255), rnd.randrange(256)
+    if not worldref.open_sides(s, x, y) & worldref.E_OPEN:
         break
 g.set_seed(s)
 g.go_to(x, y)
-col = walls[0]
+g.between_frames(lambda: (g.__setitem__('wCritCount', 0), g.__setitem__('wPlayerX', 120),
+                          g.__setitem__('wPlayerY', 50)))
+g.hold('right', 60)
+g.tick(4)
+check('Adventure: a wall of the world maze can\'t be walked through',
+      (g['wRegionX'], g['wRegionY']) == (x, y) and g['wPlayerX'] < 132 and feet_clear(g),
+      (g['wRegionX'], g['wPlayerX']))
+g.pb.screen.image.save(os.path.join(TMP, 'world-maze-wall.png'))
+
+# coming in from a neighbour at the very top, by a wall: the bunny is put beside it
+rnd = random.Random(27)
+while True:
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(2, 255), rnd.randrange(256)
+    if worldref.open_sides(s, x, y) & worldref.W_OPEN and not worldref.open_sides(s, x, y) & worldref.N_OPEN \
+            and worldref.open_sides(s, x - 1, y) & worldref.N_OPEN:
+        break
+g.set_seed(s)
+g.go_to(x - 1, y)
+g.between_frames(lambda: (g.__setitem__('wCritCount', 0), g.__setitem__('wPlayerX', 140),
+                          g.__setitem__('wPlayerY', 0)))
+g.hold('right', 12)
+g.settle()
+g.tick(4)
+check('walking in by a wall\'s corner puts the bunny beside the wall, not in it',
+      (g['wRegionX'], g['wRegionY']) == (x, y) and g['wPlayerY'] >= 10 and feet_clear(g),
+      (g['wRegionX'], g['wPlayerY']))
+
+# Cuddle has no walls
+g.between_frames(lambda: g.__setitem__('wMode', 0))
+g.go_to(x + 1, y)
+g.go_to(x, y)
+check('Cuddle: no walls, every side open', g['wSides'] == 15 and g.cells() == worldref.region(s, x, y)[1])
+g.between_frames(lambda: g.__setitem__('wMode', 1))
+
+# a gift that falls over a wall at the end of row 3 lands in the middle
+rnd = random.Random(23)
+while True:
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 256), rnd.randrange(256)
+    if not worldref.open_sides(s, x, y) & worldref.E_OPEN:
+        break
+g.set_seed(s)
+g.go_to(x, y)
 
 
 def falling():
     g['wCritCount'] = 0
-    g['wPlayerX'], g['wPlayerY'] = 144, 112
+    g['wPlayerX'], g['wPlayerY'] = 72, 112
     g['wBalState'], g['wBalTimer'] = 2, 1
-    g['wBalX'], g['wBalY'] = col * 16 + 4, 3 * 16 + 2
+    g['wBalX'], g['wBalY'] = 9 * 16 + 4, 2
 
 
 g.between_frames(falling)
 g.tick(2)
 landed = g.cells()[((g['wBalY'] + 10) // 16) * 10 + (g['wBalX'] + 4) // 16]
-check('a gift falling into a maze wall lands on open ground',
-      g['wBalState'] == 3 and landed < 2, (hex(s), x, y, col, g['wBalY'], landed))
+check('a gift falling onto a wall lands on open ground',
+      g['wBalState'] == 3 and landed < 2, (hex(s), x, y, g['wBalX'], g['wBalY'], landed))
+
+# the map draws the walls
+rnd = random.Random(28)
+while True:
+    s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(1, 256), rnd.randrange(256)
+    if (worldref.open_sides(s, x, y) & 3) == 0:
+        break
+g.set_seed(s)
+g.go_to(x, y)
+g.open_map()
+g.tick(3)
+here = 0x9800 + (1 + 2 * 3) * 32 + 1 + 2 * 4
+colour = worldref.biome_at(s, x, y) % 3
+walls = art.MAP_WALLS + 5 * colour
+check('the map shows the walls of the world maze',
+      g['wGameState'] == 2 and tile_text(g, here + 1, 1) == [walls] and
+      tile_text(g, here + 32, 2) == [walls + 1, walls + 4], (tile_text(g, here, 2), tile_text(g, here + 32, 2)))
+g.pb.screen.image.save(os.path.join(TMP, 'map-walls.png'))
+g.press('a')
+g.tick(5)
+g.go_to(0, 0)                   # home: the garden's tiles are in use
+g.open_map()
+g.tick(3)
+g.press('a')
+g.tick(5)
+check('back from the map at home, the garden\'s tiles are put back', all(
+    g.m[0x8000 + art.MAP_WALLS * 16 + k] == art.tile_bytes()[art.MAP_WALLS * 16 + k] for k in range(15 * 16)))
 
 # ------------------------------------------------------------------ critters (Adventure)
 g.set_seed(0x1357)
@@ -1368,19 +1482,21 @@ for s, x, y in burrow_screens(rnd, 20) + burrow_screens(rnd, 20, want=False):
 check('Adventure: burrows sit where the reference says (40 screens)', not bad, bad[:3])
 
 rnd = random.Random(32)
-n = home = on_maze = misplaced = 0
+n = home = not_dead = missing = misplaced = 0
 for _ in range(5000):
     s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256)
     c = worldref.burrow(s, x, y)
     if c is None:
+        missing += worldref.dead_end(s, x, y) and (x, y) != (0, 0)
         continue
     n += 1
+    not_dead += not worldref.dead_end(s, x, y)
     _, cells, spot = worldref.region(s, x, y, adventure=True)
-    on_maze += cells != worldref.region(s, x, y)[1]
     misplaced += cells[c] >= 2 or not worldref.interior(c) or c == spot
 home = sum(worldref.burrow(s, 0, 0) is not None for s in range(1, 400))
-check('about 1 Adventure screen in 10 has a burrow, never home or a maze (5000 screens)',
-      350 < n < 650 and home == 0 and on_maze == 0 and misplaced == 0, (n, home, on_maze, misplaced))
+check('every dead end of the world maze has a burrow (about 1 screen in 14), never home (5000 screens)',
+      250 < n < 500 and home == 0 and not_dead == 0 and missing == 0 and misplaced == 0,
+      (n, home, not_dead, missing, misplaced))
 
 s, x, y = burrow_screens(random.Random(33), 1)[0]
 g.between_frames(lambda: g.__setitem__('wMode', 0))
@@ -1846,7 +1962,7 @@ g.new_world()
 g.tick(5)
 fresh = g.seed()
 g.press('start')
-g.tick(5)
+g.tick(12)                      # (its first block of the world maze takes 3 frames)
 g.stop(save=True)
 now = open(g.path + '.ram', 'rb').read()
 check('playing the new world saves it for player 3 only',
@@ -2932,7 +3048,7 @@ g.press('right')
 check('original Game Boy: the players\' dots', tile_text(g, 0x9800 + 5 * 32 + 8, 5) ==
       [art.PIP_FULL, 0, art.PIP_FULL, 0, art.PIP_EMPTY])
 g.press('start')
-g.tick(3)
+g.tick(12)
 open_album(g)
 row = tile_text(g, 0x9800 + 3 * 32 + 2, 2)
 check('original Game Boy: the album is drawn', g['wGameState'] == 4 and
