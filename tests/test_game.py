@@ -2148,6 +2148,7 @@ g.press('right')
 g.press('start')
 g.tick(10)
 rnd = random.Random(41)
+
 bad, shown = [], 0
 for n in range(8):
     s, x, y = (0x2468, 2, 1) if n == 0 else (rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256))
@@ -2172,8 +2173,8 @@ for n in range(8):
     stars = set()
     for _ in range(40):
         g.tick()
-        for k in range(4, 20):
-            if g.m[0xFE00 + 4 * k]:     # the screen's own sprite table: the shadow is still being filled
+        for k in range(4, 21):
+            if k != 15 and g.m[0xFE00 + 4 * k]:     # the screen's own sprite table: the shadow is still being filled
                 stars.add(((g.m[0xFE00 + 4 * k + 1] - 23) // 16, (g.m[0xFE00 + 4 * k] - 28) // 16))
     open_holes = holes[1:]
     shown += len(open_holes)
@@ -2187,7 +2188,28 @@ for n in range(8):
     g.tick(10)
 check('the map shows open burrows, with stars on treasures the album lacks (8 maps)', not bad and shown > 20,
       (bad[:1], shown))
-g.between_frames(lambda: g.__setitem__('wMode', 0))
+g.open_map()
+g.tick(12)
+spots = [(40 + 6 * k, 30 + 8 * k) for k in range(16)]     # a map full of stars, and a crowned bunny
+
+
+def full_map():
+    for k, (py, px) in enumerate(spots):
+        g.m[SYMS['wMapMarks'] + 2 * k], g.m[SYMS['wMapMarks'] + 2 * k + 1] = py, px
+    g['wMapMarkN'], g['wPartied'] = 16, 0x80
+
+
+g.between_frames(full_map)
+stars = crowned = 0
+for _ in range(40):
+    g.tick()
+    oam = [tuple(g.m[0xFE00 + 4 * k + i] for i in range(4)) for k in range(40)]
+    stars = max(stars, len({(o[0], o[1]) for o in oam if o[2] == art.SPR_STAR} & set(spots)))
+    crowned |= any(o[0] and o[2] == art.SPR_CROWN for o in oam)
+check('a map full of stars keeps all 16 beside the crown', stars == 16 and crowned, (stars, crowned))
+g.press('b')
+g.tick(10)
+g.between_frames(lambda: (g.__setitem__('wMode', 0), g.__setitem__('wPartied', 0)))
 g.open_map()
 g.tick(12)
 check('Cuddle: no burrows on the map', not any(g.m[0x9800 + r * 32 + c] >= art.MAP_BURROW
@@ -2763,7 +2785,7 @@ check('at a party the critters hop, even at night; not after it', len(dancing) =
 
 def crown(g):
     """The crown's place from the bunny's left edge and top, or None."""
-    o = 0xFE00 + 152
+    o = 0xFE00 + 60
     if not g.m[o]:
         return None
     return g.m[o + 1] - g.m[0xFE01], g.m[o] - g.m[0xFE00], g.m[o + 2], g.m[o + 3]
@@ -2781,6 +2803,29 @@ for blooms, rib, tre in ((239, 9, 9), (240, 8, 9), (240, 9, 8), (240, 9, 9)):
 check('Adventure: the crown comes with every treasure, ribbon and bloom, and not before',
       got[:3] == [None] * 3 and got[3] is not None and got[3][1:] == (-3, art.SPR_CROWN, 0x13) and g['wPartied'] == 0x88, got)
 g.pb.screen.image.save(os.path.join(TMP, 'crown.png'))
+
+
+def crown_gold():
+    """Yellow pixels on the screen where the crown is."""
+    x, y = g.m[0xFE00 + 61] - 8, g.m[0xFE00 + 60] - 16
+    im = g.pb.screen.image.convert('RGB')
+    spot = [im.getpixel((x + i, y + j)) for i in range(8) for j in range(5)]
+    return sum(r > 200 and v > 180 and b < 90 for r, v, b in spot)
+
+
+g.tick(420)                     # the party is over
+
+
+def crowd(n):
+    g.between_frames(lambda: ([set_crit(g, k, state=CR_WANDER, timer=20, dir=4, x=16 + 24 * k, y=56) for k in range(n)],
+                              g.__setitem__('wCritCount', n), g.__setitem__('wPlayerX', 96), g.__setitem__('wPlayerY', 56),
+                              g.__setitem__('wCarrotHere', 1), g.__setitem__('wCarrotX', 128), g.__setitem__('wCarrotY', 56)))
+    g.tick(4)
+    return crown_gold()
+
+
+alone, crowded = crowd(0), crowd(3)
+check('the crown still shows in a row with three critters and a carrot', alone >= 5 and crowded == alone, (alone, crowded))
 g.between_frames(lambda: g.__setitem__('wMode', 0))
 seen = set()
 for btn in ('right', 'left'):
@@ -2939,6 +2984,22 @@ for i in range(1500):
     g.tick(1)
     left += state() != 1
 check('Cuddle: several minutes of mashing never leaves the game', left == 0 and g['wPlayer'] == 0, left)
+g.stop(save=False)
+
+# ------------------------------------------------------------------ the tree's star count
+g = Game()
+g.press('right')
+g.press('start')
+g.tick(10)
+got = []
+for level, xp in ((1, 5), (8, 99), (11, 100), (19, 254)):
+    g.between_frames(lambda: (g.__setitem__('wLevel', level), g.__setitem__('wXP', xp)))
+    g.press('start')
+    g.tick(10)
+    got.append(row_has(g, 1, f'STARS {xp:03d} OF {balance.LEVEL_NEED[level]:03d}'))
+    g.press('b')
+    g.tick(10)
+check('the tree counts the stars of every level, three digits long', got == [True] * 4, got)
 g.stop(save=False)
 
 # ------------------------------------------------------------------ gifts between players

@@ -337,7 +337,7 @@ order, one pull request per round, tests green after each.
 - All eight sprite palettes are taken: visitors borrow the treasure's and the
   burrow's, as home has neither.
 - Cuddle keeps its rule of no shots, no danger, B hops, Start does nothing in
-  play. Features 5-7 only add to it; reword `CLAUDE.md` when they land.
+  play. Features 5-7 only add to it.
 
 ### How each round is checked
 - **A:** three players with different worlds, modes and levels survive
@@ -369,11 +369,17 @@ title a saved Cuddle world takes a long press to change mode or player and two b
 replace. A, B and Start on the title still play at once, so the child can always get back in.
 Adventure keeps its quick buttons.
 
+### Release 1.0 (Dec 23)
+Everything planned here is built. Known limits, for whoever carries on:
+- Tested in PyBoy, by scripts and bots; not yet on a real Game Boy or by a small child.
+- A line on the screen shows only its first 10 sprites, so in a crowd the stars of a party
+  may drop out. The crown sits early in the table so that it doesn't.
+- `tools/montecarlo.py` doesn't model critter habits.
+- About 5.5 KB of the ROM is free.
+
 ### Decisions made without David (Dec 22, at David's request)
 - **The album resets with a new world.** As David chose before: each world is its own hunt.
   Ribbons go with it. The garden, visitors, gifts and best count stay.
-- **#40 stays open; round F goes on top of it.** It needs a person to play it, which bots
-  can't stand in for. The commits are separate, so either part can be changed or undone.
 - **The lullaby is the biome's own tune, slowed,** not a new one: the singing flowers
   still match it, and it costs almost no space.
 - **Parties are only a look,** so Cuddle gets them too and nobody has to replay for stars.

@@ -188,10 +188,9 @@ TreeDraw:
     jr .branches
 .stars:
     ld a, [wXP]
-    call ToBCD
     ld hl, MAP0 + 32 + 7
-    call PrintBCD
-    ld hl, MAP0 + 32 + 10
+    call PrintDec3
+    ld hl, MAP0 + 32 + 11
     ld de, TxtOf
     call PrintText
     ld a, [wLevel]
@@ -200,9 +199,8 @@ TreeDraw:
     ld hl, LevelNeed
     add hl, de
     ld a, [hl]
-    call ToBCD
-    ld hl, MAP0 + 32 + 13
-    call PrintBCD
+    ld hl, MAP0 + 32 + 14
+    call PrintDec3
 .branches:
     ld c, 0                     ; C = branch
 .branch:
@@ -647,3 +645,20 @@ TreeUpdate:
     ld a, LCDC_PLAY
     ldh [rLCDC], a
     jp SaveGame
+
+; A as three digits at HL (LCD off, or in VBlank): the stars a level takes go up to 255.
+PrintDec3:
+    ld b, 1                     ; the digit 0's tile
+.hundreds:
+    cp 100
+    jr c, .done
+    sub 100
+    inc b
+    jr .hundreds
+.done:
+    ld [hl], b
+    inc hl
+    push hl
+    call ToBCD
+    pop hl
+    jp PrintBCD

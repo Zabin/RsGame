@@ -46,10 +46,10 @@ from montecarlo import BUILDS, best_distance, next_skill  # noqa: E402
 
 
 class Game:
-    def __init__(self, path, syms=SYMS):
+    def __init__(self, path, syms=SYMS, cgb=True):
         from pyboy import PyBoy
         self.syms = syms
-        self.pb = PyBoy(path, window='null', sound_emulated=False, cgb=True)
+        self.pb = PyBoy(path, window='null', sound_emulated=False, cgb=cgb)
         self.pb.set_emulation_speed(0)
         self.m = self.pb.memory
         self.held = set()
