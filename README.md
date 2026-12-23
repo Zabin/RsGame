@@ -109,9 +109,9 @@ bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 
 ## Playtesting
 
-![Places the explorer reached at level 7: a castle, a room below a burrow, a castle maze, a lake, a cave, the skill tree, the treasure album and the map](docs/playtest/explore-sheet.png)
+![Places the explorer reached at level 3: a meadow, a village, a desert, a castle and a forest, the skill tree, the treasure album and the map with the world maze's walls](docs/playtest/explore-sheet.png)
 
-*What `tools/explore.py` reached in 30 minutes (about 14 hours of play, Dec 22, 2026): Adventure level 7 in all 9 biomes, rooms below burrows, mazes, all three weapons, the tree, the album and the map. `--sheet FILE.png` saves a picture like this one.*
+*What `tools/explore.py` reached in 30 minutes (about 13 hours of play, Dec 23, 2026), with the slower pace and the world maze: Adventure levels 1 to 3 in 8 of 9 biomes, 137 dead ends and 67 places in rooms below burrows, all weapons, the tree, the album and the map, with no rules broken. `--sheet FILE.png` saves a picture like this one.*
 
 **[Playtest report](docs/PLAYTEST.md):** the explorer's coverage, the three bot styles, ten orders of spending points on the real ROM (two hours each), and the Monte Carlo model's two hours of play, with charts. On the Dec 23 build careful bots reach level 20 after 64 to 114 minutes, depending on the order they spend points in (FIZZ then GUARD was still at level 18 after two hours), and the model, refitted to them, says 65 to 95.
 
