@@ -68,7 +68,8 @@ Coronation:
     set 7, [hl]
     ret
 
-DEF CROWN_OAM EQU 152
+; Early in the table: a line shows only its first 10 objects, and a party has more.
+DEF CROWN_OAM EQU 60
 
 ; At the end of every frame, on every screen: the crown on the tips of the
 ; bunny's ears, wherever its two objects were just put (hidden when they are).

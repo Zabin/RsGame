@@ -297,6 +297,12 @@ MapSprites:
     ld de, wMapMarks
     ld hl, ShadowOAM + 16
 .star:
+    ld a, l
+    cp CROWN_OAM                ; that one is the crown's
+    jr nz, .free
+    add a, 4
+    ld l, a
+.free:
     ld a, [de]
     ld [hl+], a
     inc de

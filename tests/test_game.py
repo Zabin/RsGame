@@ -2032,12 +2032,24 @@ g.press('right')
 g.press('start')
 g.tick(10)
 rnd = random.Random(41)
-bad, shown = [], 0
-for n in range(8):
+
+
+def many_burrows():
+    """A map with 13 burrows or more (12 stars don't fit before the crown's object)."""
+    while True:
+        s, x, y = rnd.randrange(1, 0x10000), rnd.randrange(9, 200), rnd.randrange(9, 200)
+        if sum(worldref.burrow(s, x + i, y + j) is not None for i in range(-4, 5) for j in range(-3, 4)) >= 14:
+            return s, x, y
+
+
+bad, shown, most = [], 0, 0
+for n in range(9):
     s, x, y = (0x2468, 2, 1) if n == 0 else (rnd.randrange(1, 0x10000), rnd.randrange(256), rnd.randrange(256))
+    if n == 8:
+        s, x, y = many_burrows()
     g.set_seed(s)
     g.go_to(x, y)
-    have = [rnd.randrange(2) for _ in range(9)]
+    have = [rnd.randrange(2) if n < 8 else 0 for _ in range(9)]
     around = [((x + i - 4) & 255, (y + j - 3) & 255, i, j) for j in range(7) for i in range(9)]
     holes = [(a, b, i, j) for a, b, i, j in around if worldref.burrow(s, a, b) is not None]
     dug = holes[:1]
@@ -2046,6 +2058,7 @@ for n in range(8):
         for b in range(9):
             g.m[SYMS['wTreasures'] + b] = have[b]
         g['wDugCount'], g['wDugIdx'] = len(dug), len(dug)
+        g['wPartied'] = 0x80 * (n == 8)     # crowned
         for a, b, _, _ in dug:
             g.m[SYMS['wDug']], g.m[SYMS['wDug'] + 1] = a, b
     g.between_frames(put)
@@ -2056,11 +2069,12 @@ for n in range(8):
     stars = set()
     for _ in range(40):
         g.tick()
-        for k in range(4, 20):
-            if g.m[0xFE00 + 4 * k]:     # the screen's own sprite table: the shadow is still being filled
+        for k in range(4, 21):
+            if k != 15 and g.m[0xFE00 + 4 * k]:     # the screen's own sprite table: the shadow is still being filled
                 stars.add(((g.m[0xFE00 + 4 * k + 1] - 23) // 16, (g.m[0xFE00 + 4 * k] - 28) // 16))
     open_holes = holes[1:]
     shown += len(open_holes)
+    most = max(most, len(stars))
     if marks != {(i, j) for _, _, i, j in open_holes} or \
             stars != {(i, j) for a, b, i, j in open_holes if not have[worldref.biome_at(s, a, b)]} or \
             (g['wRegionX'], g['wRegionY']) != (x, y):
@@ -2069,9 +2083,9 @@ for n in range(8):
         g.pb.screen.image.save(os.path.join(TMP, 'map-burrows.png'))
     g.press('b')
     g.tick(10)
-check('the map shows open burrows, with stars on treasures the album lacks (8 maps)', not bad and shown > 20,
-      (bad[:1], shown))
-g.between_frames(lambda: g.__setitem__('wMode', 0))
+check('the map shows open burrows, with stars on treasures the album lacks (9 maps, one with 13 or more)', not bad and shown > 20 and most >= 13,
+      (bad[:1], shown, most))
+g.between_frames(lambda: (g.__setitem__('wMode', 0), g.__setitem__('wPartied', 0)))
 g.open_map()
 g.tick(12)
 check('Cuddle: no burrows on the map', not any(g.m[0x9800 + r * 32 + c] >= art.MAP_BURROW
@@ -2647,7 +2661,7 @@ check('at a party the critters hop, even at night; not after it', len(dancing) =
 
 def crown(g):
     """The crown's place from the bunny's left edge and top, or None."""
-    o = 0xFE00 + 152
+    o = 0xFE00 + 60
     if not g.m[o]:
         return None
     return g.m[o + 1] - g.m[0xFE01], g.m[o] - g.m[0xFE00], g.m[o + 2], g.m[o + 3]
@@ -2665,6 +2679,29 @@ for blooms, rib, tre in ((239, 9, 9), (240, 8, 9), (240, 9, 8), (240, 9, 9)):
 check('Adventure: the crown comes with every treasure, ribbon and bloom, and not before',
       got[:3] == [None] * 3 and got[3] is not None and got[3][1:] == (-3, art.SPR_CROWN, 0x13) and g['wPartied'] == 0x88, got)
 g.pb.screen.image.save(os.path.join(TMP, 'crown.png'))
+
+
+def crown_gold():
+    """Yellow pixels on the screen where the crown is."""
+    x, y = g.m[0xFE00 + 61] - 8, g.m[0xFE00 + 60] - 16
+    im = g.pb.screen.image.convert('RGB')
+    spot = [im.getpixel((x + i, y + j)) for i in range(8) for j in range(5)]
+    return sum(r > 200 and v > 180 and b < 90 for r, v, b in spot)
+
+
+g.tick(420)                     # the party is over
+
+
+def crowd(n):
+    g.between_frames(lambda: ([set_crit(g, k, state=CR_WANDER, timer=20, dir=4, x=16 + 24 * k, y=56) for k in range(n)],
+                              g.__setitem__('wCritCount', n), g.__setitem__('wPlayerX', 96), g.__setitem__('wPlayerY', 56),
+                              g.__setitem__('wCarrotHere', 1), g.__setitem__('wCarrotX', 128), g.__setitem__('wCarrotY', 56)))
+    g.tick(4)
+    return crown_gold()
+
+
+alone, crowded = crowd(0), crowd(3)
+check('the crown still shows in a row with three critters and a carrot', alone >= 5 and crowded == alone, (alone, crowded))
 g.between_frames(lambda: g.__setitem__('wMode', 0))
 seen = set()
 for btn in ('right', 'left'):

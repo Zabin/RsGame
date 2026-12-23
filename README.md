@@ -1,58 +1,96 @@
 # Bunny Quest
 
-A Game Boy Color game for a toddler and a parent. A bunny hops through an
-endless world made from a seed, picking up one carrot on every screen, to
-a little tune that the seed writes for each of nine biomes: meadow, beach,
-forest, mountain, lake, village, cave, desert and castle. Each screen has a
-critter or two that belong there: a chick, crab, hedgehog, goat, frog, cat,
-bat, tortoise or mouse.
+**A Game Boy Color game for a toddler and a parent to share.** Version 1.0.
 
-There are two ways to play, picked on the title screen:
+A bunny hops through an endless world made from a seed, picking up one carrot on
+every screen, to a little tune that the seed writes for each of nine biomes.
+Nobody loses: there is no game over in either way to play.
 
-- **Cuddle (the heart):** for a toddler. Critters wander about and giggle
-  with a heart when the bunny bumps them, then follow it in a line and hop when
-  it hops. Some hide behind a bush and play peekaboo. Hopping on flowers, shells
-  and the like plays the tune, note by note. Nothing can hurt the bunny.
-- **Adventure (the star):** for a parent. A little top-down shooter: blow
-  soap bubbles at critters until they calm down and become friends. A
-  critter that sees the bunny stops, shows "!", then leaps; hop over it or
-  step aside. A hit only knocks the bunny back and drops a carrot to pick up
-  again. No game over. Calming critters earns stars and levels, levels earn
-  points for a skill tree whose WEAPON branch picks how the bunny plays: a
-  close dandelion burst (PUFF), a fast wobbly soda spray (FIZZ) or a slow,
-  far, strong acorn (ACORN). Balloons drop a gift of stars. Calmed critters follow the bunny in a
-  line. Some screens are hedge or block mazes to explore, with the carrot
-  in one of the rooms. Critters get tougher, and pay more stars, the further
-  the bunny goes from home. About one screen in ten has a burrow: hop on it
-  to go down to a dim room with three tougher critters and a treasure (a
-  golden carrot, a pearl shell, a crown...) worth 5 carrots and a lot of
-  stars, then hop on the hole again to come back up. Each biome hides its own
-  treasure, kept in an album (Select on the map); find all nine and the bunny
-  turns golden.
+| ![Cuddle mode: the bunny bumps three chicks, a heart floats up, and they follow it around a meadow](docs/img/cuddle.gif) | ![Adventure mode: the bunny blows soda bubbles at a goat in a mountain maze until it follows as a friend](docs/img/adventure.gif) |
+|:---:|:---:|
+| **Cuddle**, for a toddler | **Adventure**, for a parent |
 
-This is a rebuild from scratch. The old version, with its docs pipeline and
-skills, is in the git history: the last commit that has it is `cfbbe55`.
+## Get the game
 
-The home screen of every world has a family garden, shared by all three players:
-each has their own flower, and every 10 carrots they pick makes it grow.
+Download [`BunnyQuest.gbc`](BunnyQuest.gbc) (32 KB) and open it in any Game Boy or Game Boy
+Color emulator, or put it on a flash cart (MBC1 with 8 KB of battery-backed save memory). It also runs in
+grey on the original Game Boy.
 
-When a spot in your garden comes into full bloom there is a party on your next visit home,
-and the critters hop along. Bring home every treasure, every ribbon and 8 full blooms, and
-your bunny wears a crown for good. In Cuddle the 8 full blooms are enough.
-Every new bloom, and every treasure, also leaves a gift box of carrots at home for each of
-the other two players. At night the music becomes a lullaby.
+It has been tested in the PyBoy emulator, not yet on a real Game Boy.
 
-In Adventure each kind of critter has its own habit. Crabs only go sideways, goats leap
-further, frogs leap twice, cats creep up first, mice run away and then turn, and bats fly
-over obstacles. A hedgehog curls up after a leap and a tortoise's shell stops shots from the
-front, so wait or go round. Eight or more screens from home, some rooms below hold a sleepy
-giant: calm it and it falls asleep and leaves a ribbon in the album.
+**Playing with a small child?** Pick their player and Cuddle on the title before handing the
+game over. In Cuddle the ways out of the game need [a grown-up's hands](#little-hands).
 
-Calm every critter in a room below a burrow and one of them comes to visit the garden
-for good. A day lasts about 4 minutes, then dusk, 2 minutes of night and dawn. At
-night critters doze in Cuddle, and in Adventure they notice you from less far away.
+## Two ways to play
 
-## Play
+| ![The title screen: three dots for the players, a heart for Cuddle and a star for Adventure](docs/img/title.png) | ![A mountain screen in shades of grey](docs/img/grey.png) |
+|:---:|:---:|
+| Left and Right pick the heart or the star, no reading needed | The same game on an original Game Boy |
+
+### Cuddle (the heart)
+
+- Critters wander about. Bump one and it giggles with a heart, then follows the bunny in a
+  line and hops when it hops.
+- Some hide behind a bush and play peekaboo.
+- Hopping on flowers, shells and the like plays the tune, note by note.
+- Nothing can hurt the bunny.
+
+### Adventure (the star)
+
+A little top-down shooter. Blow soap bubbles at critters until they calm down and become
+friends. A critter that sees the bunny stops, shows "!", then leaps: hop over it or step
+aside. A hit only knocks the bunny back and drops a carrot to pick up again.
+
+| ![The skill tree with its three branches: weapon, guard and speed](docs/img/tree.png) | ![A maze of boulders in the forest with a carrot in one of its rooms](docs/img/maze.png) |
+|:---:|:---:|
+| Calming critters earns stars and levels, and levels earn points for **the skill tree** | Some screens are **mazes**, with the carrot in one of the rooms |
+| ![A room under a burrow with three crabs and a pearl shell](docs/img/room.png) | ![A giant frog in a room below, with a lily treasure in the corner](docs/img/giant.png) |
+| Hop on a **burrow** to go down to a room with tougher critters and a treasure | Eight or more screens from home, some rooms hold a **sleepy giant**. Calm it and it leaves a ribbon |
+| ![The map: coloured squares for biomes, dark spots for burrows, a star on one of them](docs/img/map.png) | ![The album with five of nine treasures and two ribbons](docs/img/album.png) |
+| **The map** shows burrows, with a star on those whose treasure you still need | **The album** keeps each biome's treasure and ribbon. Find all nine treasures and the bunny turns golden |
+
+- **Weapons.** The WEAPON branch picks how the bunny plays: a close dandelion burst (PUFF),
+  a fast wobbly soda spray (FIZZ) or a slow, far, strong acorn (ACORN).
+- **Balloons** drop a gift of stars.
+- **Further is harder.** Critters get tougher, and pay more stars, the further the bunny
+  goes from home.
+- **Every critter has its own habit.** Crabs only go sideways, goats leap further, frogs leap
+  twice, cats creep up first, mice run away and then turn, and bats fly over obstacles. A
+  hedgehog curls up after a leap and a tortoise's shell stops shots from the front, so wait
+  or go round.
+
+## Nine biomes
+
+| ![A meadow with trees, flowering bushes and chicks](docs/img/biome-meadow.png) | ![A beach with palms, pools, shells and a crab](docs/img/biome-beach.png) | ![A forest with firs, boulders, toadstools and hedgehogs](docs/img/biome-forest.png) |
+|:---:|:---:|:---:|
+| **Meadow**, home of a chick | **Beach**, home of a crab | **Forest**, home of a hedgehog |
+| ![Grey mountains with snowy peaks and goats](docs/img/biome-mountain.png) | ![A lake shore with ponds, reeds and frogs](docs/img/biome-lake.png) | ![A village with houses, fences and cats](docs/img/biome-village.png) |
+| **Mountain**, home of a goat | **Lake**, home of a frog | **Village**, home of a cat |
+| ![A dark cave with crystals and bats](docs/img/biome-cave.png) | ![A desert with cacti, red rocks and tortoises](docs/img/biome-desert.png) | ![A castle with towers, barrels, red rugs and mice](docs/img/biome-castle.png) |
+| **Cave**, home of a bat | **Desert**, home of a tortoise | **Castle**, home of a mouse |
+
+A day lasts about 4 minutes, then dusk, 2 minutes of night and dawn. At night the music
+becomes a lullaby and critters doze in Cuddle; in Adventure they notice you from less far away.
+
+## A home to share
+
+| ![A party at home: garden flowers, visiting critters, stars, and a golden bunny with a crown](docs/img/party.png) | ![A meadow at night with two sleeping chicks](docs/img/night.png) |
+|:---:|:---:|
+| A party in the garden, for a golden bunny with a crown | Night, with chicks fast asleep |
+
+Three players each have their own world, ear colour and progress, and share one garden on the
+home screen.
+
+- **The garden.** Each player has their own flower, and every 10 carrots they pick makes it grow.
+- **Visitors.** Calm every critter in a room below a burrow and one of them comes to visit for good.
+- **Parties.** When a spot in your garden comes into full bloom there is a party on your next
+  visit home, and the critters hop along.
+- **Gifts.** Every new bloom, and every treasure, leaves a gift box of carrots at home for each
+  of the other two players.
+- **The crown.** Bring home every treasure, every ribbon and 8 full blooms, and your bunny
+  wears a crown for good. In Cuddle the 8 full blooms are enough.
+
+## Controls
 
 | Button | What it does |
 |---|---|
@@ -84,8 +122,10 @@ In Cuddle the ways out of the game need a grown-up. Adventure keeps the quick bu
 The game saves by itself on every new screen and every carrot, twice over, so
 switching off half way through a save is safe. The title
 shows the best carrot count, which a new world keeps.
-Load `BunnyQuest.gbc` in any Game Boy or Game Boy Color emulator, or on a
-flash cart. It also runs in grey on the original Game Boy.
+
+In Adventure the bottom line shows the carrots, the level star and level, the
+weapon in use (P, F or A and its rank; blank for the plain wand), the shield
+bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 
 ## Build and test
 
@@ -95,11 +135,8 @@ Only Python 3 is needed to build. The tests need PyBoy.
 python3 tools/build.py          # BunnyQuest.gbc and BunnyQuest.sym.json
 pip install pyboy
 python3 tests/test_game.py      # plays the ROM headlessly and checks it
+python3 tools/shots.py          # takes the pictures on this page again (needs pillow too)
 ```
-
-In Adventure the top line shows the carrots, the level star and level, the
-weapon in use (P, F or A and its rank; blank for the plain wand), the shield
-bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 
 ## Playtesting
 
@@ -114,5 +151,9 @@ The game is written in Game Boy assembly (`src/*.asm`, RGBDS-style syntax)
 and built by a small assembler in plain Python (`tools/asm.py`), so there is
 nothing to install. `tools/art.py` holds the pictures as text and
 `tools/worldref.py` is the world and music generator in Python, which the
-tests hold the Game Boy code to. See `CLAUDE.md` for the layout and
+tests hold the Game Boy code to. `tools/shots.py` takes the pictures on this page.
+See `CLAUDE.md` for the layout and
 `docs/DESIGN.md` for the design and the plan.
+
+This is a rebuild from scratch. The old version, with its docs pipeline and
+skills, is in the git history: the last commit that has it is `cfbbe55`.
