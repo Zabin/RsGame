@@ -187,11 +187,10 @@ TreeDraw:
     call PrintText
     jr .branches
 .stars:
-    ld a, [wXP]
-    call ToBCD
+    ld a, [wXP]                 ; "STARS 042 OF 161": a step can need over 99
     ld hl, MAP0 + 32 + 7
-    call PrintBCD
-    ld hl, MAP0 + 32 + 10
+    call Print3
+    ld hl, MAP0 + 32 + 11
     ld de, TxtOf
     call PrintText
     ld a, [wLevel]
@@ -200,9 +199,8 @@ TreeDraw:
     ld hl, LevelNeed
     add hl, de
     ld a, [hl]
-    call ToBCD
-    ld hl, MAP0 + 32 + 13
-    call PrintBCD
+    ld hl, MAP0 + 32 + 14
+    call Print3
 .branches:
     ld c, 0                     ; C = branch
 .branch:
@@ -495,6 +493,24 @@ ToBCD:
     swap b
     or b
     ret
+
+; Three digits of the number A (0-255) at HL.
+Print3:
+    ld c, 0
+.hundreds:
+    cp 100
+    jr c, .rest
+    sub 100
+    inc c
+    jr .hundreds
+.rest:
+    ld b, a
+    ld a, c
+    inc a
+    ld [hl+], a
+    ld a, b
+    call ToBCD
+    jp PrintBCD
 
 ; Two digits of the BCD number A at HL.
 PrintBCD:

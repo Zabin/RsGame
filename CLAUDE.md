@@ -33,6 +33,7 @@ tools/balance.py  EVERY combat and growth number; build.py makes the ROM tables 
 tools/playbot.py  PyBoy bots that play Adventure (careful, rusher, masher) and log what happens
 tools/montecarlo.py a fast model of Adventure on balance.py, fitted to the bots (--fit)
 tools/build.py    generates data.inc, assembles, writes the header
+tools/shots.py    takes the README's pictures (docs/img) from the ROM; run it again when the look changes
 tests/test_game.py headless PyBoy checks
 tools/explore.py  save-state explorer (Go-Explore style), replays, and Checks: the rules every bot frame must keep
 tests/test_replays.py replays are exact, each rule can break, tests/replays/*.json still pass
@@ -142,7 +143,7 @@ tests/test_replays.py replays are exact, each rule can break, tests/replays/*.js
   8 blooms, all nine treasures or all nine ribbons. `wParty` makes home's critters hop.
   Coming home with all three (in Cuddle, the 8 blooms alone) sets bit 7 of `wPartied`, the crown (mask the count with
   $7F): kept for good, drawn by `DrawCrown` at the end of every frame from where the
-  bunny's objects are, object at byte 152. A treasure or a new bloom sends the other two players a
+  bunny's objects are, object at byte 60 (early, as a line shows only its first 10 objects). A treasure or a new bloom sends the other two players a
   gift (`SendGifts`): bits 1-3 of the first three `wGuests` bytes, so bit 0 alone is
   the visitor: mask it. The box is the object at byte 148.
 - `Lullaby` (sound.asm): at night above ground, and beside a sleeping giant, the same
