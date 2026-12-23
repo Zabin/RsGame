@@ -34,6 +34,8 @@ tools/playbot.py  PyBoy bots that play Adventure (careful, rusher, masher) and l
 tools/montecarlo.py a fast model of Adventure on balance.py, fitted to the bots (--fit)
 tools/build.py    generates data.inc, assembles, writes the header
 tests/test_game.py headless PyBoy checks
+tools/explore.py  save-state explorer (Go-Explore style), replays, and Checks: the rules every bot frame must keep
+tests/test_replays.py replays are exact, each rule can break, tests/replays/*.json still pass
 ```
 
 ## Rules of thumb

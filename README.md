@@ -103,10 +103,24 @@ bubbles and, blinking, "+" and the number of skill points waiting for the tree.
 
 ## Playtesting
 
+![Places the explorer reached at level 7: a castle, a room below a burrow, a castle maze, a lake, a cave, the skill tree, the treasure album and the map](docs/playtest/explore-sheet.png)
+
+*What `tools/explore.py` reached in 30 minutes (about 14 hours of play, Dec 22, 2026): Adventure level 7 in all 9 biomes, rooms below burrows, mazes, all three weapons, the tree, the album and the map. `--sheet FILE.png` saves a picture like this one.*
+
+**[Playtest report](docs/PLAYTEST.md):** the explorer's coverage, the three bot styles, ten orders of spending points on the real ROM, and the Monte Carlo model's hour of play, with charts.
+
 ```
 python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM
 python3 tools/montecarlo.py                       # a quick model of many sessions
+python3 tools/explore.py --minutes 30             # save-state explorer: goes deep, checks every frame
+python3 tests/test_replays.py                     # replays exact, every rule can break, saved replays
 ```
+
+Every frame the bots and the explorer play goes through the rules in
+`tools/explore.py` (`Checks`). A run that breaks one is saved as a replay (the
+buttons of every frame from power-on), shrunk, and can be played again with
+`python3 tools/explore.py --replay FILE`. Keep a found bug's replay in
+`tests/replays/` and set its `status` to `fixed` once it is fixed.
 
 ## How it is made
 

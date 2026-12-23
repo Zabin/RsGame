@@ -33,7 +33,7 @@ class Player:
     """How a kind of parent plays. Times are in seconds."""
 
     def __init__(self, align=1.6, accuracy=0.55, dodge=0.75, leap_reach=0.25,
-                 walk=3.0, balloon=0.7, fights=True, skip=0.0):
+                 walk=3.0, balloon=0.7, fights=True, skip=0.0, dig=0.0):
         self.align = align              # to line up on a critter
         self.accuracy = accuracy        # a single shot lands
         self.dodge = dodge              # a leap that would land is hopped or side-stepped
@@ -42,10 +42,13 @@ class Player:
         self.balloon = balloon          # a balloon gets shot before it floats off
         self.fights = fights
         self.skip = skip                # a critter left alone (out of reach, gave up)
+        self.dig = dig                  # a burrow is gone down (room, treasure, giant)
 
 
 # fitted to the careful bot on the real ROM (python3 tools/montecarlo.py --fit bots.json)
-CAREFUL = Player(align=4.5, accuracy=0.3, leap_reach=0.4, walk=8.0, skip=0.15)
+# (Dec 22, 2026: refit after the rooms below burrows came in; the careful bot
+# goes down every burrow, the rusher never does)
+CAREFUL = Player(align=3.0, accuracy=0.3, leap_reach=0.15, walk=3.0, skip=0.15, dig=1.0)
 RUSHER = Player(align=6.0, accuracy=0.3, dodge=0.0, leap_reach=0.6, walk=8.0, balloon=0.0, skip=0.4)
 
 
@@ -147,7 +150,8 @@ class Session:
         self.t = 0.0
         self.x, self.y = 0, 0
         self.log = {'calms': [], 'hits': 0, 'saves': 0, 'gifts': 0, 'screens': 0,
-                    'level_at': {1: 0.0}, 'carrots': 0, 'slow_screens': 0}
+                    'level_at': {1: 0.0}, 'carrots': 0, 'slow_screens': 0, 'rooms': 0,
+                    'treasures': 0, 'giants': 0}
 
     # --- the game's own rules, from balance.py ---------------------------
     def rank(self, name):
@@ -184,25 +188,9 @@ class Session:
             dx, dy = self.r.choice(((1, 0), (-1, 0), (0, 1), (0, -1)))
             self.x, self.y = self.x + dx, self.y + dy
 
-    # --- one screen ---------------------------------------------------------
-    def screen(self):
+    def fight_all(self, crits, tier, zoom, hp_times=1, star_times=1):
+        """Calm CRITS critters of this tier, one after another."""
         b, p, r = self.B, self.p, self.r
-        x, y = self.x & 0xFF, self.y & 0xFF
-        tier = b.tier(self.x, self.y)
-        _, cells, _ = worldref.region(self.seed, x, y, adventure=True)
-        crits = len(worldref.critters(self.seed, x, y, cells))
-        zoom = 1 + b.ZOOM_BITS[self.rank('ZOOM')] / 8      # extra steps out of 8
-        t0 = self.t
-        self.t += p.walk / zoom
-        self.log['carrots'] += 1
-        self.log['screens'] += 1
-
-        gift = worldref.balloon(self.seed, x, y)
-        if gift and r.random() < p.balloon:
-            self.t += 1.0 / zoom
-            self.log['gifts'] += 1
-            self.gain(b.GIFT_STARS[tier])
-
         w = self.weapon
         rank = self.ranks[w - 1] if w else 0
         cdf, _, dmg, dirs, _, _, _ = b.weapon(w, rank)
@@ -210,7 +198,7 @@ class Session:
         dist = best_distance(w, rank, b)
         per_shot = volley_hits(w, rank, dist, b) / len(dirs)
         reach = min(0.95, p.leap_reach * 48 / dist)     # leaps land more often up close
-        hp = b.CRITTER_HP[tier]
+        hp = b.CRITTER_HP[tier] * hp_times
         cycle = (b.REST_BY_TIER[tier] + WARN_LEN + LEAP_LEN) / FPS
 
         mend_rate = 1 / (b.MEND_TIME[self.rank('MEND')] * 4 / FPS)
@@ -249,8 +237,44 @@ class Session:
                     self.log['carrots'] -= 1
             self.t += fight
             self.log['calms'].append((tier, fight))
-            self.gain(b.STARS_PER_CALM[tier])
+            self.gain(b.STARS_PER_CALM[tier] * star_times)
+
+    # --- one screen ---------------------------------------------------------
+    def screen(self):
+        b, p, r = self.B, self.p, self.r
+        x, y = self.x & 0xFF, self.y & 0xFF
+        tier = b.tier(self.x, self.y)
+        _, cells, _ = worldref.region(self.seed, x, y, adventure=True)
+        crits = len(worldref.critters(self.seed, x, y, cells))
+        zoom = 1 + b.ZOOM_BITS[self.rank('ZOOM')] / 8      # extra steps out of 8
+        t0 = self.t
+        self.t += p.walk / zoom
+        self.log['carrots'] += 1
+        self.log['screens'] += 1
+
+        gift = worldref.balloon(self.seed, x, y)
+        if gift and r.random() < p.balloon:
+            self.t += 1.0 / zoom
+            self.log['gifts'] += 1
+            self.gain(b.GIFT_STARS[tier])
+
+        self.fight_all(crits, tier, zoom)
+        # a burrow: down to the room, its critters (DEEP_TIERS tougher, or a
+        # sleepy giant far out), the treasure's star gifts, and back up
+        if p.dig and worldref.burrow(self.seed, x, y) is not None and r.random() < p.dig:
+            deep = min(tier + worldref.DEEP_TIERS, len(b.CRITTER_HP) - 1)
+            self.log['rooms'] += 1
+            self.t += p.walk / zoom
+            if worldref.giant(self.seed, x, y):
+                self.log['giants'] += 1
+                self.fight_all(1, deep, zoom, hp_times=b.GIANT_HP, star_times=b.GIANT_STARS)
+            else:
+                self.fight_all(worldref.DEEP_CRITTERS, deep, zoom)
+            self.log['treasures'] += 1
+            self.gain(worldref.TREASURE_GIFTS * b.GIFT_STARS[deep])
+            self.t += p.walk / zoom
         # bubbles come back with time
+        mend_rate = 1 / (b.MEND_TIME[self.rank('MEND')] * 4 / FPS)
         cap = self.rank('BUBBLE')
         self.bubbles = min(cap, self.bubbles + int((self.t - t0) * mend_rate + r.random()))
         if self.t - t0 > 45:
@@ -303,24 +327,28 @@ def report(logs):
 def fit(bot_json, minutes=20, n=12):
     """Grid-search the careful player's guesses so the model matches the bots:
     calms, hits and screens a minute, and the minutes to level 10."""
-    s = json.load(open(bot_json))['summary']['careful']
+    summary = json.load(open(bot_json))['summary']
+    key = 'careful' if 'careful' in summary else next(k for k in summary if k.startswith('careful'))
+    s = summary[key]
+    build = key.split()[1] if ' ' in key else 'wand'   # the build the bots spent their points on
     target = (s['calms_per_min'], s['hits_per_min'], s['screens_per_min'],
               s['minutes_to_level'].get('10', s['minutes_to_level'].get(10)))
     best = None
-    for align in (1.0, 2.0, 3.0, 4.5, 6.0):
-        for acc in (0.3, 0.45, 0.6):
+    for align in (1.0, 2.0, 3.0, 4.5):
+        for acc in (0.3, 0.45, 0.6, 0.75):
             for reach in (0.15, 0.25, 0.4):
-                for walk in (4.0, 6.0, 8.0):
-                    for skip in (0.0, 0.15, 0.3):
-                        pl = Player(align=align, accuracy=acc, leap_reach=reach, walk=walk, skip=skip)
-                        rp = report(sessions(pl, 'wand', minutes, n, 'right'))
+                for walk in (3.0, 4.0, 6.0, 8.0):
+                    for skip in (0.0, 0.15):
+                        pl = Player(align=align, accuracy=acc, leap_reach=reach, walk=walk, skip=skip, dig=1.0)
+                        rp = report(sessions(pl, build, minutes, n, 'right'))
                         got = (rp['calms_per_min'], rp['hits_per_min'], rp['screens_per_min'],
                                rp['minutes_to_level'].get(10, minutes * 2))
                         err = sum(((g - t) / max(t, 0.3)) ** 2 for g, t in zip(got, target))
                         if best is None or err < best[0]:
                             best = (err, dict(align=align, accuracy=acc, leap_reach=reach,
-                                              walk=walk, skip=skip), got)
-    return {'target_from_bots': target, 'model': best[2], 'player': best[1], 'error': round(best[0], 3)}
+                                              walk=walk, skip=skip, dig=1.0), got)
+    return {'bots': key, 'target_from_bots': target, 'model': best[2], 'player': best[1],
+            'error': round(best[0], 3)}
 
 
 def main():
