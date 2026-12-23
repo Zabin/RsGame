@@ -10,13 +10,16 @@ The outer ring, rows 3-4 and columns 4-5 are always walkable, and obstacles
 only go in the four 3x2 pockets between them. Every pocket cell touches a
 clear row, so nothing is ever walled in and every exit is open.
 
-Adventure also has hedge mazes: on some screens the inside (not the ring) is
-cleared of obstacles and a 7x5 block of the biome's obstacle goes in, with six
-rooms joined into one maze (each room opens east or south, a "binary tree"
-maze), a gate in its top wall and one in its bottom wall, and the carrot in
-one of the rooms. Everything outside the block is walkable, the maze is one
-connected piece and both gates lead out, so nothing is walled in.
+In Adventure the world itself is a maze (as on the old main branch): the
+screens come in blocks of 8x8, each block a seeded maze (a recursive
+backtracker, then some closed walls opened again for loops), and blocks join
+through one or two gaps on each side. A closed side of a screen is a wall of
+the biome's obstacle along that edge, and the pocket row or column beside it
+is cleared, so every pocket cell still touches open ground: nothing is walled
+in. Burrows go on dead ends (screens with one way out). Cuddle stays open.
 """
+
+import functools
 
 import balance
 
@@ -26,7 +29,8 @@ BIOME_BLOCK = 2          # biomes come in patches of 4x4 screens (x >> 2, y >> 2
 
 SALT_TERRAIN, SALT_BIOME, SALT_MUSIC, SALT_CRITTER = 0x00, 0x5B, 0xA7, 0x3C
 SALT_BALLOON = 0xD1
-SALT_MAZE = 0x6E
+SALT_WORLD = 0x1D        # the world maze inside an 8x8 block of screens
+SALT_GAP = 0xB4          # the gaps between one block and the next
 SALT_BURROW = 0x8B
 SALT_PEEK = 0x47
 PEEK_ODDS = 6            # Cuddle: 1 screen in this many has a critter playing peekaboo
@@ -41,20 +45,23 @@ GIANT_CELL = 34          # its sprite's middle is the room's: x 72, y 56
 # walkable cell gets a decoration (out of 256).
 OBSTACLE_CHANCE = [0x70, 0x60, 0x98, 0x88, 0x78, 0x80, 0x90, 0x60, 0x88]
 DECOR_CHANCE = [0x18, 0x14, 0x14, 0x14, 0x18, 0x14, 0x18, 0x10, 0x14]
-# Adventure: how likely a screen is a hedge maze (out of 256), per biome.
-MAZE_CHANCE = [0x30, 0x20, 0x50, 0x30, 0x20, 0x50, 0x50, 0x28, 0x60]
-MAZE_ROWS, MAZE_COLS = 5, 7
-# Adventure: about 1 screen in BURROW_ODDS (never home, never a maze) has a
-# burrow down to a room. The room: a wall all round, six pillars each with an
-# arm to the right or below, the way up in one inside corner and the treasure
-# in the opposite one.
-BURROW_ODDS = 10
+# Adventure: the world maze. Blocks of 8x8 screens (x >> 3, y >> 3); inside a
+# block, each wall the maze left closed is opened again with this chance (out
+# of 256), for loops.
+WORLD_BLOCK = 3
+WORLD_LOOPS = 48
+WALL_KIND = 3            # a closed side is a wall of this obstacle
+E_OPEN, S_OPEN, W_OPEN, N_OPEN = 1, 2, 4, 8
+# Adventure: every dead end of the world maze but home (about 1 screen in 14)
+# has a burrow down to a room. The room: a wall all round, six pillars each
+# with an arm to the right or below, the way up in one inside corner and the
+# treasure in the opposite one.
 DEEP_DECOR = 20          # out of 256: a decoration on the room's floor
 DEEP_PILLARS = [22, 24, 26, 42, 44, 46]
 DEEP_CORNERS = [11, 18, 61, 68]
 DEEP_TIERS = 2           # the room's critters are this many tiers tougher
 TREASURE_CARROTS = 5
-TREASURE_GIFTS = 3       # the treasure's stars: this many star gifts
+TREASURE_GIFTS = 1       # the treasure's stars: this many star gifts (3 until Dec 22: too quick)
 # The treasure album's captions, in biome order 6 tiles each, centred.
 ALBUM_NAMES = ['MEADOW', ' BEACH', 'FOREST', ' PEAKS', ' LAKE ', ' TOWN ', ' CAVE ', 'DESERT', 'CASTLE']
 
@@ -171,11 +178,13 @@ def draw_cells(seed, x, y, cells, picked=(0, 0, 0)):
     if ud:
         row = 7 if ud[0] else 0
         for c in range(COLS):
-            cells[row * COLS + c] = 5
+            if cells[row * COLS + c] < 2:       # a wall of the world maze stays
+                cells[row * COLS + c] = 5
     if lr:
         col = 9 if lr[0] else 0
         for r in range(ROWS):
-            cells[r * COLS + col] = 4
+            if cells[r * COLS + col] < 2:
+                cells[r * COLS + col] = 4
     return cells
 
 
@@ -184,58 +193,100 @@ def interior(i):
     return 1 <= r <= ROWS - 2 and 1 <= c <= COLS - 2
 
 
-def maze(seed, x, y, biome, cells, spot):
-    """Adventure: make this screen a hedge maze if its draw says so (never the
-    very first screen). Returns the carrot's cell (in a room if it is a maze)."""
-    if x == 0 and y == 0:
-        return spot
-    r = rng_for(seed, x, y, SALT_MAZE)
-    if r.next() >= MAZE_CHANCE[biome]:
-        return spot
-    v = r.next()
-    r0, c0, wall = 1 + (v & 1), 1 + ((v >> 1) & 1), 2 + ((v >> 2) & 1)
-    for i in range(COLS * ROWS):
-        if interior(i) and cells[i] >= 2:
-            cells[i] = 0
-    at = lambda rr, cc: (r0 + rr) * COLS + c0 + cc
-    for rr in range(MAZE_ROWS):
-        for cc in range(MAZE_COLS):
-            cells[at(rr, cc)] = wall
-    for i in range(2):
-        for j in range(3):
-            cells[at(1 + 2 * i, 1 + 2 * j)] = 0
-            if i == 1 and j == 2:
-                continue
-            if i == 1:
-                east = True
-            elif j == 2:
-                east = False
+@functools.lru_cache(maxsize=4096)
+def block_maze(seed, bx, by):
+    """The 64 screens of block (bx, by): bit 0 open to the east, bit 1 open to
+    the south (inside the block). A recursive backtracker from a random
+    screen, then loops."""
+    r = rng_for(seed, bx, by, SALT_WORLD)
+    cells, seen, back = [0] * 64, [False] * 64, [0] * 64
+    steps = ((1, 0), (0, 1), (-1, 0), (0, -1))       # east, south, west, north
+    cur = start = r.next() & 63
+    seen[cur] = True
+    while True:
+        cx, cy = cur & 7, cur >> 3
+        ways = [d for d, (dx, dy) in enumerate(steps)
+                if 0 <= cx + dx < 8 and 0 <= cy + dy < 8 and not seen[(cy + dy) * 8 + cx + dx]]
+        if ways:
+            d = ways[r.next() % len(ways)]
+            dx, dy = steps[d]
+            nxt = (cy + dy) * 8 + cx + dx
+            if d < 2:
+                cells[cur] |= 1 << d
             else:
-                east = r.next() & 1
-            if east:
-                cells[at(1 + 2 * i, 2 + 2 * j)] = 0
-            else:
-                cells[at(2 + 2 * i, 1 + 2 * j)] = 0
-    cells[at(0, 1 + 2 * (r.next() % 3))] = 0
-    cells[at(MAZE_ROWS - 1, 1 + 2 * (r.next() % 3))] = 0
-    k = r.next() % 6
-    return at(1 + 2 * (k // 3), 1 + 2 * (k % 3))
+                cells[nxt] |= 1 << (d - 2)
+            seen[nxt] = True
+            back[nxt] = d ^ 2
+            cur = nxt
+        elif cur == start:
+            break
+        else:
+            dx, dy = steps[back[cur]]
+            cur = (cy + dy) * 8 + cx + dx
+    for i in range(64):
+        for bit, inside in ((1, (i & 7) < 7), (2, (i >> 3) < 7)):
+            if inside and not cells[i] & bit and r.next() < WORLD_LOOPS:
+                cells[i] |= bit
+    return tuple(cells)
 
 
-def is_maze(seed, x, y, biome):
-    if x == 0 and y == 0:
-        return False
-    return rng_for(seed, x, y, SALT_MAZE).next() < MAZE_CHANCE[biome]
+def block_gaps(seed, bx, by):
+    """The rows open on block (bx, by)'s east side and the columns open on its
+    south side, as bit masks: one or two of each."""
+    r = rng_for(seed, bx & 31, by & 31, SALT_GAP)
+    east = (1 << (r.next() & 7)) | (1 << (r.next() & 7))
+    south = (1 << (r.next() & 7)) | (1 << (r.next() & 7))
+    return east, south
+
+
+def open_sides(seed, x, y, adventure=True):
+    """The sides of screen (x, y) that lead on: E_OPEN | S_OPEN | W_OPEN | N_OPEN.
+    Cuddle has no walls."""
+    if not adventure:
+        return 15
+    x, y = x & 255, y & 255
+    bx, by, cx, cy = x >> 3, y >> 3, x & 7, y & 7
+    m = block_maze(seed, bx, by)
+    i = cy * 8 + cx
+    out = 0
+    if (m[i] & 1) if cx < 7 else (block_gaps(seed, bx, by)[0] >> cy & 1):
+        out |= E_OPEN
+    if (m[i] & 2) if cy < 7 else (block_gaps(seed, bx, by)[1] >> cx & 1):
+        out |= S_OPEN
+    if (m[i - 1] & 1) if cx > 0 else (block_gaps(seed, bx - 1, by)[0] >> cy & 1):
+        out |= W_OPEN
+    if (m[i - 8] & 2) if cy > 0 else (block_gaps(seed, bx, by - 1)[1] >> cx & 1):
+        out |= N_OPEN
+    return out
+
+
+def dead_end(seed, x, y):
+    return bin(open_sides(seed, x, y)).count('1') == 1
+
+
+def wall_in(cells, sides):
+    """A closed side: a wall along that edge, and the pocket cells next to it
+    cleared, so every pocket cell still touches open ground."""
+    for bit, edge, inner in ((N_OPEN, lambda i: i < COLS, lambda i: i // COLS == 1),
+                             (S_OPEN, lambda i: i // COLS == ROWS - 1, lambda i: i // COLS == ROWS - 2),
+                             (W_OPEN, lambda i: i % COLS == 0, lambda i: i % COLS == 1),
+                             (E_OPEN, lambda i: i % COLS == COLS - 1, lambda i: i % COLS == COLS - 2)):
+        if sides & bit:
+            continue
+        for i in range(COLS * ROWS):
+            if edge(i):
+                cells[i] = WALL_KIND
+            elif inner(i) and pocket(*divmod(i, COLS)) and cells[i] >= 2:
+                cells[i] = 0
 
 
 def burrow(seed, x, y):
-    """Adventure: the block of this screen's burrow down to a room, or None."""
+    """Adventure: the block of this screen's burrow down to a room, or None.
+    Every dead end of the world maze has one, but home."""
+    if (x & 255, y & 255) == (0, 0) or not dead_end(seed, x, y):
+        return None
     biome, cells, spot = region(seed, x, y, adventure=True)
-    if (x == 0 and y == 0) or is_maze(seed, x, y, biome):
-        return None
     r = rng_for(seed, x, y, SALT_BURROW)
-    if r.next() % BURROW_ODDS:
-        return None
     cell = r.next() % (COLS * ROWS)
     while not (cells[cell] < 2 and interior(cell) and cell != spot):
         cell = (cell + 1) % (COLS * ROWS)
@@ -292,7 +343,8 @@ def deep_critters(seed, x, y, cells, up):
 
 
 def region(seed, x, y, adventure=False):
-    """Returns (biome, cells[80], carrot cell index). Adventure adds mazes."""
+    """Returns (biome, cells[80], carrot cell index). Adventure walls off the
+    sides the world maze closes."""
     biome = biome_at(seed, x, y)
     r = rng_for(seed, x, y, SALT_TERRAIN)
     cells = []
@@ -305,11 +357,11 @@ def region(seed, x, y, adventure=False):
             cells.append(1)
         else:
             cells.append(0)
+    if adventure:
+        wall_in(cells, open_sides(seed, x, y))
     spot = r.next() % (COLS * ROWS)
     while cells[spot] >= 2:
         spot = (spot + 1) % (COLS * ROWS)
-    if adventure:
-        spot = maze(seed, x, y, biome, cells, spot)
     return biome, cells, spot
 
 

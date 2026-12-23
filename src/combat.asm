@@ -851,14 +851,14 @@ BalloonTick:
     call CellAt
     cp 2
     jr c, .ground
-    ld a, 3 * 16 + 2            ; row 3 is open, unless a hedge maze
-    ld [wBalY], a               ; stands there; the top row always is
-    ld c, 3 * 16 + 12
+    ld a, 3 * 16 + 2            ; row 3 is open, but at the ends of it
+    ld [wBalY], a               ; a wall of the world maze may stand:
+    ld c, 3 * 16 + 12           ; then the middle, which always is
     call CellAt
     cp 2
     jr c, .ground
-    ld a, 2
-    ld [wBalY], a
+    ld a, 4 * 16 + 4
+    ld [wBalX], a
 .ground:
     ld a, BAL_CAPSULE
     ld [wBalState], a

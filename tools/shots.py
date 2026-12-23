@@ -227,13 +227,11 @@ def below():
 
 
 def maze_and_night():
+    """A dead end of the world maze, open to the west, and a night in Cuddle."""
+    x, y = next((x, y) for x in range(2, 60) for y in range(2, 60)
+                if art.BIOMES[worldref.biome_at(SEED, x, y)].lower() == 'castle'
+                and worldref.open_sides(SEED, x, y) == worldref.W_OPEN and not any(worldref.borders(SEED, x, y)))
     g = Game(ADVENTURE).play()
-    spots = ((x, y) for x in range(2, 60) for y in range(2, 60) if not any(worldref.borders(SEED, x, y)))
-    for x, y in spots:
-        b, cells, _ = worldref.region(SEED, x, y, adventure=True)
-        if art.BIOMES[b].lower() == 'forest' and cells != worldref.region(SEED, x, y)[1]:
-            break
-    g.poke(wClockHi=0)
     g.go_to(x, y)
     g.save('maze')
     g.stop()

@@ -765,9 +765,13 @@ MakeDrawCells:
     ld hl, wDrawCells + 70
 .top:
     ld b, 10
-    ld a, 5
 .row:
-    ld [hl+], a
+    ld a, [hl]                  ; a wall of the world maze stays
+    cp 2
+    jr nc, .rowwall
+    ld [hl], 5
+.rowwall:
+    inc hl
     dec b
     jr nz, .row
 .cols:
@@ -783,8 +787,11 @@ MakeDrawCells:
     ld de, 10
     ld b, 8
 .col:
-    ld a, 4
-    ld [hl], a
+    ld a, [hl]
+    cp 2
+    jr nc, .colwall
+    ld [hl], 4
+.colwall:
     add hl, de
     dec b
     jr nz, .col

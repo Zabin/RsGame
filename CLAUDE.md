@@ -35,6 +35,8 @@ tools/montecarlo.py a fast model of Adventure on balance.py, fitted to the bots 
 tools/build.py    generates data.inc, assembles, writes the header
 tools/shots.py    takes the README's pictures (docs/img) from the ROM; run it again when the look changes
 tests/test_game.py headless PyBoy checks
+tools/explore.py  save-state explorer (Go-Explore style), replays, and Checks: the rules every bot frame must keep
+tests/test_replays.py replays are exact, each rule can break, tests/replays/*.json still pass
 ```
 
 ## Rules of thumb
@@ -44,23 +46,31 @@ tests/test_game.py headless PyBoy checks
 - A screen is 10x8 blocks of 16x16. The outer ring, rows 3-4 and columns
   4-5 are always walkable; obstacles only go in the four 3x2 pockets. That
   keeps every exit open and nothing walled in. Keep that true.
-  The one exception is a hedge maze (Adventure only, never the home screen,
-  `GenMaze`/`worldref.maze`, about 1 screen in 5): a 7x5 block of hedge or
-  wall at row 1-2, column 1-2, with six 1-block rooms joined as a
-  binary-tree maze, a gate in its top and bottom walls, the carrot in a
-  room. The outer ring stays walkable and the tests walk 3000 mazes to
-  check nothing is walled in. Shots stop at hedges; a gift that pops over
-  one lands on the top row (`BalloonStep` .pop).
+  The one exception is a wall of the world maze (Adventure only): the world
+  is a maze of screens, as on the old main branch. Screens come in blocks of
+  8x8 (x >> 3, y >> 3), each a recursive backtracker from a random screen
+  (`BlockMaze`/`worldref.block_maze`, the way back kept in each screen's byte),
+  then each closed wall inside the block opened again with chance
+  WORLD_LOOPS/256; one or two gaps a side join a block to the next
+  (`Gaps`/`worldref.block_gaps`). `ScreenSides`/`worldref.open_sides` gives a
+  screen's open sides (E 1, S 2, W 4, N 8, in `wSides`); `WallIn` puts kind 3
+  along each closed edge and clears the pocket cells beside it, so nothing
+  is shut in; `ClampIn` keeps a bunny that walks in by a corner off the wall.
+  The tests walk 3000 screens. Making a block takes about 3 frames: four are
+  kept (`wMazes`, one per block parity, so any 2x2 blocks fit and the map
+  makes at most four). ScreenSides keeps the generator's state, since it runs
+  in the middle of GenRegion. Cuddle has no walls (`wSides` = 15). A gift
+  that pops over a wall lands in row 3, or the middle (`BalloonStep` .pop).
   The second exception is a room below a burrow (`GenRoom`/`worldref.room`,
   `wUnder` = 1): a ring of walls (no edge leads out), six pillars with an arm
   each, the way up and the treasure in opposite inner corners. The tests
   walk 3000 rooms to check nothing inside is shut away.
 - Underground (Adventure only): `GenBurrow`/`worldref.burrow` puts a burrow
-  on about 1 screen in 10 (never home, never a maze: `wIsMaze`). A on it
+  on every dead end of the world maze but home (about 1 screen in 14). A on it
   (`AtBurrow`, `GoThrough`) toggles `wUnder` and rebuilds the screen from
   the seed; `wBurrowX/Y` is the burrow above and the way up below. Below,
-  the treasure uses the carrot slot (`TakeTreasure`: 5 carrots, three star
-  gifts of stars, then the burrow is closed in `wDug`), critters are 3,
+  the treasure uses the carrot slot (`TakeTreasure`: 5 carrots, TREASURE_GIFTS
+  star gifts of stars, then the burrow is closed in `wDug`), critters are 3,
   DEEP_TIERS tougher, start 3 blocks from the way up (`worldref.deep_critters`),
   there is no balloon, and calmed rooms go in `wDeep` (`FriendList` picks the
   list). BG palettes 1-4 are dimmed (`Dim`). `wUnder`, `wUpX/Y` are not saved: `SaveGame` below writes the burrow's spot
@@ -138,8 +148,16 @@ tests/test_game.py headless PyBoy checks
   the visitor: mask it. The box is the object at byte 148.
 - `Lullaby` (sound.asm): at night above ground, and beside a sleeping giant, the same
   tune plays slower and softer.
-- The map's burrows (`BurrowOpen`) repeat the draws of `GenMaze` and `GenBurrow`
-  without building the screen: change them together.
+- The map's burrows (`BurrowOpen`) repeat `GenBurrow`'s test (a dead end, not
+  home, not dug) without building the screen: change them together. The map draws
+  each square's east and south walls (`MapWalls`) with 15 tiles copied over the
+  garden's (`MAP_WALLS` = GARDEN_TILES); `BackToScreen` calls `LoadBiomeTiles` to
+  put the garden back.
+- Tests: a block of the world maze takes 3 frames, so `between_frames` tries up
+  to 8 frames, `go_to` waits 8 after walking in, and `open_map` waits for the map.
+- The bots and the model walk the world maze the same way: the open side whose
+  screen they have walked into least, not back the way they came unless that is
+  the only way (`Bot.pick_exit`, `Session.next_screen` route 'maze').
 - In Cuddle a bumped critter giggles, then becomes CR_FOLLOW, and hops with the bunny.
   About 1 Cuddle screen in 6 has one more critter, the last, in CR_PEEK: behind an
   obstacle (sprite priority bit) until the bunny is near (`GenPeek`/`worldref.peek`).

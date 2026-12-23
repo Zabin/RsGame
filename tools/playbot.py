@@ -12,8 +12,13 @@ tools/montecarlo.py):
            happens to be in line, never hops
   masher   random buttons, a few at a time (looks for crashes and stuck spots)
 
+Every frame goes through the rules in tools/explore.py (Checks). A run that
+breaks one stops there and is saved as a replay (the buttons of every frame and
+the RAM the bot set), which `python3 tools/explore.py --replay FILE` plays again.
+
     python3 tools/playbot.py                 # every style, a few seeds
     python3 tools/playbot.py --minutes 10 --seeds 8 --json out.json
+    python3 tools/playbot.py --record DIR    # keep a replay of every run
 """
 import argparse
 import json
@@ -26,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import balance  # noqa: E402
+import explore  # noqa: E402
 
 ROM = os.path.join(ROOT, 'BunnyQuest.gbc')
 SYMS = json.load(open(os.path.join(ROOT, 'BunnyQuest.sym.json')))
@@ -48,22 +54,35 @@ class Game:
         self.m = self.pb.memory
         self.held = set()
         self.frame = 0
+        self.masks = bytearray()        # buttons held on each frame, for a replay
+        self.pokes = []                 # RAM the bot set: [frame, address, value]
+        self.checks = None              # explore.Checks, once play starts
+        self.broken = None
         self.tick(120)
 
     def __getitem__(self, name):
         return self.m[self.syms[name]]
 
     def __setitem__(self, name, value):
+        self.pokes.append([self.frame, self.syms[name], value])
         self.m[self.syms[name]] = value
+
+    @property
+    def pc(self):
+        return self.pb.register_file.PC
 
     def get(self, name, default=0):
         """For names an older ROM may not have (the rooms below)."""
         return self[name] if name in self.syms else default
 
     def tick(self, n=1):
+        mask = explore.mask_of(self.held)
         for _ in range(n):
+            self.masks.append(mask)
             self.pb.tick()
             self.frame += 1
+            if self.checks and not self.broken:
+                self.broken = self.checks.frame()
 
     def hold(self, buttons):
         """Hold exactly these buttons from now on."""
@@ -116,12 +135,15 @@ class Bot:
         self.style, self.seed, self.build = style, seed, build
         self.rnd = random.Random(rng_seed)
         self.been_down = set()
+        self.visits = {}                # screens walked into, for picking a way on
+        self.region = None
         self.log = {
             'style': style, 'seed': seed, 'build': build,
             'calms': [], 'hits': 0, 'bubble_saves': 0, 'gifts': 0, 'screens': 0,
             'level_at': {}, 'stuck_screens': 0, 'gave_up': 0, 'crash': None,
             'tree_visits': 0, 'max_tier': 0, 'shots_fired': 0,
             'burrows_seen': 0, 'rooms': 0, 'treasures': 0, 'room_hits': 0, 'burrows_missed': 0,
+            'broken': None,
         }
 
     # ------------------------------------------------------------ start-up
@@ -146,7 +168,15 @@ class Bot:
     def enter_screen(self):
         g = self.g
         self.screen_start = g.frame
+        old = self.region
         self.region = self.where()
+        self.came_from = 0              # the side walked in by (E 1, S 2, W 4, N 8)
+        if old and not old[2] and not self.region[2]:
+            dx, dy = (self.region[0] - old[0]) & 255, (self.region[1] - old[1]) & 255
+            self.came_from = {(1, 0): 4, (255, 0): 1, (0, 1): 8, (0, 255): 2}.get((dx, dy), 0)
+        if not self.region[2]:
+            self.visits[self.region[:2]] = self.visits.get(self.region[:2], 0) + 1
+        self.exit = None
         self.under = g.get('wUnder')
         if self.under:
             self.log['rooms'] += 1
@@ -342,10 +372,39 @@ class Bot:
             return None
         return self.steer(bx, by, 2)
 
+    def pick_exit(self):
+        """A way on through the world maze (Adventure walls off some sides):
+        the open side whose screen this bot has walked into least, not the one
+        it came in by unless that is the only way."""
+        sides = self.g.get('wSides', 15) or 15
+        ways = [s for s in (1, 2, 4, 8) if sides & s]
+        if len(ways) > 1 and self.came_from in ways:
+            ways.remove(self.came_from)
+        x, y = self.region[0], self.region[1]
+        step = {1: (1, 0), 2: (0, 1), 4: (-1, 0), 8: (0, -1)}
+        seen = lambda s: self.visits.get(((x + step[s][0]) & 255, (y + step[s][1]) & 255), 0)
+        least = min(seen(s) for s in ways)
+        return self.rnd.choice([s for s in ways if seen(s) == least])
+
     def leave(self, px, py):
-        if px < 134 or abs(py - 56) > 3:   # find the way to the right edge
-            return self.stay_on_screen(self.steer(144, 56))  # (round a maze)
-        return ['right']
+        if self.exit is None:
+            self.exit = self.pick_exit()
+        s = self.exit
+        if s == 1:                          # find the way to that edge (round walls)
+            if px < 134 or abs(py - 56) > 3:
+                return self.stay_on_screen(self.steer(144, 56))
+            return ['right']
+        if s == 4:
+            if px > 7 or abs(py - 56) > 3:
+                return self.stay_on_screen(self.steer(0, 56))
+            return ['left']
+        if s == 8:
+            if py > 5 or abs(px - 72) > 3:
+                return self.stay_on_screen(self.steer(72, 0))
+            return ['up']
+        if py < 103 or abs(px - 72) > 3:
+            return self.stay_on_screen(self.steer(72, 112))
+        return ['down']
 
     def stay_on_screen(self, buttons):
         """Only the walk to the next screen may cross an edge: backing away
@@ -492,8 +551,12 @@ class Bot:
         prev = {'blink': 0, 'bubbles': g['wBubbles'], 'hp': {}, 'level': g['wLevel'],
                 'bal': g['wBalState']}
         self.log['level_at'][1] = 0
+        g.checks = explore.Checks(g)
         end = g.frame + frames
         while g.frame < end:
+            if g.broken:
+                self.log['broken'] = g.broken
+                break
             state = g['wGameState']
             if state == 3:
                 if self.style == 'masher':
@@ -555,6 +618,7 @@ class Bot:
                 self.log['gifts'] += 1
             prev['bal'] = bal
         self.log['frames'] = frames
+        self.replay = (bytes(g.masks), g.pokes)
         self.log['level'] = g['wLevel']
         self.log['ranks'] = g.ranks()
         w = g['wWeapon']
@@ -590,6 +654,7 @@ def summary(logs):
             'gave_up_screens': sum(lg['gave_up'] for lg in ls),
             'stuck_screens': sum(lg['stuck_screens'] for lg in ls),
             'crashes': [lg['crash'] for lg in ls if lg['crash']],
+            'rules_broken': [lg['broken']['rule'] for lg in ls if lg.get('broken')],
             'seconds_to_calm_by_tier': {t: round(statistics.median(v), 1) for t, v in sorted(by_tier.items())},
         }
         lv_min = {}
@@ -611,6 +676,7 @@ def main():
     ap.add_argument('--build', default='puff')
     ap.add_argument('--json')
     ap.add_argument('--rom', default=ROM)
+    ap.add_argument('--record', help='keep a replay of every run in this folder')
     a = ap.parse_args()
     frames = int(a.minutes * 3600)
     logs = []
@@ -619,7 +685,15 @@ def main():
         for name in (['mix'] if a.build == 'mix' else a.build.split(',')):
             for k, seed in enumerate(seeds, a.first):
                 build = ['puff', 'fizz', 'acorn', 'wand'][k % 4] if name == 'mix' else name
-                log = Bot(style, seed, build, rng_seed=k, rom=a.rom).run(frames)
+                bot = Bot(style, seed, build, rng_seed=k, rom=a.rom)
+                log = bot.run(frames)
+                if a.record or log['broken']:
+                    out = a.record or os.path.join('/tmp', 'bq-replays')
+                    path = os.path.join(out, f"{style}-{seed:04X}-{build}.json")
+                    explore.save_replay(path, explore, *bot.replay, log['broken'],
+                                        note=f'playbot {style} seed {seed:04X} {build}')
+                    if log['broken']:
+                        print(f"  broke {log['broken']['rule']} ({log['broken']['detail']}): replay {path}")
                 print(f"{style:8s} seed {seed:04X} {build:11s} level {log['level']:2d} "
                       f"screens {log['screens']:3d} calms {len(log['calms']):3d} hits {log['hits']:3d} "
                       f"gifts {log['gifts']:2d} gave up {log['gave_up']} crash {log['crash']}", flush=True)

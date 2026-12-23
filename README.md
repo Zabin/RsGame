@@ -41,17 +41,18 @@ A little top-down shooter. Blow soap bubbles at critters until they calm down an
 friends. A critter that sees the bunny stops, shows "!", then leaps: hop over it or step
 aside. A hit only knocks the bunny back and drops a carrot to pick up again.
 
-| ![The skill tree with its three branches: weapon, guard and speed](docs/img/tree.png) | ![A maze of boulders in the forest with a carrot in one of its rooms](docs/img/maze.png) |
+| ![The skill tree with its three branches: weapon, guard and speed](docs/img/tree.png) | ![A castle screen walled in by barrels on three sides, with a burrow](docs/img/maze.png) |
 |:---:|:---:|
-| Calming critters earns stars and levels, and levels earn points for **the skill tree** | Some screens are **mazes**, with the carrot in one of the rooms |
+| Calming critters earns stars and levels, and levels earn points for **the skill tree** | **The world is a maze.** Walls close some sides of a screen, so you have to find the way on. Every dead end has a burrow |
 | ![A room under a burrow with three crabs and a pearl shell](docs/img/room.png) | ![A giant frog in a room below, with a lily treasure in the corner](docs/img/giant.png) |
 | Hop on a **burrow** to go down to a room with tougher critters and a treasure | Eight or more screens from home, some rooms hold a **sleepy giant**. Calm it and it leaves a ribbon |
-| ![The map: coloured squares for biomes, dark spots for burrows, a star on one of them](docs/img/map.png) | ![The album with five of nine treasures and two ribbons](docs/img/album.png) |
-| **The map** shows burrows, with a star on those whose treasure you still need | **The album** keeps each biome's treasure and ribbon. Find all nine treasures and the bunny turns golden |
+| ![The map: coloured squares for biomes, thick lines for walls, dark spots for burrows, stars on some of them](docs/img/map.png) | ![The album with five of nine treasures and two ribbons](docs/img/album.png) |
+| **The map** shows the walls and the burrows, with a star on those whose treasure you still need | **The album** keeps each biome's treasure and ribbon. Find all nine treasures and the bunny turns golden |
 
 - **Weapons.** The WEAPON branch picks how the bunny plays: a close dandelion burst (PUFF),
   a fast wobbly soda spray (FIZZ) or a slow, far, strong acorn (ACORN).
 - **Balloons** drop a gift of stars.
+- **Twenty levels.** A careful player needs an hour or more to reach the last one.
 - **Further is harder.** Critters get tougher, and pay more stars, the further the bunny
   goes from home.
 - **Every critter has its own habit.** Crabs only go sideways, goats leap further, frogs leap
@@ -102,7 +103,7 @@ home screen.
 | Up / Down on the title | Pick one of three players: one to three dots, each with their own ear colour, world and progress |
 | Left / Right on the title | Pick Cuddle (heart) or Adventure (star); a player can swap at any time and keep everything |
 | Start (or A/B) on the title | Play. A saved world carries on, in its mode |
-| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. In Adventure it also shows burrows, with a star on those whose treasure your album lacks. Any button but Start goes back |
+| Select while playing | The map of the 9x7 screens around the bunny, coloured by biome, with the best carrot count. In Adventure it also shows the maze's walls and the burrows, with a star on those whose treasure your album lacks. Any button but Start goes back |
 | Select on the map (Adventure) | The treasure album: which of the nine biomes' treasures are found. Any button goes back |
 | Hold Start for 2 seconds on the map | Save and go back to the title, to swap player or mode |
 | Hold Select for 4 seconds on the title | A new world (new seed) for the picked player. The bunny shivers; let go to cancel. The old world is only replaced once you play the new one |
@@ -140,10 +141,24 @@ python3 tools/shots.py          # takes the pictures on this page again (needs p
 
 ## Playtesting
 
+![Places the explorer reached at level 3: a meadow, a village, a desert, a castle and a forest, the skill tree, the treasure album and the map with the world maze's walls](docs/playtest/explore-sheet.png)
+
+*What `tools/explore.py` reached in 30 minutes (about 13 hours of play, Dec 23, 2026), with the slower pace and the world maze: Adventure levels 1 to 3 in 8 of 9 biomes, 137 dead ends and 67 places in rooms below burrows, all weapons, the tree, the album and the map, with no rules broken. `--sheet FILE.png` saves a picture like this one.*
+
+**[Playtest report](docs/PLAYTEST.md):** the explorer's coverage, the three bot styles, ten orders of spending points on the real ROM (two hours each), and the Monte Carlo model's two hours of play, with charts. On the Dec 23 build careful bots reach level 20 after 64 to 114 minutes, depending on the order they spend points in (FIZZ then GUARD was still at level 18 after two hours), and the model, refitted to them, says 65 to 95.
+
 ```
 python3 tools/playbot.py --minutes 20 --seeds 8   # bots play the real ROM
 python3 tools/montecarlo.py                       # a quick model of many sessions
+python3 tools/explore.py --minutes 30             # save-state explorer: goes deep, checks every frame
+python3 tests/test_replays.py                     # replays exact, every rule can break, saved replays
 ```
+
+Every frame the bots and the explorer play goes through the rules in
+`tools/explore.py` (`Checks`). A run that breaks one is saved as a replay (the
+buttons of every frame from power-on), shrunk, and can be played again with
+`python3 tools/explore.py --replay FILE`. Keep a found bug's replay in
+`tests/replays/` and set its `status` to `fixed` once it is fixed.
 
 ## How it is made
 
