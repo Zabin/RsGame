@@ -47,8 +47,10 @@ class Player:
 
 # fitted to the careful bot on the real ROM (python3 tools/montecarlo.py --fit bots.json)
 # (Dec 22, 2026: refit after the rooms below burrows came in; the careful bot
-# goes down every burrow, the rusher never does)
-CAREFUL = Player(align=3.0, accuracy=0.3, leap_reach=0.15, walk=3.0, skip=0.15, dig=1.0)
+# goes down every burrow, the rusher never does. Dec 23: refit to the ten
+# two-hour bot runs through the world maze, on level at 20 and 60 minutes,
+# calms and screens a minute; it was align 3.0, accuracy 0.3, walk 3.0)
+CAREFUL = Player(align=1.5, accuracy=0.6, leap_reach=0.15, walk=4.5, skip=0.15, dig=1.0)
 RUSHER = Player(align=6.0, accuracy=0.3, dodge=0.0, leap_reach=0.6, walk=8.0, balloon=0.0, skip=0.4)
 
 

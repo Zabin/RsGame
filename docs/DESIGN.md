@@ -153,7 +153,7 @@ finds carrots; the parent can switch on a gentle adventure with critters.
    - *A line of friends.* Calmed critters follow the bunny in a line, each a
      little behind the one before, and join it again when the bunny comes
      back to their screen. Purely for show: they never fight.
-   - *Hedge mazes.* About one Adventure screen in five (more in the forest,
+   - *Hedge mazes (replaced Dec 23 by the world maze, round I).* About one Adventure screen in five (more in the forest,
      village and castle, fewer on the beach and lake) is a 7x5 maze of
      hedges or blocks with six rooms, a gate at the top and bottom, and the
      carrot in one of the rooms. Shots stop at the walls, so a critter in a
@@ -378,3 +378,41 @@ Adventure keeps its quick buttons.
   still match it, and it costs almost no space.
 - **Parties are only a look,** so Cuddle gets them too and nobody has to replay for stars.
 - **Gifts can't be farmed:** a bloom is sent once even after a new world, and at most 7 wait.
+
+### Round I: the world maze and a slower pace (built Dec 23)
+David said the hedge mazes inside one screen missed what he meant: the maze should be the
+world map itself, as in the old procgen version on main (ADR-0012: a spanning tree of
+screens with some loops braided back in, closed edges shown, treasure at dead ends). Of the
+four questions put to him, he took the suggested answer to each ("Use your picks"):
+- **The hedge mazes inside screens are gone.**
+- **Adventure only.** Cuddle stays open everywhere, so a small child can't get stuck.
+- **Blocks of 8x8 screens.** Each block is its own seeded maze: a recursive backtracker
+  (as in ADR-0012) from a random screen, then each wall it left closed inside the block is
+  opened again with chance 48/256, for loops. One or two gaps a side join each block to the
+  next. This avoids the old endless mode's Binary Tree, which made long straight corridors
+  to the north and west. About 1.6 sides of a screen are closed on average.
+- **Burrows on dead ends.** Every dead end but home (about 1 screen in 14) has one.
+A closed side is a wall of the biome's obstacle along that edge, and the pocket cells beside
+it are cleared, so nothing is shut in and every open side can be walked out of (3000 screens
+checked). The map draws the walls as thick lines between squares.
+
+Then David asked to slow the pace so a careful player takes an hour or more to reach level
+20 ("Slow it to an hour or more"); before, the model and the bots had careful players there
+in about 30 to 45 minutes, mostly thanks to the treasures. Changes:
+- **A treasure gives one star gift's worth of stars, not three** (still 5 carrots).
+- **Each level takes more stars:** 1.35 times the old step plus 5 a level, at most 255
+  (a byte). Level 20 now needs 2776 stars in all, against 1503 before.
+The bots on the real ROM are the judge here, as they find their way through the maze and
+take every burrow: see the round I playtest in docs/PLAYTEST.md. The model is refitted to
+them. With 4 stars a level more instead of 5, the fastest bot (SPEED first) still got
+there in 56 minutes, so 5 it is.
+- *Round I playtest (Dec 23).* One careful bot run of two hours per order of spending
+  points: level 20 after 64 (SPEED first) to 114 minutes (GUARD first); FIZZ then GUARD was
+  at level 18 after two hours. Level 10 comes after 18 to 29 minutes. Each run went down
+  19 to 37 burrows, no run crashed, got stuck or broke a rule, and hits stayed rare (0.02 to
+  0.12 carrots a minute). Before the slowdown the same bots took 38 to 75 minutes. The
+  model, refitted to these runs (careful player: align 1.5 s, accuracy 0.6, walk 4.5 s,
+  skip 0.15), says 65 to 95 minutes, within about a level of the bots at 20 minutes.
+  Rushers, who never go down a burrow and fight less, are much slower: about level 7 at an
+  hour in the model, and level 3 to 5 after 10 minutes on the ROM.
+

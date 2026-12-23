@@ -347,8 +347,12 @@ def contact_sheet(ex, path, cols=4):
     for c, label in picks:
         mc.restore(ex.archive[c]['snap'])
         mc.set(0)
-        for _ in range(2):
-            mc.step(render=True)
+        on = 0
+        for k in range(60):             # a screen drawn with the LCD off (the map
+            mc.step(render=True)        # makes up to four blocks of the world maze):
+            on = on + 1 if mc.m[0xFF40] & 0x80 else 0      # two whole frames with it on
+            if k > 1 and on > 2:
+                break
         shots.append((mc.pb.screen.image.convert('RGB').resize((320, 288), Image.NEAREST), label))
     if not shots:
         return None

@@ -97,6 +97,20 @@ def main():
     md += [f"- **Rules broken:** {len(rules) + len((ex or {}).get('broken', []))} "
            f"(every frame checked by `explore.Checks`)",
            f"- **Bot runs on the real ROM:** {n_runs}, {bot_min / 60:.1f} hours of play"]
+    if sg:
+        t20 = [lg['level_at'].get('20', lg['level_at'].get(20)) for lg in sg['runs']]
+        reached = sorted(f / 3600 for f in t20 if f is not None)
+        mins = max(lg['frames'] for lg in sg['runs']) / 3600
+        if reached:
+            md.append(f"- **Pace (careful bots):** level 20 after {reached[0]:.0f} to {reached[-1]:.0f} minutes "
+                      f"in {len(reached)} of {len(t20)} runs; the rest were still short of it at {mins:.0f} minutes")
+        else:
+            md.append(f"- **Pace (careful bots):** no run reached level 20 in {mins:.0f} minutes")
+    if mo:
+        fast = [r['minutes_to_20'] for r in mo['rows'] if r['player'] == 'careful' and 'minutes_to_20' in r]
+        if fast:
+            md.append(f"- **Pace (model, careful):** level 20 after {min(fast):.0f} to {max(fast):.0f} minutes "
+                      "(median of each order)")
     if ex:
         md.append(f"- **Explorer:** {ex['cells']} game situations, {ex['minutes_played'] / 60:.1f} hours of play "
                   f"in {ex['minutes_wall']:.0f} minutes")
@@ -160,14 +174,16 @@ def main():
             if not ls:
                 continue
             mins = ls[0]['frames'] / 3600
-            rows.append([S.LABEL[s], len(ls), round(statistics.mean(lg['level'] for lg in ls), 1),
+            t20 = [lg['level_at'].get('20', lg['level_at'].get(20)) for lg in ls]
+            t20 = ', '.join(f'{f / 3600:.0f}' if f is not None else '-' for f in t20)
+            rows.append([S.LABEL[s], len(ls), round(statistics.mean(lg['level'] for lg in ls), 1), t20,
                          round(statistics.mean(per_min(lg, 'calms') for lg in ls), 1),
                          round(statistics.mean(per_min(lg, 'hits') for lg in ls), 2),
                          sum(lg['gave_up'] for lg in ls),
                          sum(1 for lg in ls if lg.get('broken') or lg.get('crash'))])
             series.append((S.LABEL[s][:18], [(m, statistics.mean(level_at(lg, m) for lg in ls))
                                               for m in range(0, int(mins) + 1)]))
-        md += [table(['Order', 'Runs', f'Level at {mins:.0f} min', 'Calms/min', 'Hits/min',
+        md += [table(['Order', 'Runs', f'Level at {mins:.0f} min', 'Minutes to 20 (each run)', 'Calms/min', 'Hits/min',
                       'Screens given up', 'Broken'], rows), '']
         chart = line_chart(os.path.join(DATA, 'levels.png'), series, 'minutes', 'level', w=760)
         md += [f'![Level by minute for each order]({chart})', '']
@@ -200,12 +216,15 @@ def main():
 
     # ---------------------------------------------------------------- model
     if mo:
-        md += ['## Monte Carlo model: an hour of play', '',
-               '`tools/montecarlo.py` plays many sessions from `balance.py` with players fitted to the bots.', '']
-        rows = [[r['label'], r['player'], r['runs'], r['level_20'], r['level_60'], r['minutes_to_10'],
-                 r['carrots_lost_per_min']] for r in mo['rows']]
+        md += ['## Monte Carlo model: two hours of play', '',
+               '`tools/montecarlo.py` plays many sessions from `balance.py` with players fitted to the bots, '
+               'walking through the world maze as the bots do. "Over 120" means half the sessions had not '
+               'got there after two hours.', '']
+        over = lambda v: 'over 120' if v is None or v > 120 else v
+        rows = [[r['label'], r['player'], r['runs'], r['level_20'], r['level_60'], over(r['minutes_to_10']),
+                 over(r.get('minutes_to_20')), r['carrots_lost_per_min']] for r in mo['rows']]
         md += [table(['Order', 'Player', 'Sessions', 'Level at 20 min', 'Level at 60 min',
-                      'Minutes to 10', 'Carrots lost/min'], rows), '']
+                      'Minutes to 10', 'Minutes to 20', 'Carrots lost/min'], rows), '']
 
     open(OUT, 'w').write('\n'.join(md) + '\n')
     print('wrote', OUT)

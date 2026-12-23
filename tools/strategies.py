@@ -39,22 +39,24 @@ def model(out, n=200):
     rows, curve = [], []
     for s in ORDER:
         for pl, who in ((M.CAREFUL, 'careful'), (M.RUSHER, 'rusher')):
-            logs = M.sessions(pl, s, 60, n, 'maze')
+            logs = M.sessions(pl, s, 120, n, 'maze')
             t10 = [lg['level_at'].get(10) for lg in logs]
+            t20 = [lg['level_at'].get(20) for lg in logs]
             rows.append({
                 'strategy': s, 'label': LABEL[s], 'player': who, 'runs': n,
                 'level_20': round(statistics.mean(level_at(lg['level_at'], 1200) for lg in logs), 1),
-                'level_60': round(statistics.mean(lg['level'] for lg in logs), 1),
-                'minutes_to_10': round(statistics.median(t / 60 if t else 99 for t in t10), 1),
-                'carrots_lost_per_min': round(statistics.mean(lg['hits'] for lg in logs) / 60, 2),
-                'shields_used_per_min': round(statistics.mean(lg['saves'] for lg in logs) / 60, 2),
-                'calms_per_min': round(statistics.mean(len(lg['calms']) for lg in logs) / 60, 2),
+                'level_60': round(statistics.mean(level_at(lg['level_at'], 3600) for lg in logs), 1),
+                'minutes_to_10': round(statistics.median(t / 60 if t else 999 for t in t10), 1),
+                'minutes_to_20': round(statistics.median(t / 60 if t else 999 for t in t20), 1),
+                'carrots_lost_per_min': round(statistics.mean(lg['hits'] for lg in logs) / 120, 2),
+                'shields_used_per_min': round(statistics.mean(lg['saves'] for lg in logs) / 120, 2),
+                'calms_per_min': round(statistics.mean(len(lg['calms']) for lg in logs) / 120, 2),
             })
             if who == 'careful':
-                for m in range(0, 61, 2):
+                for m in range(0, 121, 4):
                     curve.append({'strategy': s, 'label': LABEL[s], 'minute': m,
                                   'level': round(statistics.mean(level_at(lg['level_at'], m * 60) for lg in logs), 2)})
-    src = f'tools/montecarlo.py model, {n} sessions of 60 minutes per strategy and player'
+    src = f'tools/montecarlo.py model, {n} sessions of 120 minutes per strategy and player, through the world maze'
     write(out, 'model', rows, src)
     write(out, 'model_levels', curve, src)
 
